@@ -203,10 +203,19 @@ struct Arrangement: Codable, Equatable {
     var fills = 0.3      // 0...1
     var strings = false
     var stripped = false
+    /// Exact tempo when Booth measured it from a vocal (bpm is the rounded value for display).
+    var tempo: Double?
+    /// Chords chosen bar by bar (vocal-first songs); replaces the section progressions when set.
+    var customChords: [Chord]?
 
     var totalBars: Int { sections.map(\.bars).reduce(0, +) }
+    var exactBPM: Double { tempo ?? Double(bpm) }
+    var barSeconds: Double { 240.0 / exactBPM }
 
     func chords(for section: Section) -> [Chord] {
+        if let c = customChords, !c.isEmpty {
+            return (section.startBar..<section.endBar).map { c[max(0, min(c.count - 1, $0 - 1))] }
+        }
         switch section.kind {
         case .chorus: return Progressions.chorus(key, variant: progressionVariant, lift: chorusLift)
         default: return Progressions.verse(key, variant: progressionVariant)
@@ -215,7 +224,10 @@ struct Arrangement: Codable, Equatable {
 
     /// One chord per bar across the whole song.
     var chordPerBar: [Chord] {
-        sections.flatMap { s -> [Chord] in
+        if let c = customChords, !c.isEmpty {
+            return (0..<totalBars).map { c[min(c.count - 1, $0)] }
+        }
+        return sections.flatMap { s -> [Chord] in
             let prog = chords(for: s)
             return (0..<s.bars).map { prog[$0 % prog.count] }
         }

@@ -1,7 +1,7 @@
 import Foundation
 
 enum LaneRole: String, Codable, CaseIterable {
-    case vocal, keys, bass, drums, pad, click
+    case vocal, keys, bass, drums, pad, click, backing
 
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ enum LaneRole: String, Codable, CaseIterable {
         case .drums: return "Drums"
         case .pad: return "Strings pad"
         case .click: return "Click"
+        case .backing: return "Backing track"
         }
     }
     var trackName: String {
@@ -21,6 +22,7 @@ enum LaneRole: String, Codable, CaseIterable {
         case .drums: return "Drums"
         case .pad: return "Pad"
         case .click: return "Click"
+        case .backing: return "Backing"
         }
     }
 }
@@ -90,6 +92,8 @@ struct Song: Codable, Identifiable, Equatable {
     var currentVersion = 0
     var bandBuilt = false
     var mastered = false
+    var guide: GuideState?
+    var masterStyle: String?
 
     var folderURL: URL { URL(fileURLWithPath: folder) }
     var sessionFile: URL { folderURL.appendingPathComponent("\(sessionName).ardour") }

@@ -9,6 +9,7 @@ struct StartView: View {
     @State var key = MusicalKey(root: 9, minor: true)
     @State var bpm = 85
     @State var strings = false
+    @AppStorage("startMode") var mode = "band"
 
     var body: some View {
         HStack(spacing: 0) {
@@ -124,28 +125,45 @@ struct StartView: View {
                 Eyebrow(text: "How do you want to start?")
                 HStack(spacing: 14) {
                     StartCard(icon: "mic.fill", title: "Record my voice",
-                              text: "Sing to a click and guide chords. Booth builds the band around your take.", selected: true)
+                              text: "Sing to a click and guide chords in the key and tempo above. Booth builds the band around your take.",
+                              selected: mode == "band").onTapGesture { mode = "band" }
+                    StartCard(icon: "waveform.and.mic", title: "Sing it raw",
+                              text: "No click, no chords. Sing your version first; Booth finds the tempo and chords from your voice, step by step.",
+                              selected: mode == "raw").onTapGesture { mode = "raw" }
+                }
+                HStack(spacing: 14) {
                     StartCard(icon: "music.note.list", title: "Sing over a song",
-                              text: "Drop a backing track and practise. Needs audio import in the engine: next release.", selected: false)
+                              text: "Drop in a backing track and record on top. Booth takes the tempo from the song.",
+                              selected: mode == "overSong").onTapGesture { mode = "overSong" }
                     StartCard(icon: "waveform", title: "Use a vocal I have",
-                              text: "Voice memo, WAV or MP3. Needs audio import in the engine: next release.", selected: false)
+                              text: "Voice memo, WAV, M4A or MP3. Booth listens to it and walks you through the rest.",
+                              selected: mode == "file").onTapGesture { mode = "file" }
                 }
             }
 
             HStack(spacing: 10) {
-                Text("Booth will add").font(BoothFont.body(13)).foregroundStyle(BoothColor.haze)
-                ForEach(["Chords", "Drums", "Bass", "Keys"], id: \.self) { t in
-                    Text(t).font(BoothFont.body(13, .medium)).padding(.horizontal, 12).frame(height: 30)
-                        .background(Capsule().fill(BoothColor.lilacDeep)).foregroundStyle(Color(hex: 0xE4DCFF))
+                if mode == "band" {
+                    Text("Booth will add").font(BoothFont.body(13)).foregroundStyle(BoothColor.haze)
+                    ForEach(["Chords", "Drums", "Bass", "Keys"], id: \.self) { t in
+                        Text(t).font(BoothFont.body(13, .medium)).padding(.horizontal, 12).frame(height: 30)
+                            .background(Capsule().fill(BoothColor.lilacDeep)).foregroundStyle(Color(hex: 0xE4DCFF))
+                    }
+                    Button(strings ? "Strings ✓" : "+ Strings") { strings.toggle() }
+                        .buttonStyle(Pill(fill: strings ? BoothColor.lilacDeep : .clear, height: 30))
+                } else {
+                    Text("Your audio specialist, mix engineer, producer, composer and master engineer take turns. You preview every choice.")
+                        .font(BoothFont.body(13)).foregroundStyle(BoothColor.haze).fixedSize(horizontal: false, vertical: true)
                 }
-                Button(strings ? "Strings ✓" : "+ Strings") { strings.toggle() }
-                    .buttonStyle(Pill(fill: strings ? BoothColor.lilacDeep : .clear, height: 30))
                 Spacer()
                 Button {
-                    let v = strings && !vibe.lowercased().contains("string") ? vibe + " Add strings." : vibe
-                    studio.startSong(title: title, vibe: v, genre: genre, key: key, bpm: bpm)
+                    if mode == "band" {
+                        let v = strings && !vibe.lowercased().contains("string") ? vibe + " Add strings." : vibe
+                        studio.startSong(title: title, vibe: v, genre: genre, key: key, bpm: bpm)
+                    } else {
+                        studio.startGuided(title: title, vibe: vibe, genre: genre, source: GuideSource(rawValue: mode) ?? .raw)
+                    }
                 } label: {
-                    Label("Start singing", systemImage: "mic.fill")
+                    Label(mode == "file" ? "Bring in my vocal" : mode == "overSong" ? "Choose the song" : "Start singing", systemImage: "mic.fill")
                 }
                 .buttonStyle(PrimaryButton())
                 .disabled(studio.busy != nil || !engine.ardourBuildFound)

@@ -8,8 +8,11 @@ import Foundation
 enum DevHooks {
     static let name = Notification.Name("app.booth.dev")
 
+    private static var installed = false
+
     static func install(studio: Studio) {
-        guard ProcessInfo.processInfo.environment["BOOTH_DEV_HOOKS"] == "1" else { return }
+        guard ProcessInfo.processInfo.environment["BOOTH_DEV_HOOKS"] == "1", !installed else { return }
+        installed = true
         DistributedNotificationCenter.default().addObserver(forName: name, object: nil, queue: .main) { note in
             let command = (note.object as? String) ?? ""
             MainActor.assumeIsolated { handle(command, studio: studio) }
@@ -23,7 +26,7 @@ enum DevHooks {
         switch verb {
         case "screen":
             studio.sheet = nil
-            studio.screen = arg == "record" ? .record : arg == "studio" ? .studio : .start
+            studio.screen = arg == "record" ? .record : arg == "studio" ? .studio : arg == "guide" ? .guide : .start
         case "sheet":
             if arg == "vocal" { studio.sheet = .vocal } else if let r = LaneRole(rawValue: arg) { studio.sheet = .sound(r) } else { studio.sheet = nil }
         case "open":
@@ -43,6 +46,16 @@ enum DevHooks {
         case "onetap": if let t = OneTap(rawValue: arg) { studio.oneTap(t) }
         case "kit": if let k = DrumKit.allCases.first(where: { "\($0)" == arg }) { Task { try? await studio.setKit(k) } }
         case "master": studio.master()
+        case "guide":   // guide <raw|file|overSong> <title>
+            let f = arg.split(separator: " ", maxSplits: 1).map(String.init)
+            studio.startGuided(title: f.count > 1 ? f[1] : "Guided", vibe: "", genre: .lofi, source: GuideSource(rawValue: f[0]) ?? .raw)
+        case "gimport": studio.guideImport(URL(fileURLWithPath: arg), backing: false)
+        case "gbacking": studio.guideImport(URL(fileURLWithPath: arg), backing: true)
+        case "gdone": studio.guideFinishCapture()
+        case "gpreview": studio.guidePreview(arg)
+        case "gaccept": studio.guideAccept(arg.isEmpty ? (studio.guideOptions(studio.guide?.step ?? .cleanup).first(where: \.pick)?.id ?? "") : arg)
+        case "gskip": studio.guideSkip()
+        case "mode": UserDefaults.standard.set(arg, forKey: "startMode")
         case "undo": studio.undo()
         case "state":   // state <json path>: what the app is doing, for scripts
             let info: [String: Any] = [
@@ -51,7 +64,14 @@ enum DevHooks {
                 "summary": studio.lastSummary ?? "",
                 "versions": studio.song?.versions.map(\.label) ?? [],
                 "takes": studio.song?.takes.count ?? 0,
-                "lanes": studio.song?.lanes.map { "\($0.role.rawValue):\($0.trackId):\($0.sound)" } ?? [],
+                "lanes": studio.song?.lanes.map { "\($0.role.rawValue):\($0.trackId):\($0.sound):\($0.muted ? "muted" : "on")" } ?? [],
+                "guide": studio.guide.map { g in [
+                    "step": g.step.rawValue, "finished": g.finished, "finding": g.finding ?? "",
+                    "marks": g.marks.mapValues(\.rawValue), "applied": g.applied, "regionStart": g.regionStart ?? -1,
+                    "options": studio.guideOptions(g.step).map { "\($0.id) | \($0.title) | \($0.detail)\($0.pick ? " *" : "")" },
+                ] as [String: Any] } ?? [:],
+                "previewing": studio.previewing ?? "",
+                "arrangement": studio.song.map { a in "\(a.arrangement.exactBPM) \(a.arrangement.key.longName) bars=\(a.arrangement.totalBars) sections=\(a.arrangement.sections.map { "\($0.name)@\($0.startBar)x\($0.bars)" })" } ?? "",
             ]
             if let d = try? JSONSerialization.data(withJSONObject: info, options: .prettyPrinted) {
                 try? d.write(to: URL(fileURLWithPath: arg))

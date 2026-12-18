@@ -25,6 +25,22 @@ Booth is for people who can sing but don't want to learn a DAW. You describe the
 | **4. Shape it** | One-tap changes like *More upbeat*, *Chorus lift*, *Add strings* or *Warmer*, or just ask Booth in plain words. Every change is a new version you can compare and undo. |
 | **5. Master & export** | A glue compressor on the master bus, normalized to −1 dB, exported as WAV and M4A. |
 
+### Or sing it your way first
+
+Already hear the song in your head? Pick **Sing it raw**, **Use a vocal I have** or **Sing over a song**. You record (or bring in) an unmastered vocal with no click and no chords, and Booth takes it from there one step at a time. In each step one of Booth's five roles offers a few options. Every option has a **Preview** that renders your own song with that choice applied, and you **keep** it or **skip** the step. The checklist on the right shows what the finished track still needs.
+
+| Step | Booth's role | What it does |
+|---|---|---|
+| Clean up the take | Audio specialist | Keep it raw, even out the level, or also filter out rumble below 90 Hz. |
+| Your vocal sound | Mix engineer | Six vocal sounds (or none), heard on your own take. |
+| Find the tempo | Music producer | Listens to your phrasing (or the backing track), offers the likely tempos, sets the song's tempo and slides your take onto the beat. |
+| Chords for your melody | Music composer | Detects the key and picks chords bar by bar from the notes you sang: *Follows your melody*, *Simple and open*, *Richer, with 7ths*, or the second most likely key. |
+| Build the band | Music producer | Just keys, a band in any of the five genres, or a full band with strings. |
+| Balance the mix | Mix engineer | Vocal up front, balanced, or tucked in. |
+| Master the track | Master engineer | Gentle polish, loud and punchy, or soft and warm, then WAV and M4A export. |
+
+Skipping the tempo keeps the song free-time and vocal-only, so a raw a cappella take can be finished too.
+
 When you outgrow it, **Open in Ardour** shows the exact same session in the full DAW. Nothing is locked in.
 
 ## Screens
@@ -37,6 +53,14 @@ When you outgrow it, **Open in Ardour** shows the exact same session in the full
   <tr>
     <td><img src="docs/screenshots/drums.png" alt="Drum sound picker"><br><b>Drum sound.</b> Four kits from Booth's built-in drum instrument, plus pattern, swing, feel and fills.</td>
     <td><img src="docs/screenshots/vocal.png" alt="Vocal sound"><br><b>Your vocal sound.</b> Presets and a four-stage chain (tone, smoothness, echo, space) in singer words.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/start-modes.png" alt="Four ways to start"><br><b>Four ways to start.</b> Sing to Booth's chords, or sing raw, over a song, or from a vocal you have.</td>
+    <td><img src="docs/screenshots/guide-cleanup.png" alt="Clean up the take"><br><b>Audio specialist.</b> Booth reports what it heard and offers clean-up options, each with a preview.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/guide-tempo.png" alt="Find the tempo"><br><b>Music producer.</b> Tempos found in your phrasing, previewed with a click.</td>
+    <td><img src="docs/screenshots/guide-chords.png" alt="Chords for your melody"><br><b>Music composer.</b> Chords picked bar by bar from the notes you sang.</td>
   </tr>
 </table>
 
@@ -59,12 +83,13 @@ All screenshots are of the real app driving a real Ardour engine.
 * **Arranger** generates the parts in Swift: chord progressions per genre and section, bass lines, drum grooves with humanized timing, keys voicings and a string pad.
 * **Booth Drums** is a small synthesized drum instrument written as an Ardour Lua DSP script (kick, snare, clap, hats, toms, crash, ride, with four kits). Booth installs it into Ardour's scripts folder.
 * **Ask Booth** is a Claude agent with Booth's own tools (`booth_change`, `booth_set_level`, `booth_set_vocal_sound`, `booth_set_drums`) plus Ardour's MCP tools. It answers like a session musician: "I made the drums lighter in the verse."
+* **Vocal analyzer** (Swift + Accelerate) reads a take and finds where the singing is, the tempo and beat grid (onset autocorrelation, refined by fitting the grid), the key (Krumhansl key profiles over the sung pitch) and per-bar chords (a Viterbi pass that scores how well each chord matches the notes sung in each bar).
 * **Versions** are Ardour snapshots plus a rendered preview, so *Compare with v2* plays real audio and *Undo* restores the previous arrangement.
 
 ## Requirements
 
 * macOS 14 or later, Xcode 16+ (Swift 6 toolchain)
-* An Ardour build that includes the MCP HTTP control surface (the fork this project uses), at `~/Documents/Apps/ardour` by default. Change the folder in **Booth → Settings**.
+* An Ardour build that includes the MCP HTTP control surface (the fork this project uses), including the `track_import_audio`, `session_set_tempo` and `region_remove` tools from [umair13adil/ardour#2](https://github.com/umair13adil/ardour/pull/2), at `~/Documents/Apps/ardour` by default. Change the folder in **Booth → Settings**.
 * For Ask Booth: a Claude API key, entered in **Booth → Settings** (stored in your Keychain) or set as `ANTHROPIC_API_KEY`. Everything else works without it.
 
 ## Build and run
@@ -95,12 +120,12 @@ Songs live in `~/Music/Booth/<song>/`, each one a normal Ardour session plus a `
 | `-ardourHome <folder>` | Give the engine its own Ardour preferences folder. |
 | `-showArdour YES` | Don't hide the engine's window. |
 
-## Limits in v0.1
+## Limits
 
-* *Sing over a song* and *Use a vocal I have* need audio import, which Ardour's MCP server doesn't offer yet.
-* Tempo is set when a song is created (patched into the session file); there is no MCP tool to change it later.
 * Pitch correction needs the free x42 Autotune plugin; Booth shows pitch but doesn't correct it yet.
-* The key isn't detected from your voice; you pick it on the start screen.
+* The tempo finder assumes a steady tempo and 4/4. Rubato singing gets the closest steady tempo, or you skip the step and keep it free-time.
+* Chords are diatonic to the detected key (no borrowed or secondary chords yet).
+* Previews render about 20 seconds around where your singing starts; the final export renders the whole song.
 
 ## License
 

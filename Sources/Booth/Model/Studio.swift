@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Foundation
 
 /// One Ardour MCP call Booth made, shown as "Studio steps".
@@ -14,7 +15,7 @@ enum StudioSheet: Identifiable, Equatable {
 }
 
 enum Screen: Equatable {
-    case start, record, studio
+    case start, record, studio, guide
 }
 
 enum OneTap: String, CaseIterable, Identifiable {
@@ -40,6 +41,10 @@ final class Studio: ObservableObject {
     @Published var lastSummary: String?
     /// Which sheet the Studio screen shows (instrument picker for a lane, or the vocal chain).
     @Published var sheet: StudioSheet?
+    /// Guided session: what Booth heard (with pitch frames), and which option preview is playing.
+    @Published var guideAnalysis: VocalAnalysis?
+    @Published var previewing: String?
+    var previewPlayer: AVAudioPlayer?
 
     // transport
     @Published var rolling = false
@@ -48,8 +53,8 @@ final class Studio: ObservableObject {
     @Published var sampleRate: Double = 48000
 
     let engine: Engine
-    private var mcp: MCPClient { engine.mcp }
-    private var pollTask: Task<Void, Never>?
+    var mcp: MCPClient { engine.mcp }
+    var pollTask: Task<Void, Never>?
 
     static let reasonableSynth = "lv2:https://community.ardour.org/node/7596"
 
@@ -59,11 +64,11 @@ final class Studio: ObservableObject {
 
     // MARK: - Helpers
 
-    private func step(_ tool: String, _ detail: String) {
+    func step(_ tool: String, _ detail: String) {
         steps.append(StudioStep(tool: tool, detail: detail))
     }
 
-    private func save() {
+    func save() {
         guard let song else { return }
         Library.save(song)
         if let i = songs.firstIndex(where: { $0.id == song.id }) { songs[i] = song } else { songs.insert(song, at: 0) }
@@ -79,7 +84,7 @@ final class Studio: ObservableObject {
         }
     }
 
-    var barSeconds: Double { 240.0 / Double(song?.arrangement.bpm ?? 120) }
+    var barSeconds: Double { song?.arrangement.barSeconds ?? 2 }
     var songSeconds: Double { Double(song?.arrangement.totalBars ?? 40) * barSeconds }
     var currentBar: Int { Int(positionSeconds / barSeconds) + 1 }
     var currentSection: Section? {
@@ -94,7 +99,14 @@ final class Studio: ObservableObject {
             try await self.engine.open(s.sessionFile)
             self.song = s
             self.steps = []
-            self.screen = s.bandBuilt ? .studio : .record
+            if let g = s.guide, !g.finished {
+                self.screen = .guide
+                if g.step != .capture, let f = g.vocalFile {
+                    self.guideAnalysis = try? await Task.detached { try VocalAnalyzer.analyze(URL(fileURLWithPath: f)) }.value
+                }
+            } else {
+                self.screen = s.bandBuilt ? .studio : .record
+            }
             await self.refreshTransport()
         }
     }
@@ -130,7 +142,7 @@ final class Studio: ObservableObject {
         }
     }
 
-    private func addMarkers() async throws {
+    func addMarkers() async throws {
         guard let a = song?.arrangement else { return }
         for s in a.sections {
             _ = try await mcp.call("markers_add", ["name": s.name, "type": "section", "bar": s.startBar, "beat": 1])
@@ -139,9 +151,9 @@ final class Studio: ObservableObject {
         step("markers_add", a.sections.map(\.name).joined(separator: " · "))
     }
 
-    private func addTrack(_ role: LaneRole, audio: Bool) async throws -> String {
+    func addTrack(_ role: LaneRole, audio: Bool, channels: Int = 1) async throws -> String {
         var args: [String: Any] = ["type": audio ? "audio" : "midi", "name": role.trackName]
-        if audio { args["inputChannels"] = 1 }
+        if audio { args["inputChannels"] = channels }
         let r = try await mcp.dict("tracks_add", args)
         guard let routes = (r["created"] as? [String: Any])?["routes"] as? [[String: Any]],
               let id = routes.first?["id"] as? String else {
@@ -151,13 +163,13 @@ final class Studio: ObservableObject {
         return id
     }
 
-    private func drumsPluginId() async -> String? {
+    func drumsPluginId() async -> String? {
         guard let r = try? await mcp.dict("plugin_list_available", ["search": "Booth Drums"]),
               let list = r["plugins"] as? [[String: Any]] else { return nil }
         return list.first { ($0["name"] as? String) == "Booth Drums" }?["pluginId"] as? String
     }
 
-    private func addMidiLane(_ role: LaneRole, sound: String, events: [NoteEvent], drum: Bool, level: Double) async throws {
+    func addMidiLane(_ role: LaneRole, sound: String, events: [NoteEvent], drum: Bool, level: Double) async throws {
         guard let a = song?.arrangement else { return }
         let id = try await addTrack(role, audio: false)
         var plugin = Studio.reasonableSynth
@@ -178,7 +190,7 @@ final class Studio: ObservableObject {
         if drum, role == .drums { try await setKit(a.kit) }
     }
 
-    private func newRegion(trackId: String, name: String, events: [NoteEvent], bars: Int, drum: Bool) async throws -> String {
+    func newRegion(trackId: String, name: String, events: [NoteEvent], bars: Int, drum: Bool) async throws -> String {
         let r = try await mcp.dict("midi_note_import_json_to_new_region_bbt", [
             "trackId": trackId, "name": name, "startBar": 1, "startBeat": 1, "endBar": bars + 1, "endBeat": 1,
             "midi": ["is_drum_mode": drum, "channel": drum ? 10 : 1, "midi_events": events.map(\.json)],
@@ -190,7 +202,7 @@ final class Studio: ObservableObject {
     }
 
     /// Replaces every note of a lane's region with new ones (Ardour keeps one undoable region per lane).
-    private func rewrite(_ role: LaneRole, _ events: [NoteEvent]) async throws {
+    func rewrite(_ role: LaneRole, _ events: [NoteEvent]) async throws {
         guard let lane = song?.lane(role), let rid = lane.regionId else { return }
         let listing = try await mcp.dict("midi_note_list", ["regionId": rid])
         let ids = ((listing["notes"] as? [[String: Any]]) ?? []).compactMap { $0["noteId"] as? Int }
@@ -215,13 +227,13 @@ final class Studio: ObservableObject {
         if let t = info["transport"] as? [String: Any] { applyTransport(t) }
     }
 
-    private func applyTransport(_ t: [String: Any]) {
+    func applyTransport(_ t: [String: Any]) {
         rolling = (t["rolling"] as? Bool) ?? false
         let sample = (t["sample"] as? Double) ?? Double((t["sample"] as? Int) ?? 0)
         positionSeconds = sample / max(sampleRate, 1)
     }
 
-    private func startPolling() {
+    func startPolling() {
         pollTask?.cancel()
         pollTask = Task { [weak self] in
             while !Task.isCancelled {
@@ -229,7 +241,8 @@ final class Studio: ObservableObject {
                 if let t = try? await self.mcp.dict("transport_get_state") {
                     self.applyTransport(t)
                     if !self.rolling && !self.recording { break }
-                    if self.positionSeconds >= self.songSeconds { await self.stop(); break }
+                    let free = self.song?.guide.map { $0.step == .capture } ?? false
+                    if !free, self.positionSeconds >= self.songSeconds { await self.stop(); break }
                 }
                 try? await Task.sleep(nanoseconds: 120_000_000)
             }
@@ -278,11 +291,18 @@ final class Studio: ObservableObject {
 
     var lastTakeScore: Int?
 
-    private func collectTakes() async {
-        guard let v = song?.lane(.vocal),
-              let r = try? await mcp.dict("track_get_regions", ["id": v.trackId]),
-              let regions = r["regions"] as? [[String: Any]] else { return }
-        let ids = regions.compactMap { $0["regionId"] as? String }
+    func collectTakes() async {
+        guard let v = song?.lane(.vocal) else { return }
+        // Ardour writes the new region a moment after the transport stops: wait for it (up to ~3 s).
+        var ids: [String] = []
+        for attempt in 0..<12 {
+            if let r = try? await mcp.dict("track_get_regions", ["id": v.trackId]),
+               let regions = r["regions"] as? [[String: Any]] {
+                ids = regions.compactMap { $0["regionId"] as? String }
+                if ids.contains(where: { id in !(song?.takes ?? []).contains { $0.regionId == id } }) { break }
+            }
+            if attempt < 11 { try? await Task.sleep(nanoseconds: 250_000_000) }
+        }
         var takes = song?.takes ?? []
         for rid in ids where !takes.contains(where: { $0.regionId == rid }) {
             takes.append(Take(number: takes.count + 1, regionId: rid, inKey: lastTakeScore, note: "Recorded"))
@@ -316,7 +336,7 @@ final class Studio: ObservableObject {
         }
     }
 
-    private func ensurePad() async throws {
+    func ensurePad() async throws {
         guard let a = song?.arrangement else { return }
         if song?.lane(.pad) == nil {
             try await addMidiLane(.pad, sound: "Soft strings", events: Arranger.pad(a), drum: false, level: -12)
@@ -325,7 +345,7 @@ final class Studio: ObservableObject {
         }
     }
 
-    private func setLane(_ role: LaneRole, _ change: (inout Lane) -> Void) {
+    func setLane(_ role: LaneRole, _ change: (inout Lane) -> Void) {
         guard let i = song?.lanes.firstIndex(where: { $0.role == role }) else { return }
         change(&song!.lanes[i])
     }
@@ -348,7 +368,7 @@ final class Studio: ObservableObject {
 
     // MARK: - Drums
 
-    private func kitControl(_ trackId: String) async -> Int? {
+    func kitControl(_ trackId: String) async -> Int? {
         guard let d = try? await mcp.dict("plugin_get_description", ["id": trackId, "pluginIndex": 0]),
               let params = d["parameters"] as? [[String: Any]] else { return nil }
         return params.first { ($0["label"] as? String) == "Kit" }?["controlId"] as? Int
@@ -410,17 +430,24 @@ final class Studio: ObservableObject {
 
     // MARK: - Vocal effects (ACE EQ → Compressor → Delay → Reverb on the vocal track)
 
-    private static let chain = ["lv2:urn:ardour:a-eq", "lv2:urn:ardour:a-comp", "lv2:urn:ardour:a-delay", "lv2:urn:ardour:a-reverb"]
+    static let chain = ["lv2:urn:ardour:a-eq", "lv2:urn:ardour:a-comp", "lv2:urn:ardour:a-delay", "lv2:urn:ardour:a-reverb"]
 
-    private func ensureVocalChain(_ trackId: String) async throws {
+    /// 1 when the guide's rumble filter sits in front of the chain.
+    func vocalChainOffset() async throws -> Int {
+        try await vocalPlugins().first == Studio.rumbleFilter ? 1 : 0
+    }
+
+    func ensureVocalChain(_ trackId: String) async throws {
         let info = try await mcp.dict("track_get_info", ["id": trackId])
-        let names = ((info["plugins"] as? [[String: Any]]) ?? []).compactMap { $0["name"] as? String }
+        var names = ((info["plugins"] as? [[String: Any]]) ?? []).compactMap { $0["name"] as? String }
+        let offset = names.first == Studio.rumbleFilter ? 1 : 0
+        names.removeFirst(offset)
         if names.starts(with: ["ACE EQ", "ACE Compressor", "ACE Delay", "ACE Reverb"]) { return }
         for i in (0..<names.count).reversed() {
-            _ = try await mcp.call("plugin_remove", ["id": trackId, "pluginIndex": i])
+            _ = try await mcp.call("plugin_remove", ["id": trackId, "pluginIndex": i + offset])
         }
         for (i, p) in Studio.chain.enumerated() {
-            _ = try await mcp.call("plugin_add_by_plugin_id", ["id": trackId, "pluginId": p, "position": i])
+            _ = try await mcp.call("plugin_add_by_plugin_id", ["id": trackId, "pluginId": p, "position": i + offset])
         }
         step("plugin_add", "Vocal · EQ, compressor, echo, reverb")
     }
@@ -445,11 +472,13 @@ final class Studio: ObservableObject {
     func applyVocalChain() async throws {
         guard let v = song?.lane(.vocal), let sound = song?.vocal else { return }
         try await ensureVocalChain(v.trackId)
+        let offset = try await vocalChainOffset()
         for p in Studio.parameters(for: sound) {
             _ = try await mcp.call("plugin_set_parameter_by_control_value",
-                                   ["id": v.trackId, "pluginIndex": p.plugin, "controlId": p.control, "value": p.value])
+                                   ["id": v.trackId, "pluginIndex": p.plugin + offset, "controlId": p.control, "value": p.value])
         }
-        _ = try await mcp.call("plugin_set_enabled", ["id": v.trackId, "pluginIndex": 2, "enabled": sound.echo > 0.01])
+        for i in [0, 1, 3] { _ = try await mcp.call("plugin_set_enabled", ["id": v.trackId, "pluginIndex": i + offset, "enabled": true]) }
+        _ = try await mcp.call("plugin_set_enabled", ["id": v.trackId, "pluginIndex": 2 + offset, "enabled": sound.echo > 0.01])
         step("plugin_set_parameter", "Vocal · \(sound.name)")
     }
 
@@ -475,7 +504,7 @@ final class Studio: ObservableObject {
         case .drums: try await rewrite(.drums, Arranger.drums(a))
         case .pad: try await rewrite(.pad, Arranger.pad(a))
         case .click: try await rewrite(.click, Arranger.click(a))
-        case .vocal: break
+        case .vocal, .backing: break
         }
     }
 
@@ -604,36 +633,32 @@ final class Studio: ObservableObject {
 
     func master() {
         perform("Mastering") {
-            guard let s = self.song else { return }
-            let tracks = try await self.mcp.dict("tracks_list")
-            if let master = ((tracks["tracks"] as? [[String: Any]]) ?? []).first(where: { ($0["name"] as? String) == "Master" })?["id"] as? String {
-                let info = try await self.mcp.dict("track_get_info", ["id": master])
-                let has = ((info["plugins"] as? [[String: Any]]) ?? []).contains { ($0["name"] as? String)?.hasPrefix("ACE Compressor") == true }
-                if !has {
-                    _ = try await self.mcp.call("plugin_add_by_plugin_id", ["id": master, "pluginId": "lv2:urn:ardour:a-comp#stereo"])
-                    for (c, v) in [(0, 20.0), (1, 200.0), (3, 2.0), (4, -16.0), (5, 3.0)] {
-                        _ = try await self.mcp.call("plugin_set_parameter_by_control_value", ["id": master, "pluginIndex": 0, "controlId": c, "value": v])
-                    }
-                    self.step("plugin_add", "Master · glue compressor")
-                }
-            }
-            let folder = s.folderURL.appendingPathComponent("Exports")
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let name = "\(s.title) v\(s.currentVersion)"
-            let r = try await self.mcp.dict("session_export", [
-                "format": "wav", "sampleFormat": "int24", "folder": folder.path, "name": name,
-                "startBar": 1, "endBar": s.arrangement.totalBars + 1, "normalize": true, "normalizeTargetDb": -1,
-            ])
-            let wav = (r["path"] as? String) ?? folder.appendingPathComponent("\(name).wav").path
-            self.step("session_export", "\(name).wav")
-            let m4a = (wav as NSString).deletingPathExtension + ".m4a"
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/usr/bin/afconvert")
-            p.arguments = ["-f", "m4af", "-d", "aac", "-b", "256000", wav, m4a]
-            try? p.run(); p.waitUntilExit()
-            self.song?.mastered = true
-            self.save()
-            self.lastSummary = "Mastered and exported \(name).wav and .m4a."
+            try await self.setMasterBus(self.song?.masterStyle ?? "gentle")
+            try await self.exportFinal()
+        }
+    }
+
+    /// Renders the whole song (24-bit WAV, peaks at −1 dB) plus an M4A, and shows them in Finder.
+    func exportFinal() async throws {
+        guard let s = song else { return }
+        let folder = s.folderURL.appendingPathComponent("Exports")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let name = "\(s.title) v\(s.currentVersion)"
+        let r = try await mcp.dict("session_export", [
+            "format": "wav", "sampleFormat": "int24", "folder": folder.path, "name": name,
+            "startBar": 1, "endBar": s.arrangement.totalBars + 1, "normalize": true, "normalizeTargetDb": -1,
+        ])
+        let wav = (r["path"] as? String) ?? folder.appendingPathComponent("\(name).wav").path
+        step("session_export", "\(name).wav")
+        let m4a = (wav as NSString).deletingPathExtension + ".m4a"
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/afconvert")
+        p.arguments = ["-f", "m4af", "-d", "aac", "-b", "256000", wav, m4a]
+        try? p.run(); p.waitUntilExit()
+        song?.mastered = true
+        save()
+        lastSummary = "Mastered and exported \(name).wav and .m4a."
+        if ProcessInfo.processInfo.environment["BOOTH_DEV_HOOKS"] != "1" {
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: wav)])
         }
     }

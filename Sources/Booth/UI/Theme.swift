@@ -26,6 +26,7 @@ enum BoothColor {
         case .drums: return mist
         case .pad: return mint
         case .click: return haze
+        case .backing: return Color(hex: 0xE8C27A)
         }
     }
 }
