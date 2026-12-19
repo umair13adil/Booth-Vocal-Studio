@@ -81,41 +81,110 @@ public sealed class FlStudioInstall
         catch { return false; }
     }
 
+    /// Shown while a render runs: FL Studio's command-line render opens FL's window, renders, then closes it.
+    public const string RenderNotice =
+        "FL Studio opens by itself for a moment to render, then closes. Leave it be, and don't open FL Studio until Booth is done.";
+
+    /// One render at a time in this process: a second FL64 /R started during a render is handed to the first and lost.
+    static readonly SemaphoreSlim RenderLock = new(1, 1);
+
+    /// Minimize FL's window while it renders, so the render doesn't take over the screen.
+    public bool MinimizeWhileRendering { get; set; } = true;
+
+    /// Set when the last render found that the singer opened FL Studio during it (see <see cref="FlRenderWatch"/>).
+    public string? LastRenderNote { get; private set; }
+
     /// Renders with FL64.exe /R /Ewav "project.flp". FL writes project.wav next to the project and exits.
-    /// FL must be closed first: a running FL grabs the command instead of rendering.
+    ///
+    /// Booth never closes an FL Studio the singer opened:
+    /// - it refuses to start while any FL Studio is open (an open FL takes the render command and would render
+    ///   and close the singer's own project);
+    /// - if the singer opens FL Studio during the render, FL hands that to the render instance, which closes once
+    ///   it has rendered. Booth notices, and opens FL Studio again for them with what they asked for;
+    /// - on timeout it stops only the FL64 process it started (never another FL64), and not even that one
+    ///   if the singer has opened something in it.
     public async Task<string> RenderAsync(string flp, string format = "wav", TimeSpan? timeout = null, CancellationToken ct = default)
     {
         flp = Path.GetFullPath(flp);
         if (!File.Exists(flp)) throw new FileNotFoundException(flp);
         if (!OperatingSystem.IsWindows())
             throw new InvalidOperationException("FL Studio's command-line render only runs on Windows. Open the .flp in FL Studio and export there.");
-        if (IsRunning())
-            throw new InvalidOperationException("FL Studio is open. Close it so Booth can render (an open FL Studio takes the render command instead).");
         var exe = FindExe() ?? throw new InvalidOperationException("FL Studio was not found. Set the path to FL64.exe in Booth's settings.");
-        var first = format.Split(',')[0].Trim().ToLowerInvariant();
-        var output = Path.ChangeExtension(flp, "." + first);
-        var before = File.Exists(output) ? File.GetLastWriteTimeUtc(output) : DateTime.MinValue;
-        var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(flp)! };
-        psi.ArgumentList.Add("/R");
-        psi.ArgumentList.Add("/E" + format);
-        psi.ArgumentList.Add(flp);
-        using var p = Process.Start(psi) ?? throw new InvalidOperationException("Could not start FL Studio");
-        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        cts.CancelAfter(timeout ?? TimeSpan.FromMinutes(10));
+        await RenderLock.WaitAsync(ct);
         try
         {
-            await p.WaitForExitAsync(cts.Token);
+            LastRenderNote = null;
+            if (IsRunning())
+                throw new InvalidOperationException(
+                    "FL Studio is open. Save your work and close FL Studio, then try again: Booth renders with its own FL Studio and never closes yours.");
+            var first = format.Split(',')[0].Trim().ToLowerInvariant();
+            var output = Path.ChangeExtension(flp, "." + first);
+            var before = File.Exists(output) ? File.GetLastWriteTimeUtc(output) : DateTime.MinValue;
+            var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(flp)! };
+            psi.ArgumentList.Add("/R");
+            psi.ArgumentList.Add("/E" + format);
+            psi.ArgumentList.Add(flp);
+            using var p = Process.Start(psi) ?? throw new InvalidOperationException("Could not start FL Studio");
+            var watch = new FlRenderWatch(p.Id);
+            var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromMinutes(10));
+            var minimized = !MinimizeWhileRendering;
+            while (!p.HasExited)
+            {
+                watch.Poll(FlProcesses());
+                if (!minimized) minimized = TryMinimize(p);
+                if (DateTime.UtcNow > deadline || ct.IsCancellationRequested)
+                {
+                    if (watch.SingerOpenedFl)
+                        throw new TimeoutException(
+                            "FL Studio is still busy, and it now holds the project you opened, so Booth left it running. Save your work there, close FL Studio, and try again.");
+                    // Only the process Booth started (and its plugin hosts); another FL64 is never a child of it.
+                    try { p.Kill(entireProcessTree: true); } catch { /* already gone */ }
+                    ct.ThrowIfCancellationRequested();
+                    throw new TimeoutException("FL Studio did not finish rendering in time (a dialog may be open in FL Studio).");
+                }
+                await Task.Delay(100, CancellationToken.None);
+            }
+            watch.Poll(FlProcesses());
+            if (watch.ShouldReopen(IsRunning()))
+            {
+                var reopen = new ProcessStartInfo(exe) { UseShellExecute = false };
+                if (watch.SingerArgs is { Length: > 0 } args) reopen.Arguments = args;
+                Process.Start(reopen);
+                LastRenderNote = "You opened FL Studio while Booth was rendering, so Booth opened it again for you once the render was done.";
+            }
+            if (!File.Exists(output) || File.GetLastWriteTimeUtc(output) <= before)
+                throw new InvalidOperationException(
+                    $"FL Studio closed without writing {Path.GetFileName(output)}. See Documents\\Image-Line\\FL Studio\\Support\\Logs.");
+            return output;
         }
-        catch (OperationCanceledException)
+        finally
         {
-            try { p.Kill(entireProcessTree: true); } catch { /* already gone */ }
-            if (ct.IsCancellationRequested) throw;
-            throw new TimeoutException("FL Studio did not finish rendering in time (a dialog may be open in FL Studio).");
+            RenderLock.Release();
         }
-        if (!File.Exists(output) || File.GetLastWriteTimeUtc(output) <= before)
-            throw new InvalidOperationException(
-                $"FL Studio closed without writing {Path.GetFileName(output)}. See Documents\\Image-Line\\FL Studio\\Support\\Logs.");
-        return output;
+    }
+
+    static IEnumerable<(int Pid, string? CommandLine)> FlProcesses()
+    {
+        foreach (var name in new[] { "FL64", "FL" })
+        {
+            Process[] ps;
+            try { ps = Process.GetProcessesByName(name); } catch { continue; }
+            foreach (var q in ps)
+                using (q) yield return (q.Id, NativeProcess.CommandLine(q));
+        }
+    }
+
+    static bool TryMinimize(Process p)
+    {
+        try
+        {
+            p.Refresh();
+            var h = p.MainWindowHandle;
+            if (h == IntPtr.Zero) return false;
+            NativeProcess.ShowWindow(h, NativeProcess.SwShowMinNoActive);
+            return true;
+        }
+        catch { return true; }   // don't keep trying if the window can't be reached
     }
 
     /// Opens the project in FL Studio for the singer (or a producer) to keep working.
