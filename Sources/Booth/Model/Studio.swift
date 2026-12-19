@@ -51,6 +51,18 @@ final class Studio: ObservableObject {
     @Published var recording = false
     @Published var positionSeconds: Double = 0
     @Published var sampleRate: Double = 48000
+    /// The part the player loops (Ardour's loop range), or nil.
+    @Published var loopPart: Section?
+    /// Listening volume 0...1. Booth sets Ardour's master fader to it, and back to 0 dB for every export.
+    @Published var volume: Double = UserDefaults.standard.object(forKey: "listenVolume") as? Double ?? 1
+    @Published var outputMuted = false
+    /// What the player is playing, for its label.
+    @Published var nowPlaying = ""
+
+    // Ask Booth: the token log, and the "are you sure?" card.
+    @Published var usage = UsageLedger.load()
+    @Published var confirm: ConfirmRequest?
+    var masterTrackId: String?
 
     let engine: Engine
     var mcp: MCPClient { engine.mcp }
@@ -105,8 +117,16 @@ final class Studio: ObservableObject {
                     self.guideAnalysis = try? await Task.detached { try VocalAnalyzer.analyze(URL(fileURLWithPath: f)) }.value
                 }
             } else {
-                self.screen = s.bandBuilt ? .studio : .record
+                // A song with its band and a take opens in the studio, as you left it: no rebuilding, no AI.
+                self.screen = s.bandReady && !s.takes.isEmpty ? .studio : .record
+                if self.screen == .studio {
+                    self.lastSummary = s.versions.isEmpty ? "Your band and take are here. Press play to hear them together."
+                        : "Back on v\(s.currentVersion). Press play or space to listen."
+                }
             }
+            self.loopPart = nil
+            self.nowPlaying = ""
+            await self.applyListeningVolume()
             await self.refreshTransport()
         }
     }
@@ -157,6 +177,7 @@ final class Studio: ObservableObject {
                          vocal: VocalSound.preset(tempo.genre == .lofi ? "Lo-fi intimate" : "Clean"))
             s.lyrics = plan.lyricsText
             s.sheet = sheetText
+            s.bandBuilt = true   // the band comes first here; reopening the song must not build it again
             self.song = s
             self.steps = []
             try await self.addMarkers()
@@ -380,6 +401,22 @@ final class Studio: ObservableObject {
     // MARK: - Build the band
 
     func buildBand() {
+        if song?.bandReady == true {
+            // The band is already there (built before, or from a song sheet): mute the guide click and go to the studio.
+            // Nothing is rebuilt and no AI is used.
+            perform("Opening the studio") {
+                if let click = self.song?.lane(.click), !click.muted {
+                    _ = try await self.mcp.call("track_set_mute", ["id": click.trackId, "value": true])
+                    self.setLane(.click) { $0.muted = true }
+                    self.step("track_set_mute", "Click")
+                }
+                self.song?.bandBuilt = true
+                self.save()
+                self.lastSummary = "Your band and your take are together. Press play to hear them."
+                self.screen = .studio
+            }
+            return
+        }
         perform("Booth is building your band") {
             guard let a = self.song?.arrangement else { return }
             if self.song?.lane(.bass) == nil {
@@ -644,10 +681,10 @@ final class Studio: ObservableObject {
         if UserDefaults.standard.object(forKey: "renderPreviews") == nil || UserDefaults.standard.bool(forKey: "renderPreviews") {
             let folder = s.folderURL.appendingPathComponent("Booth previews")
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            if let r = try? await mcp.dict("session_export", [
+            if let r = try? await atUnityMaster({ try await self.mcp.dict("session_export", [
                 "format": "wav", "sampleFormat": "int16", "folder": folder.path, "name": "v\(n)",
                 "startBar": 1, "endBar": s.arrangement.totalBars + 1, "normalize": true, "normalizeTargetDb": -1,
-            ]) {
+            ]) }) {
                 preview = (r["path"] as? String) ?? (r["file"] as? String) ?? folder.appendingPathComponent("v\(n).wav").path
                 step("session_export", "preview v\(n)")
             }
@@ -698,6 +735,17 @@ final class Studio: ObservableObject {
     // MARK: - Master & export
 
     func master() {
+        if song?.mastered == true {
+            let style = song?.masterStyle ?? "gentle"
+            confirm = ConfirmRequest(title: "Master the song again?",
+                                     message: "This song is already mastered (\(style)). Mastering again renders the whole song and replaces the exported file. It doesn't use any AI.",
+                                     confirmLabel: "Master again") { [weak self] in self?.masterNow() }
+            return
+        }
+        masterNow()
+    }
+
+    func masterNow() {
         perform("Mastering") {
             try await self.setMasterBus(self.song?.masterStyle ?? "gentle")
             try await self.exportFinal()
@@ -710,10 +758,10 @@ final class Studio: ObservableObject {
         let folder = s.folderURL.appendingPathComponent("Exports")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let name = "\(s.title) v\(s.currentVersion)"
-        let r = try await mcp.dict("session_export", [
+        let r = try await atUnityMaster { try await self.mcp.dict("session_export", [
             "format": "wav", "sampleFormat": "int24", "folder": folder.path, "name": name,
             "startBar": 1, "endBar": s.arrangement.totalBars + 1, "normalize": true, "normalizeTargetDb": -1,
-        ])
+        ]) }
         let wav = (r["path"] as? String) ?? folder.appendingPathComponent("\(name).wav").path
         step("session_export", "\(name).wav")
         let m4a = (wav as NSString).deletingPathExtension + ".m4a"
