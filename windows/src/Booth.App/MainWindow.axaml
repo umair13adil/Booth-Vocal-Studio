@@ -22,7 +22,11 @@
           <TextBlock Grid.Column="2" Classes="mono haze" FontSize="14" Text="{Binding SongMeta}" Margin="16,4,0,0" VerticalAlignment="Center"/>
 
           <!-- Record: which mic -->
-          <TextBlock Grid.Column="4" Classes="mist" FontSize="14" Text="{Binding MicLine}" VerticalAlignment="Center" IsVisible="{Binding IsRecord}"/>
+          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="14" IsVisible="{Binding IsRecord}">
+            <TextBlock Classes="mist" FontSize="14" Text="{Binding MicLine}" VerticalAlignment="Center"/>
+            <Button Classes="md" Content="Sound check" Command="{Binding OpenSoundCheckCommand}" IsVisible="{Binding SongHasSheet}"/>
+          </StackPanel>
+          <Button Grid.Column="4" Classes="md" Content="Skip to recording" Command="{Binding SkipSoundCheckCommand}" IsVisible="{Binding IsSoundCheck}"/>
 
           <!-- Guide: open in the DAW -->
           <Button Grid.Column="4" Classes="lg" Command="{Binding OpenInDawCommand}" IsVisible="{Binding IsGuide}">
@@ -58,6 +62,7 @@
         </Grid>
       </Border>
       <Panel>
+        <v:SoundCheckView IsVisible="{Binding IsSoundCheck}"/>
         <v:RecordView IsVisible="{Binding IsRecord}"/>
         <v:GuideView IsVisible="{Binding IsGuide}"/>
         <v:StudioView IsVisible="{Binding IsStudio}"/>

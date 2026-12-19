@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct StartView: View {
@@ -10,6 +11,10 @@ struct StartView: View {
     @State var bpm = 85
     @State var strings = false
     @AppStorage("startMode") var mode = "band"
+    @State var sheetText = ""
+    @State var plan: SheetPlan?
+    @State var sheetError: String?
+    @State var tempoBPM: Int?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -84,6 +89,7 @@ struct StartView: View {
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(BoothColor.line2))
             }
 
+            if mode != "sheet" {
             VStack(alignment: .leading, spacing: 10) {
                 Eyebrow(text: "The vibe")
                 TextEditor(text: $vibe)
@@ -120,6 +126,7 @@ struct StartView: View {
                     .background(Capsule().strokeBorder(BoothColor.line2))
                 }
             }
+            }
 
             VStack(alignment: .leading, spacing: 12) {
                 Eyebrow(text: "How do you want to start?")
@@ -139,10 +146,18 @@ struct StartView: View {
                               text: "Voice memo, WAV, M4A or MP3. Booth listens to it and walks you through the rest.",
                               selected: mode == "file").onTapGesture { mode = "file" }
                 }
+                StartCard(icon: "doc.text", title: "From a song sheet",
+                          text: "Paste a song sheet from Gemini, ChatGPT or Claude: key, tempo, rhythm, chords per bar, lyric cues. Booth builds the band to match, runs a sound check, and you record.",
+                          selected: mode == "sheet").onTapGesture { mode = "sheet" }
             }
 
+            if mode == "sheet" { sheetPanel }
+
             HStack(spacing: 10) {
-                if mode == "band" {
+                if mode == "sheet" {
+                    Text(plan.map { "Booth will add keys (\($0.keysSound.lowercased())), bass and drums for \($0.totalBars) bars" } ?? "Paste a sheet to see the band")
+                        .font(BoothFont.body(13)).foregroundStyle(BoothColor.haze)
+                } else if mode == "band" {
                     Text("Booth will add").font(BoothFont.body(13)).foregroundStyle(BoothColor.haze)
                     ForEach(["Chords", "Drums", "Bass", "Keys"], id: \.self) { t in
                         Text(t).font(BoothFont.body(13, .medium)).padding(.horizontal, 12).frame(height: 30)
@@ -156,17 +171,20 @@ struct StartView: View {
                 }
                 Spacer()
                 Button {
-                    if mode == "band" {
+                    if mode == "sheet", let plan {
+                        studio.startFromSheet(plan, tempo: chosenTempo(plan), title: title, sheetText: sheetText)
+                    } else if mode == "band" {
                         let v = strings && !vibe.lowercased().contains("string") ? vibe + " Add strings." : vibe
                         studio.startSong(title: title, vibe: v, genre: genre, key: key, bpm: bpm)
                     } else {
                         studio.startGuided(title: title, vibe: vibe, genre: genre, source: GuideSource(rawValue: mode) ?? .raw)
                     }
                 } label: {
-                    Label(mode == "file" ? "Bring in my vocal" : mode == "overSong" ? "Choose the song" : "Start singing", systemImage: "mic.fill")
+                    Label(mode == "sheet" ? "Build the band" : mode == "file" ? "Bring in my vocal" : mode == "overSong" ? "Choose the song" : "Start singing",
+                          systemImage: mode == "sheet" ? "sparkles" : "mic.fill")
                 }
                 .buttonStyle(PrimaryButton())
-                .disabled(studio.busy != nil || !engine.ardourBuildFound)
+                .disabled(studio.busy != nil || !engine.ardourBuildFound || (mode == "sheet" && plan == nil))
             }
             if !engine.ardourBuildFound {
                 Text("Booth can't find the Ardour build at \(engine.ardourRoot.path). Set its folder in Settings.")
@@ -210,5 +228,108 @@ struct EngineBadge: View {
                 .frame(width: 8, height: 8)
             Text(engine.status.label).font(BoothFont.body(12)).foregroundStyle(BoothColor.haze).lineLimit(2)
         }
+    }
+}
+
+extension StartView {
+    func chosenTempo(_ p: SheetPlan) -> TempoOption {
+        p.tempos.first { $0.bpm == tempoBPM } ?? p.tempos[0]
+    }
+
+    func reparse(_ text: String) {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { plan = nil; sheetError = nil; return }
+        do {
+            let p = try SongSheet.parse(text)
+            let wasSuggested = title.isEmpty || title == plan?.suggestedTitle || title == "Midnight in A minor"
+            plan = p
+            sheetError = nil
+            if wasSuggested { title = p.suggestedTitle }
+            if !p.tempos.contains(where: { $0.bpm == tempoBPM }) { tempoBPM = p.tempos.first?.bpm }
+        } catch {
+            plan = nil
+            sheetError = error.localizedDescription
+        }
+    }
+
+    var sheetPanel: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Eyebrow(text: "Your song sheet")
+                Spacer()
+                Button("Paste") {
+                    if let t = NSPasteboard.general.string(forType: .string) { sheetText = t }
+                }
+                .buttonStyle(Pill(height: 30))
+            }
+            TextEditor(text: $sheetText)
+                .font(BoothFont.mono(12))
+                .scrollContentBackground(.hidden)
+                .padding(12)
+                .frame(height: 200)
+                .background(RoundedRectangle(cornerRadius: 14).fill(BoothColor.stage))
+                .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(BoothColor.line2))
+                .onChange(of: sheetText) { _, t in reparse(t) }
+            if let e = sheetError {
+                Text(e).font(BoothFont.body(13)).foregroundStyle(BoothColor.coral)
+            }
+            if let p = plan { SheetPreview(plan: p, tempoBPM: $tempoBPM) }
+        }
+    }
+}
+
+/// What Booth understood from the sheet, before it builds anything.
+struct SheetPreview: View {
+    var plan: SheetPlan
+    @Binding var tempoBPM: Int?
+    var body: some View {
+        Card {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    Eyebrow(text: "Booth read", color: BoothColor.lilac)
+                    Text("\(plan.key.longName)\(plan.keyGuessed ? " (guessed)" : "") · \(plan.timeSignature) · \(plan.totalBars) bars")
+                        .font(BoothFont.mono(13))
+                    Spacer()
+                }
+                HStack(spacing: 8) {
+                    ForEach(plan.tempos) { t in
+                        Button("\(t.bpm) BPM · \(t.genre.rawValue)") { tempoBPM = t.bpm }
+                            .buttonStyle(Pill(fill: tempoBPM == t.bpm ? BoothColor.paper : BoothColor.stage,
+                                              text: tempoBPM == t.bpm ? BoothColor.black : BoothColor.paper,
+                                              stroke: tempoBPM == t.bpm ? nil : BoothColor.line2, height: 32))
+                            .help(t.label)
+                    }
+                }
+                if let g = plan.groove {
+                    Text("Drums: \(g.summary)").font(BoothFont.body(13)).foregroundStyle(BoothColor.mist)
+                }
+                Text("Keys: \(plan.keysSound)").font(BoothFont.body(13)).foregroundStyle(BoothColor.mist)
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(plan.sections) { s in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(s.name).font(BoothFont.body(13, .medium)).foregroundStyle(s.isBig ? BoothColor.lilac : BoothColor.paper)
+                                .frame(width: 180, alignment: .leading).lineLimit(1)
+                            Text("\(s.bars)").font(BoothFont.mono(12)).foregroundStyle(BoothColor.haze).frame(width: 24)
+                            Text(plan.chordLine(s)).font(BoothFont.mono(12)).lineLimit(1)
+                            Spacer(minLength: 6)
+                            Text(SheetPreview.cueText(s)).font(BoothFont.body(11)).foregroundStyle(BoothColor.haze).lineLimit(1)
+                        }
+                    }
+                }
+                ForEach(plan.notes, id: \.self) { n in
+                    Text("• " + n).font(BoothFont.body(12)).foregroundStyle(BoothColor.haze).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    static func cueText(_ s: Section) -> String {
+        guard let c = s.cues else { return "" }
+        var parts: [String] = []
+        if let b = c.bassFromBar { parts.append("bass from bar \(b)") }
+        if c.sparseDrumBars > 0 { parts.append("no hats for \(c.sparseDrumBars) bars") }
+        if c.dropOutBeat != nil { parts.append("band stops at the end") }
+        if c.sustainEnd { parts.append("held last chord") }
+        if !c.lines.isEmpty { parts.append("\(c.lines.count) lyric cue\(c.lines.count == 1 ? "" : "s")") }
+        return parts.joined(separator: " · ")
     }
 }

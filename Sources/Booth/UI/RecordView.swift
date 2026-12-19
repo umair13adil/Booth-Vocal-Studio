@@ -8,7 +8,12 @@ struct RecordView: View {
     var body: some View {
         VStack(spacing: 0) {
             SongHeader(trailing: AnyView(
-                Text("Headphones on · \(InputDevice.name)").font(BoothFont.body(13)).foregroundStyle(BoothColor.haze)
+                HStack(spacing: 12) {
+                    Text("Headphones on · \(InputDevice.name)").font(BoothFont.body(13)).foregroundStyle(BoothColor.haze)
+                    if studio.song?.sheet != nil {
+                        Button("Sound check") { studio.screen = .soundcheck }.buttonStyle(Pill(height: 36)).disabled(studio.rolling)
+                    }
+                }
             ))
             HStack(spacing: 0) {
                 center.padding(32)
@@ -47,6 +52,9 @@ struct RecordView: View {
                 }
             }
             sectionStrip
+            if let cue = cueNow {
+                CueCard(cue: cue)
+            }
             Card {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
@@ -85,12 +93,31 @@ struct RecordView: View {
                 Button { studio.play(fromStart: true) } label: { Label("Listen back", systemImage: "play.fill") }
                     .buttonStyle(Pill(height: 44))
                     .disabled(studio.rolling)
-                Button { studio.buildBand() } label: { Label("Build my band", systemImage: "sparkles") }
+                Button { studio.buildBand() } label: {
+                    Label(studio.song?.lane(.drums) != nil ? "Done, mix it" : "Build my band", systemImage: "sparkles")
+                }
                     .buttonStyle(PrimaryButton(color: BoothColor.lilac))
                     .disabled(studio.busy != nil || studio.rolling)
             }
             Spacer(minLength: 0)
         }
+    }
+
+    /// What to sing now (and what's next), from the song sheet's lyric cues.
+    private var cueNow: SingCue? {
+        guard let a = studio.song?.arrangement, a.sections.contains(where: { !($0.cues?.lines.isEmpty ?? true) }) else { return nil }
+        let bar = studio.currentBar
+        var all: [(bar: Int, section: String, line: LyricCue)] = []
+        for s in a.sections { for l in s.cues?.lines ?? [] { all.append((s.startBar + l.bar - 1, s.name, l)) } }
+        let now = all.last { $0.bar <= bar }
+        let next = all.first { $0.bar > bar }
+        if let now, let sec = a.sections.first(where: { now.bar >= $0.startBar && now.bar < $0.endBar }), bar < sec.endBar {
+            return SingCue(title: "Sing now · \(now.section)", line: now.line, next: next.map { ($0.line.text, $0.bar - bar) })
+        }
+        if let next {
+            return SingCue(title: "Coming up · \(next.section)", line: next.line, next: nil, inBars: next.bar - bar)
+        }
+        return nil
     }
 
     private var sectionStrip: some View {
@@ -198,4 +225,34 @@ enum InputDevice {
 import AVFoundation
 enum AVCaptureDeviceName {
     static var defaultInput: String? { AVCaptureDevice.default(for: .audio)?.localizedName }
+}
+
+
+struct SingCue {
+    var title: String
+    var line: LyricCue
+    var next: (text: String, inBars: Int)?
+    var inBars: Int?
+}
+
+/// The lyric line to sing now, with the sheet's tip, and what's next.
+struct CueCard: View {
+    var cue: SingCue
+    var body: some View {
+        Card(fill: BoothColor.lilacDeep) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Eyebrow(text: cue.title, color: BoothColor.lilac)
+                    Spacer()
+                    if let n = cue.inBars { Text("in \(n) bar\(n == 1 ? "" : "s")").font(BoothFont.mono(12)).foregroundStyle(BoothColor.lilac) }
+                }
+                Text(cue.line.text).font(BoothFont.display(24, .semibold))
+                if let h = cue.line.hint { Text(h).font(BoothFont.body(13)).foregroundStyle(BoothColor.mist) }
+                if let next = cue.next {
+                    Text("Next in \(next.inBars) bar\(next.inBars == 1 ? "" : "s"): \(next.text)").font(BoothFont.body(12)).foregroundStyle(BoothColor.haze)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
 }

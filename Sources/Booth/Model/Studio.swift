@@ -15,7 +15,7 @@ enum StudioSheet: Identifiable, Equatable {
 }
 
 enum Screen: Equatable {
-    case start, record, studio, guide
+    case start, soundcheck, record, studio, guide
 }
 
 enum OneTap: String, CaseIterable, Identifiable {
@@ -139,6 +139,72 @@ final class Studio: ObservableObject {
             self.save()
             self.screen = .record
             await self.refreshTransport()
+        }
+    }
+
+    /// Start screen, song sheet → a session with the whole band already playing the sheet, then the sound check.
+    func startFromSheet(_ plan: SheetPlan, tempo: TempoOption, title: String, sheetText: String) {
+        perform("Booth is building your band from the sheet") {
+            let songTitle = title.trimmingCharacters(in: .whitespaces).isEmpty ? plan.suggestedTitle : title
+            let name = Library.slug(songTitle)
+            let folder = Library.root.appendingPathComponent(name)
+            let file = try self.engine.createSession(in: folder, name: name, bpm: tempo.bpm)
+            self.step("session_new", "\(name) · \(tempo.bpm) BPM · \(plan.key.longName)")
+            try await self.engine.open(file)
+            let a = plan.arrangement(tempo: tempo)
+            var s = Song(title: songTitle, vibe: "From a song sheet" + (tempo.label.isEmpty ? "" : " · \(tempo.label)"),
+                         folder: folder.path, sessionName: name, arrangement: a,
+                         vocal: VocalSound.preset(tempo.genre == .lofi ? "Lo-fi intimate" : "Clean"))
+            s.lyrics = plan.lyricsText
+            s.sheet = sheetText
+            self.song = s
+            self.steps = []
+            try await self.addMarkers()
+            let vocal = try await self.addTrack(.vocal, audio: true)
+            self.song?.lanes.append(Lane(role: .vocal, trackId: vocal, sound: "Mic take", levelDb: 0))
+            try await self.addMidiLane(.click, sound: "Click", events: Arranger.click(a), drum: true, level: -14)
+            try await self.addMidiLane(.keys, sound: plan.keysSound, events: Arranger.keys(a), drum: false, level: -6)
+            try await self.addMidiLane(.bass, sound: "Warm sub", events: Arranger.bass(a), drum: false, level: -7)
+            try await self.addMidiLane(.drums, sound: a.kit.name, events: Arranger.drums(a), drum: true, level: -5)
+            try await self.applyVocalChain()
+            _ = try await self.mcp.call("session_save")
+            self.step("session_save", "band from the sheet")
+            self.save()
+            self.screen = .soundcheck
+            await self.refreshTransport()
+        }
+    }
+
+    /// Sound check: play the band from the first chorus (or the top) so the singer can set headphone volume.
+    func playForSoundCheck() {
+        guard let a = song?.arrangement else { return }
+        let bar = a.sections.first(where: { $0.kind == .chorus })?.startBar ?? 1
+        Task {
+            _ = try? await mcp.call("transport_locate_bbt", ["bar": bar, "beat": 1])
+            _ = try? await mcp.call("transport_play")
+            step("transport_play", "sound check from bar \(bar)")
+            rolling = true
+            startPolling()
+        }
+    }
+
+    /// The guide click in the singer's headphones, on or off.
+    func setClickInHeadphones(_ on: Bool) {
+        guard let click = song?.lane(.click) else { return }
+        Task {
+            _ = try? await mcp.call("track_set_mute", ["id": click.trackId, "value": !on])
+            setLane(.click) { $0.muted = !on }
+            step("track_set_mute", "Click \(on ? "on" : "off")")
+            save()
+        }
+    }
+
+    /// Sound check done: straight into recording from the top.
+    func recordFromSoundCheck() {
+        Task {
+            if rolling { await stop() }
+            screen = .record
+            startTake()
         }
     }
 

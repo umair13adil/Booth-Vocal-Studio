@@ -16,7 +16,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Booth.App;
 
-public enum Screen { Start, Record, Studio, Guide }
+public enum Screen { Start, Record, Studio, Guide, SoundCheck }
 public enum Sheet { None, Sound, Vocal, Settings }
 
 public static class BoothColors
@@ -305,7 +305,9 @@ public sealed partial class MainViewModel : ObservableObject
         StartModes.Add(new StartModeItem(new("raw", "IconWaveMic", "Sing it raw", "No click, no chords. Sing your version first; Booth finds the tempo and chords from your voice, step by step.")));
         StartModes.Add(new StartModeItem(new("overSong", "IconMusicList", "Sing over a song", "Drop in a backing track and record on top. Booth takes the tempo from the song.")));
         StartModes.Add(new StartModeItem(new("file", "IconWave", "Use a vocal I have", "Voice memo, WAV, M4A or MP3. Booth listens to it and walks you through the rest.")));
+        StartModes.Add(new StartModeItem(new("sheet", "IconMusicList", "From a song sheet", "Paste a song sheet from Gemini, ChatGPT or Claude: key, tempo, rhythm, chords per bar, lyric cues. Booth builds the band to match, runs a sound check, and you record.")));
         StartModes[0].IsSelected = true;
+        Audio.Level += peak => Dispatcher.UIThread.Post(() => OnMicLevel(peak));
         foreach (var st in Enum.GetValues<DrumStyle>()) DrumStyles.Add(new StyleChoice(st, st.Title()));
         foreach (var p in VocalSound.Presets) VocalPresets.Add(new TextChoice(p.Name, p.Name));
         foreach (var m in Mastering.Styles) MasterStyles.Add(new TextChoice(m, Mastering.Title(m)) { IsSelected = m == "gentle" });
@@ -353,11 +355,11 @@ public sealed partial class MainViewModel : ObservableObject
     public bool HasSongs => Songs.Count > 0;
     public bool HasTakes => Song?.Takes.Count > 0;
     public bool BandMode => StartMode == "band";
-    public string StartLabel => StartMode switch { "file" => "Bring in my vocal", "overSong" => "Choose the song", _ => "Start singing" };
+    public string StartLabel => StartMode switch { "file" => "Bring in my vocal", "overSong" => "Choose the song", "sheet" => "Build the band", _ => "Start singing" };
     public string StringsLabel => NewStrings ? "Strings ✓" : "+ Strings";
     public string BpmText => $"{NewBpm} BPM";
     public string KeyText => $"Key: {NewKey.LongName}";
-    public bool CanStart => !IsBusy && EngineReady;
+    public bool CanStart => !IsBusy && EngineReady && (StartMode != "sheet" || sheetPlan is not null);
     public string EngineName => Producer.Engine.DisplayName;
     public string OpenInDawLabel => $"Open in {EngineName}";
     public IBrush EngineDot => new SolidColorBrush(EngineReady ? BoothColors.Mint : EngineOffline ? BoothColors.Haze : BoothColors.Coral);
@@ -439,8 +441,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnScreenChanged(Screen value)
     {
-        foreach (var n in new[] { nameof(IsStart), nameof(IsRecord), nameof(IsStudio), nameof(IsGuide), nameof(ShowToast) }) OnPropertyChanged(n);
-        if (value is Screen.Record or Screen.Guide) { Pitch.Key = Song?.Arrangement.Key ?? Pitch.Key; Audio.StartListening(); }
+        foreach (var n in new[] { nameof(IsStart), nameof(IsRecord), nameof(IsStudio), nameof(IsGuide), nameof(IsSoundCheck), nameof(ShowToast) }) OnPropertyChanged(n);
+        if (value == Screen.SoundCheck) ResetSoundCheck();
+        if (value is Screen.Record or Screen.Guide or Screen.SoundCheck) { Pitch.Key = Song?.Arrangement.Key ?? Pitch.Key; Audio.StartListening(); }
         else Audio.StopListening();
     }
     partial void OnSheetChanged(Sheet value)
@@ -456,7 +459,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnErrorChanged(string? value) { OnPropertyChanged(nameof(HasError)); OnPropertyChanged(nameof(ShowToast)); }
     partial void OnEngineReadyChanged(bool value) { OnPropertyChanged(nameof(EngineDot)); OnPropertyChanged(nameof(CanStart)); }
     partial void OnEngineOfflineChanged(bool value) => OnPropertyChanged(nameof(EngineDot));
-    partial void OnRollingChanged(bool value) { OnPropertyChanged(nameof(RecordEyebrow)); OnPropertyChanged(nameof(RecordHint)); OnPropertyChanged(nameof(GuideRecordHint)); }
+    partial void OnRollingChanged(bool value) { OnPropertyChanged(nameof(PlayBandLabel)); OnPropertyChanged(nameof(RecordEyebrow)); OnPropertyChanged(nameof(RecordHint)); OnPropertyChanged(nameof(GuideRecordHint)); }
     partial void OnRecordingChanged(bool value)
     {
         foreach (var n in new[] { nameof(RecordEyebrow), nameof(RecordHint), nameof(GuideRecordHint), nameof(GuideRecordState), nameof(HasLiveTake), nameof(NoTakes), nameof(LiveTake) })
@@ -466,12 +469,16 @@ public sealed partial class MainViewModel : ObservableObject
     {
         foreach (var n in new[] { nameof(BarText), nameof(TimeText), nameof(Fraction), nameof(SectionName), nameof(TransportText), nameof(GuideRecordState) })
             OnPropertyChanged(n);
+        RefreshCue();
     }
     partial void OnStartModeChanged(string value)
     {
         foreach (var m in StartModes) m.IsSelected = m.Mode.Id == value;
         OnPropertyChanged(nameof(BandMode));
         OnPropertyChanged(nameof(StartLabel));
+        OnPropertyChanged(nameof(SheetMode));
+        OnPropertyChanged(nameof(NotSheetMode));
+        OnPropertyChanged(nameof(CanStart));
     }
     partial void OnNewGenreChanged(Genre value)
     {
@@ -649,6 +656,11 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     async Task Start()
     {
+        if (StartMode == "sheet")
+        {
+            await StartFromSheet();
+            return;
+        }
         if (StartMode == "band")
         {
             var vibe = NewStrings && !NewVibe.Contains("string", StringComparison.OrdinalIgnoreCase) ? NewVibe + " Add strings." : NewVibe;
@@ -688,6 +700,7 @@ public sealed partial class MainViewModel : ObservableObject
         LastSummary = null;
         Song = item.Song;
         Screen = item.Song.Guide is { Finished: false } ? Screen.Guide : item.Song.BandBuilt ? Screen.Studio : Screen.Record;
+        RefreshCue();
     }
 
     [RelayCommand] void GoHome() { StopAll(); Sheet = Sheet.None; Screen = Screen.Start; RefreshSongs(); }
