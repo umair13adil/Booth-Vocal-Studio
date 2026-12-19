@@ -22,6 +22,17 @@ public sealed class Settings
     public string? BaseUrl { get; set; }
     /// provider id → DPAPI-protected key (base64).
     public Dictionary<string, string> KeysProtected { get; set; } = [];
+    /// Player volume, 0..100.
+    public double Volume { get; set; } = 100;
+
+    /// Ask Booth's token budget: tokens per calendar month (0 = no limit), the size of an ask that needs a yes first,
+    /// and whether Booth refuses to send once the month's budget is used.
+    public long MonthlyTokens { get; set; } = 300_000;
+    public long ConfirmAboveTokens { get; set; } = 40_000;
+    public bool StopAtBudget { get; set; } = true;
+    /// How hard the AI thinks: "low" (cheapest), "medium" or "high".
+    public string AskEffort { get; set; } = "medium";
+
     /// Older settings files kept one Anthropic key here.
     public string? ApiKeyProtected { get; set; }
 

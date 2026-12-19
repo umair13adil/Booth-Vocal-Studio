@@ -61,6 +61,7 @@
           </StackPanel>
         </Grid>
       </Border>
+      <v:PlayerBar DockPanel.Dock="Bottom" IsVisible="{Binding ShowPlayer}"/>
       <Panel>
         <v:SoundCheckView IsVisible="{Binding IsSoundCheck}"/>
         <v:RecordView IsVisible="{Binding IsRecord}"/>
@@ -78,6 +79,23 @@
           <v:VocalSheet IsVisible="{Binding IsVocalSheet}"/>
           <v:SettingsSheet IsVisible="{Binding IsSettingsSheet}"/>
         </Panel>
+      </Border>
+    </Border>
+
+    <!-- "Are you sure?" -->
+    <Border Background="#B3000000" IsVisible="{Binding IsConfirmSheet}">
+      <Border Background="{StaticResource Panel}" CornerRadius="22" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="34,30,34,26"
+              MaxWidth="560" Margin="40" VerticalAlignment="Center" HorizontalAlignment="Center" BoxShadow="0 20 60 0 #80000000">
+        <StackPanel Spacing="16">
+          <TextBlock Classes="display" FontSize="26" Text="{Binding ConfirmTitle}" TextWrapping="Wrap"/>
+          <TextBlock Classes="mist" FontSize="15" Text="{Binding ConfirmText}" TextWrapping="Wrap" LineHeight="22"/>
+          <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Right" Margin="0,8,0,0">
+            <Button Classes="lg" Padding="22,0" FontSize="16" Content="{Binding ConfirmCancelLabel}" Command="{Binding ConfirmNoCommand}" IsDefault="False"/>
+            <Button Classes="primary lilac" Height="50" Padding="26,0" Command="{Binding ConfirmYesCommand}">
+              <TextBlock Text="{Binding ConfirmLabel}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+            </Button>
+          </StackPanel>
+        </StackPanel>
       </Border>
     </Border>
 

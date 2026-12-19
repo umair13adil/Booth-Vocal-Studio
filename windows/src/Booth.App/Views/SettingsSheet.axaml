@@ -63,6 +63,32 @@
         <TextBlock Classes="haze" FontSize="12" Text="{Binding ModelsNote}" TextWrapping="Wrap"/>
         <TextBlock Classes="haze" FontSize="12" TextWrapping="Wrap"
                    Text="Keys are encrypted for your Windows account (DPAPI) and only sent to the provider you pick."/>
+
+        <!-- Token budget -->
+        <TextBlock Classes="eyebrow" Text="ASK BOOTH · TOKEN BUDGET" Margin="0,14,0,0"/>
+        <TextBlock FontSize="14" Text="{Binding SettingsUsageText}" TextWrapping="Wrap"/>
+        <TextBlock Classes="haze" FontSize="12" Text="{Binding SettingsPriceNote}" TextWrapping="Wrap"/>
+        <Grid ColumnDefinitions="Auto,Auto,Auto" Margin="0,4,0,0">
+          <TextBlock Classes="mist" FontSize="13" Text="Monthly budget" VerticalAlignment="Center" Width="230"/>
+          <NumericUpDown Grid.Column="1" Value="{Binding SettingsBudgetK}" Minimum="0" Maximum="100000" Increment="50" FormatString="0" Width="160"/>
+          <TextBlock Grid.Column="2" Classes="haze" FontSize="13" Text="thousand tokens (0 = no limit)" VerticalAlignment="Center" Margin="10,0,0,0"/>
+        </Grid>
+        <Grid ColumnDefinitions="Auto,Auto,Auto">
+          <TextBlock Classes="mist" FontSize="13" Text="Ask me first above" VerticalAlignment="Center" Width="230"/>
+          <NumericUpDown Grid.Column="1" Value="{Binding SettingsConfirmK}" Minimum="0" Maximum="10000" Increment="10" FormatString="0" Width="160"/>
+          <TextBlock Grid.Column="2" Classes="haze" FontSize="13" Text="thousand tokens for one ask" VerticalAlignment="Center" Margin="10,0,0,0"/>
+        </Grid>
+        <CheckBox IsChecked="{Binding SettingsStopAtBudget}" Content="Stop sending to the AI when the month's budget is used (one-tap changes still work)"/>
+        <TextBlock Classes="mist" FontSize="13" Text="How hard the AI thinks" Margin="0,6,0,0"/>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Button Classes="md" Classes.on="{Binding EffortLow}" Content="Light" Command="{Binding PickEffortCommand}" CommandParameter="low"/>
+          <Button Classes="md" Classes.on="{Binding EffortMedium}" Content="Normal" Command="{Binding PickEffortCommand}" CommandParameter="medium"/>
+          <Button Classes="md" Classes.on="{Binding EffortHigh}" Content="Deep" Command="{Binding PickEffortCommand}" CommandParameter="high"/>
+        </StackPanel>
+        <TextBlock Classes="haze" FontSize="12" Text="{Binding EffortNote}" TextWrapping="Wrap"/>
+        <TextBlock Classes="haze" FontSize="12" TextWrapping="Wrap"
+                   Text="Before every ask Booth checks if it can do it itself for free (play, undo, louder drums, mute bass, one-tap changes, what key or chords), and asks you first before a redo, a repeated ask or a big one."/>
+        <Button Classes="md" Content="Clear usage history" Command="{Binding ClearUsageCommand}" HorizontalAlignment="Left"/>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

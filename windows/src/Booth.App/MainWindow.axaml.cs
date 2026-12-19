@@ -1,11 +1,43 @@
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 
 namespace Booth.App;
 
 public partial class MainWindow : Window
 {
-    public MainWindow() => InitializeComponent();
+    public MainWindow()
+    {
+        InitializeComponent();
+        // Tunnel so the player keys work wherever focus is, except while typing.
+        AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+    }
+
+    /// Player shortcuts: Space play/pause, ←/→ 10 s, Shift+←/→ part, Home top, L loop, M mute, ↑/↓ volume, Esc close.
+    void OnKey(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not MainViewModel vm) return;
+        if (e.Key == Key.Escape && (vm.HasSheet || vm.IsConfirmSheet)) { vm.CloseSheetCommand.Execute(null); e.Handled = true; return; }
+        if (FocusManager?.GetFocusedElement() is TextBox or AutoCompleteBox or NumericUpDown or ComboBox) return;
+        if (!vm.ShowPlayer || vm.HasSheet || vm.IsConfirmSheet || e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Alt)) return;
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        switch (e.Key)
+        {
+            case Key.Space: vm.PlayPauseCommand.Execute(null); break;
+            case Key.Left when shift: vm.PrevPartCommand.Execute(null); break;
+            case Key.Right when shift: vm.NextPartCommand.Execute(null); break;
+            case Key.Left: vm.SkipBackCommand.Execute(null); break;
+            case Key.Right: vm.SkipForwardCommand.Execute(null); break;
+            case Key.Home: vm.SeekSeconds(0); break;
+            case Key.L: vm.ToggleLoopCommand.Execute(null); break;
+            case Key.M: vm.ToggleOutputMuteCommand.Execute(null); break;
+            case Key.Up: vm.VolumeUpCommand.Execute(null); break;
+            case Key.Down: vm.VolumeDownCommand.Execute(null); break;
+            default: return;
+        }
+        e.Handled = true;
+    }
 
     protected override void OnDataContextChanged(EventArgs e)
     {
