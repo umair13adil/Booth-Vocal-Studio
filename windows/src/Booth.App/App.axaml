@@ -1,0 +1,81 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Booth.App.App"
+             RequestedThemeVariant="Dark">
+  <Application.Resources>
+    <SolidColorBrush x:Key="Ground" Color="#141216"/>
+    <SolidColorBrush x:Key="Stage" Color="#1E1B22"/>
+    <SolidColorBrush x:Key="Panel" Color="#1A171D"/>
+    <SolidColorBrush x:Key="Raised" Color="#25212A"/>
+    <SolidColorBrush x:Key="Line" Color="#2E2934"/>
+    <SolidColorBrush x:Key="Line2" Color="#3A3440"/>
+    <SolidColorBrush x:Key="Paper" Color="#F4F1EC"/>
+    <SolidColorBrush x:Key="Coral" Color="#FF6A3D"/>
+    <SolidColorBrush x:Key="Lilac" Color="#B9A8FF"/>
+    <SolidColorBrush x:Key="LilacDeep" Color="#2A2436"/>
+    <SolidColorBrush x:Key="Haze" Color="#9A93A3"/>
+    <SolidColorBrush x:Key="Mint" Color="#7EE0A8"/>
+  </Application.Resources>
+  <Application.Styles>
+    <FluentTheme>
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Dark" Accent="#FF6A3D" RegionColor="#141216" BaseHigh="#F4F1EC"/>
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <Style Selector="TextBlock">
+      <Setter Property="Foreground" Value="{StaticResource Paper}"/>
+    </Style>
+    <Style Selector="TextBlock.h1">
+      <Setter Property="FontSize" Value="30"/>
+      <Setter Property="FontWeight" Value="Bold"/>
+    </Style>
+    <Style Selector="TextBlock.h2">
+      <Setter Property="FontSize" Value="17"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Margin" Value="0,0,0,8"/>
+    </Style>
+    <Style Selector="TextBlock.dim">
+      <Setter Property="Foreground" Value="{StaticResource Haze}"/>
+    </Style>
+    <Style Selector="TextBlock.mono">
+      <Setter Property="FontFamily" Value="Consolas,Menlo,monospace"/>
+      <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <Style Selector="Border.card">
+      <Setter Property="Background" Value="{StaticResource Stage}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Line}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CornerRadius" Value="14"/>
+      <Setter Property="Padding" Value="18"/>
+    </Style>
+    <Style Selector="Button">
+      <Setter Property="CornerRadius" Value="20"/>
+      <Setter Property="Padding" Value="16,9"/>
+      <Setter Property="Background" Value="{StaticResource Raised}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Line2}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Foreground" Value="{StaticResource Paper}"/>
+    </Style>
+    <Style Selector="Button.go">
+      <Setter Property="Background" Value="{StaticResource Coral}"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Foreground" Value="#141216"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Button.go:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#FF8460"/>
+      <Setter Property="Foreground" Value="#141216"/>
+    </Style>
+    <Style Selector="Button.ai">
+      <Setter Property="Background" Value="{StaticResource LilacDeep}"/>
+      <Setter Property="BorderBrush" Value="{StaticResource Lilac}"/>
+      <Setter Property="Foreground" Value="{StaticResource Lilac}"/>
+    </Style>
+    <Style Selector="Button.link">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="Foreground" Value="{StaticResource Haze}"/>
+      <Setter Property="Padding" Value="8,4"/>
+    </Style>
+  </Application.Styles>
+</Application>

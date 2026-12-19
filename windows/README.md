@@ -1,0 +1,76 @@
+# Booth for Windows
+
+The Windows variant of Booth: the same singer-first app, driving **FL Studio** (or Ardour) instead of only Ardour.
+.NET 8, [Avalonia](https://avaloniaui.net) for the UI, NAudio for the microphone and playback.
+
+```
+windows/
+  src/Booth.Core      music, song model, engines (FL Studio, Ardour), vocal chain, mastering, Ask Booth
+  src/Booth.App       the app (Start, Sing, Studio, Settings)
+  tests/              arranger, .flp writer, FL Studio engine and audio tests
+```
+
+## Build
+
+```powershell
+winget install Microsoft.DotNet.SDK.8
+cd windows
+.\build.ps1            # tests, then publish\Booth.exe (self-contained, no install needed)
+```
+
+`dotnet run --project src/Booth.App` runs it from source. The core and its tests also build and run on macOS and Linux.
+
+## How Booth drives FL Studio
+
+FL Studio's Python API only runs inside FL as MIDI-controller or piano-roll scripts. It can't add instruments,
+import audio, place playlist clips or render, and the community FL Studio MCP servers inherit those limits. So Booth
+goes around the open app:
+
+1. **Booth writes the `.flp` itself.** It starts from one of FL Studio's own templates for the genre
+   (Chillout for lo-fi, HipHop-Trap for R&B, ...), clears it, and writes one pattern per part (keys, bass, drums,
+   pad) plus playlist clips across the whole song. Instruments come from the template's own channels; when a template
+   lacks one, Booth copies that channel (plugin and settings) from another stock template. Drum kits come from an FPC
+   (General MIDI notes) or from single-hit Samplers.
+2. **Booth records and shapes your vocal.** It records the mic itself, runs its vocal chain (tone EQ, compressor,
+   tempo-synced echo, reverb: the same four macros as the Mac app) and puts the result in the project as a Sampler
+   channel on playlist track 1.
+3. **FL Studio renders it headless:** `FL64.exe /R /Ewav song.flp`. Booth plays the result as the version preview,
+   and *Master & export* masters the render in Booth (glue compression, tone, peaks at -1 dB).
+4. **Open in FL Studio** opens the same project with every channel, pattern and clip editable.
+
+The project writer is a C# port of the format work in
+[Project5pi MIDI for Claude](https://github.com/ProjectFlowmar/project5pi-midi-for-claude) (MIT), which documents the
+`.flp` event layout up to FL Studio 2026.
+
+### What works with FL Studio, and what doesn't
+
+| | FL Studio | Ardour (Mac app) |
+|---|---|---|
+| Build the band (keys, bass, drums, strings) from FL's stock instruments | yes | yes |
+| One-tap changes, versions, compare and go back | yes (each version is a saved `.flp` + preview) | yes |
+| Your vocal in the song | yes, recorded by Booth, placed as a Sampler clip | yes |
+| Vocal sound (tone, smooth, echo, space) | yes, processed in Booth before FL | ACE plugins in Ardour |
+| Lane levels and mutes | yes (levels move note velocity relative to the template's mix) | faders |
+| Drum kits | from FL templates' FPC or samplers | Booth Drums |
+| Render and master | yes, FL renders; Booth masters | yes |
+| Load a specific third-party plugin by name | no (FL can't load plugins from outside) | yes |
+| Move FL's mixer faders or add mixer effects | no, not from a project file yet | yes |
+| Live record and transport inside FL | no; FL must be **closed** while Booth renders | yes |
+| Ask Booth (Claude) | Booth's own tools only | Booth's tools plus Ardour's MCP tools |
+
+Pin your own instruments in `%APPDATA%\Booth\fl-kit.json`, e.g.
+`{ "base": "My Template", "keys": "My Template/Rhodes", "drums": "Trap" }`.
+
+## Settings
+
+`%APPDATA%\Booth\settings.json`: engine (`flstudio` or `ardour`), FL64.exe path (found in Program Files when empty),
+extra template folders, Ardour MCP port, songs folder (`Music\Booth` by default), previews on/off.
+The Anthropic API key for Ask Booth is stored encrypted with Windows DPAPI.
+
+## Screens
+
+![Start](../docs/screenshots/windows-start.png)
+![Sing](../docs/screenshots/windows-record.png)
+![Studio](../docs/screenshots/windows-studio.png)
+
+(Rendered headless on Linux, with FL Studio absent, hence "FL Studio not found".)

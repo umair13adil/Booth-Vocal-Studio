@@ -1,0 +1,222 @@
+using System.Buffers.Binary;
+using System.Text;
+using Booth.Core.Audio;
+using Booth.Core.Engine;
+using Booth.Core.FLStudio;
+using Booth.Core.Model;
+using Booth.Core.Music;
+
+namespace Booth.Core.Tests;
+
+/// Builds small .flp files shaped like the ones FL Studio saves (header, version, tempo, channels,
+/// mixer marker, arrangement with a playlist and tracks), so the writer can be tested without FL.
+public static class FakeFlp
+{
+    public static byte[] U16(int v) { var b = new byte[2]; BinaryPrimitives.WriteUInt16LittleEndian(b, (ushort)v); return b; }
+    public static byte[] U32(int v) { var b = new byte[4]; BinaryPrimitives.WriteUInt32LittleEndian(b, (uint)v); return b; }
+
+    public static FlpProject Make(string version, params (string Name, string Plugin, string Sample)[] channels)
+    {
+        var header = new byte[6];
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(0), 0);
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(2), (ushort)channels.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(header.AsSpan(4), 96);
+        var ev = new List<FlpEvent>
+        {
+            new(FlpProject.Version, Encoding.ASCII.GetBytes(version + "\0")),
+            new(FlpProject.SongMode, [0]),
+            new(FlpProject.Tempo, U32(140_000)),
+            new(FlpProject.PatternNew, U16(1)),
+            new(FlpProject.Notes, new byte[24]),
+        };
+        var id = 0;
+        foreach (var (name, plugin, sample) in channels)
+        {
+            ev.Add(new FlpEvent(FlpProject.ChannelNew, U16(id++)));
+            if (plugin.Length > 0) ev.Add(new FlpEvent(FlpProject.PluginInternal, FlpProject.ToUtf16(plugin)));
+            ev.Add(new FlpEvent(FlpProject.ChannelName, FlpProject.ToUtf16(name)));
+            if (sample.Length > 0) ev.Add(new FlpEvent(FlpProject.SamplePath, FlpProject.ToUtf16(sample)));
+            ev.Add(new FlpEvent(FlpProject.RoutedTo, U32(id)));
+        }
+        if (version.StartsWith("25") || version.StartsWith("26")) ev.Add(new FlpEvent(172, [1, 2, 3]));
+        ev.Add(new FlpEvent(FlpProject.InsertFlags, new byte[12]));
+        ev.Add(new FlpEvent(FlpProject.ChannelName, FlpProject.ToUtf16("Insert 1")));
+        ev.Add(new FlpEvent(FlpProject.ArrangementNew, U16(0)));
+        ev.Add(new FlpEvent(FlpProject.Playlist, []));
+        for (var t = 0; t < 8; t++) ev.Add(new FlpEvent(FlpProject.TrackData, new byte[66]));
+        ev.Add(new FlpEvent(FlpProject.MarkerPos, U32(384)));
+        ev.Add(new FlpEvent(FlpProject.MarkerName, FlpProject.ToUtf16("End")));
+        return new FlpProject(header, ev);
+    }
+}
+
+public class FlpTests
+{
+    [Theory]
+    [InlineData("20.9.2.2963", 32)]
+    [InlineData("24.1.1.4234", 60)]
+    [InlineData("25.2.3.5124", 80)]
+    [InlineData("26.1.0.4011", 88)]
+    public void RoundTripsAndWritesClipsAtTheVersionsItemSize(string version, int size)
+    {
+        var p = FakeFlp.Make(version, ("Kick", "", @"C:\kick.wav"), ("Piano", "FL Keys", ""));
+        var bytes = p.ToBytes();
+        var back = FlpProject.Parse(bytes);
+        Assert.Equal(bytes, back.ToBytes());
+        Assert.Equal(96, back.Ppq);
+        Assert.Equal(140, back.TempoBpm);
+        Assert.Equal(["Kick", "Piano"], back.Channels().Select(c => c.Label));
+
+        back.ClearPatterns();
+        back.ClearPlaylist();
+        var pid = back.AddPattern([new FlpNote(0, 60, 96, 1, 100), new FlpNote(96, 64, 96, 1, 90)], "Keys");
+        back.SetClips([new FlpClip(pid, 2, 0, 384), new FlpClip(pid, 2, 384, 384)]);
+        Assert.Equal(size, back.ItemSize());
+
+        var again = FlpProject.Parse(back.ToBytes());
+        Assert.Equal([new FlpClip(pid, 2, 0, 384), new FlpClip(pid, 2, 384, 384)], again.Clips());
+        var notes = again.Patterns()[pid];
+        Assert.Equal(2, notes.Count);
+        Assert.Equal(64, notes[1].Key);
+        Assert.Equal(90, notes[1].Velocity);
+        Assert.Equal("Keys", again.PatternNames()[pid]);
+    }
+
+    [Fact]
+    public void ChannelCopiesGetNewIdsAndRoutesAndNames()
+    {
+        var src = FakeFlp.Make("25.2.3.5124", ("Drums", "FPC", ""));
+        var dst = FakeFlp.Make("25.2.3.5124", ("Piano", "FL Keys", ""));
+        var id = dst.CopyChannelFrom(src, src.Channels()[0], "Booth Drums");
+        Assert.Equal(1, id);
+        var parsed = FlpProject.Parse(dst.ToBytes());
+        Assert.Equal(["Piano", "Booth Drums"], parsed.Channels().Select(c => c.Label));
+        Assert.Equal(2, BinaryPrimitives.ReadUInt16LittleEndian(parsed.Header.AsSpan(2)));
+        // Mixer insert names after the channel section are not channels.
+        Assert.DoesNotContain(parsed.Channels(), c => c.Label == "Insert 1");
+    }
+
+    [Fact]
+    public void ClearMarkersRemovesEndMarker()
+    {
+        var p = FakeFlp.Make("24.1.1.4234", ("Kick", "", @"C:\kick.wav"));
+        p.ClearMarkers();
+        Assert.DoesNotContain(p.Events, e => e.Id is FlpProject.MarkerPos or FlpProject.MarkerName);
+    }
+
+    [Fact]
+    public void RejectsNonFlp() => Assert.Throws<FlpException>(() => FlpProject.Parse(Encoding.ASCII.GetBytes("RIFF0000WAVE")));
+}
+
+/// FL Studio engine against a fake FL install (a folder of templates).
+public class FlStudioEngineTests : IDisposable
+{
+    readonly string dir = Path.Combine(Path.GetTempPath(), "booth-fl-" + Guid.NewGuid().ToString("N"));
+
+    public FlStudioEngineTests()
+    {
+        var t = Path.Combine(dir, "Templates");
+        Directory.CreateDirectory(Path.Combine(t, "Minimal", "Basic"));
+        Directory.CreateDirectory(Path.Combine(t, "Genres", "Chillout"));
+        Directory.CreateDirectory(Path.Combine(t, "Genres", "HipHop-Trap"));
+        FakeFlp.Make("25.2.3.5124", ("808 Kick", "", @"C:\FL\kick.wav"), ("808 Clap", "", @"C:\FL\clap.wav"),
+                ("808 HiHat", "", @"C:\FL\hat.wav"), ("808 Snare", "", @"C:\FL\snare.wav"))
+            .Save(Path.Combine(t, "Minimal", "Basic", "Basic.flp"));
+        FakeFlp.Make("25.2.3.5124", ("Drums", "FPC", ""), ("Piano", "FL Keys", ""), ("Sub 1", "3x Osc", ""), ("Pad 1", "Sytrus", ""))
+            .Save(Path.Combine(t, "Genres", "Chillout", "Chillout.flp"));
+        FakeFlp.Make("25.2.3.5124", ("Kick", "", @"C:\FL\tk.wav"), ("Snare", "", @"C:\FL\ts.wav"), ("Hi-Hats", "", @"C:\FL\th.wav"), ("Sub 1", "3x Osc", ""))
+            .Save(Path.Combine(t, "Genres", "HipHop-Trap", "HipHop-Trap.flp"));
+    }
+
+    public void Dispose() { try { Directory.Delete(dir, true); } catch { } }
+
+    FlStudioEngine Engine()
+    {
+        var install = new FlStudioInstall { ExeOverride = Path.Combine(dir, "missing.exe") };
+        install.ExtraTemplateDirs.Add(Path.Combine(dir, "Templates"));
+        return new FlStudioEngine(install, new FlKit());
+    }
+
+    static SongMix Mix(Arrangement a, string? vocal = null) => new()
+    {
+        Title = "Rainy",
+        Arrangement = a,
+        VocalFile = vocal,
+        Lanes =
+        [
+            new MixLane(LaneRole.Keys, "Felt piano", Arranger.Keys(a), -6, false),
+            new MixLane(LaneRole.Bass, "Warm sub", Arranger.Bass(a), -7, false),
+            new MixLane(LaneRole.Drums, "kit", Arranger.Drums(a), -5, false),
+            new MixLane(LaneRole.Click, "Click", Arranger.Click(a), -8, true),
+        ],
+    };
+
+    [Fact]
+    public void LofiSongUsesChilloutInstrumentsAndFpc()
+    {
+        var a = Arrangement.For(Genre.Lofi, new MusicalKey(9, true), 85);
+        var log = new StepLog();
+        var p = Engine().Build(Mix(a), log, out var wiring);
+        Assert.Equal("Chillout", wiring.BaseTemplate);
+        Assert.NotNull(wiring.DrumFpc);
+        Assert.Contains("Piano", wiring.Lanes[LaneRole.Keys]);
+        Assert.Contains("Sub 1", wiring.Lanes[LaneRole.Bass]);
+
+        var back = FlpProject.Parse(p.ToBytes());
+        Assert.Equal(85, back.TempoBpm);
+        Assert.Equal(3, back.Clips().Count);   // keys, bass, drums; the click is muted
+        var song = a.TotalBars * 4 * back.Ppq;
+        Assert.All(back.Clips(), c => Assert.Equal(song, c.Length));
+        var patterns = back.Patterns();
+        var keys = patterns[back.PatternNames().First(kv => kv.Value == "Keys").Key];
+        Assert.Equal(Arranger.Keys(a).Count, keys.Count);
+        var drums = patterns[back.PatternNames().First(kv => kv.Value == "Drums").Key];
+        Assert.All(drums, n => Assert.Equal(wiring.DrumFpc, n.Channel));
+        Assert.DoesNotContain(back.Events, e => e.Id == FlpProject.MarkerPos);
+        Assert.Equal(1, back.Events.First(e => e.Id == FlpProject.SongMode).Data[0]);
+    }
+
+    [Fact]
+    public void KitWithoutFpcMapsPiecesToSamplers()
+    {
+        var a = Arrangement.For(Genre.Rnb, new MusicalKey(0, false), 78) with { Kit = DrumKit.EightOhEight };
+        var p = Engine().Build(Mix(a), new StepLog(), out var wiring);
+        Assert.Equal("HipHop-Trap", wiring.BaseTemplate);
+        Assert.Null(wiring.DrumFpc);
+        Assert.True(wiring.Drums.ContainsKey(Arranger.Kick));
+        Assert.True(wiring.Drums.ContainsKey(Arranger.ClosedHat));
+        // Keys are borrowed from Chillout because the trap template has no piano.
+        Assert.StartsWith("Chillout", wiring.Lanes[LaneRole.Keys]);
+        var back = FlpProject.Parse(p.ToBytes());
+        var drums = back.Patterns()[back.PatternNames().First(kv => kv.Value == "Drums").Key];
+        Assert.All(drums, n => Assert.Equal(60, n.Key));
+        Assert.Contains(back.Channels(), c => c.Label == "Booth Keys");
+    }
+
+    [Fact]
+    public void VocalBecomesASamplerClipOnTrackOne()
+    {
+        var wav = Path.Combine(dir, "vocal.wav");
+        WavFile.Write(wav, AudioBuffer.Silence(48000, 2, 48000 * 3), 16);
+        var a = Arrangement.For(Genre.Lofi, new MusicalKey(9, true), 120);
+        var p = Engine().Build(Mix(a, wav), new StepLog(), out var wiring);
+        var back = FlpProject.Parse(p.ToBytes());
+        var vocal = back.Channels().Single(c => c.Label == "Booth Vocal");
+        Assert.Equal(Path.GetFullPath(wav).Replace('/', '\\'), vocal.Sample);
+        var clip = back.Clips().Single(c => c.Track == 1);
+        var note = back.Patterns()[clip.Pattern].Single();
+        Assert.Equal(60, note.Key);
+        Assert.Equal(6 * back.Ppq, note.Length);   // 3 s at 120 BPM = 6 beats
+    }
+
+    [Fact]
+    public void LevelsMoveVelocityRelativeToTheTemplateMix()
+    {
+        var a = Arrangement.For(Genre.Lofi, new MusicalKey(9, true), 85);
+        var loud = Mix(a) with { Lanes = [new MixLane(LaneRole.Keys, "", Arranger.Keys(a), -6, false)] };
+        var soft = Mix(a) with { Lanes = [new MixLane(LaneRole.Keys, "", Arranger.Keys(a), -12, false)] };
+        int Sum(SongMix m) => FlpProject.Parse(Engine().Build(m, new StepLog(), out _).ToBytes()).Patterns().Values.SelectMany(n => n).Sum(n => n.Velocity);
+        Assert.Equal(Arranger.Keys(a).Sum(e => e.Velocity), Sum(loud));
+        Assert.InRange(Sum(soft), Sum(loud) * 0.45, Sum(loud) * 0.55);
+    }
+}

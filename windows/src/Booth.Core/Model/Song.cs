@@ -1,0 +1,180 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Booth.Core.Music;
+
+namespace Booth.Core.Model;
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum LaneRole { Vocal, Keys, Bass, Drums, Pad, Click, Backing }
+
+public static class LaneRoleInfo
+{
+    public static string Title(this LaneRole r) => r switch
+    {
+        LaneRole.Vocal => "Your vocal",
+        LaneRole.Keys => "Keys",
+        LaneRole.Bass => "Bass",
+        LaneRole.Drums => "Drums",
+        LaneRole.Pad => "Strings pad",
+        LaneRole.Click => "Click",
+        _ => "Backing track",
+    };
+
+    public static string TrackName(this LaneRole r) => r switch
+    {
+        LaneRole.Vocal => "Vocal",
+        LaneRole.Pad => "Pad",
+        LaneRole.Backing => "Backing",
+        _ => r.ToString(),
+    };
+
+    public static bool IsDrum(this LaneRole r) => r is LaneRole.Drums or LaneRole.Click;
+
+    public static LaneRole? Parse(string s) =>
+        Enum.TryParse<LaneRole>(s, ignoreCase: true, out var r) ? r : null;
+}
+
+public sealed class Lane
+{
+    public LaneRole Role { get; set; }
+    /// Engine-specific handle: an Ardour route id, or the FL Studio channel name Booth gave the lane.
+    public string TrackId { get; set; } = "";
+    public string? RegionId { get; set; }
+    public string Sound { get; set; } = "";
+    public string? PluginId { get; set; }
+    public double LevelDb { get; set; }
+    public bool Muted { get; set; }
+}
+
+/// The singer-facing sound of the vocal chain. Each macro is 0...1.
+public sealed record VocalSound(string Name, double Tone, double Smooth, double Echo, double Space)
+{
+    public static readonly VocalSound[] Presets =
+    [
+        new("Clean", 0.5, 0.4, 0, 0.12),
+        new("Warm", 0.32, 0.6, 0, 0.25),
+        new("Radio", 0.9, 0.85, 0.08, 0.08),
+        new("Big Room", 0.55, 0.55, 0.25, 0.8),
+        new("Pop shine", 0.78, 0.72, 0.15, 0.35),
+        new("Lo-fi intimate", 0.4, 0.6, 0, 0.28),
+    ];
+
+    public static VocalSound Preset(string name) => Presets.FirstOrDefault(p => p.Name == name) ?? Presets[0];
+}
+
+public sealed class Take
+{
+    public int Number { get; set; }
+    /// Ardour region id when Ardour recorded it.
+    public string? RegionId { get; set; }
+    /// The raw WAV Booth recorded (Booth records the vocal itself for engines that can't, like FL Studio).
+    public string? File { get; set; }
+    public int? InKey { get; set; }
+    public string Note { get; set; } = "";
+}
+
+public sealed class SongVersion
+{
+    public int Number { get; set; }
+    public string Label { get; set; } = "";
+    public required Arrangement Arrangement { get; set; }
+    public required VocalSound Vocal { get; set; }
+    public Dictionary<string, double> Levels { get; set; } = [];
+    public Dictionary<string, bool> Mutes { get; set; } = [];
+    /// Rendered preview WAV.
+    public string? Preview { get; set; }
+    /// The DAW project saved for this version (FL Studio .flp, or Ardour snapshot name).
+    public string? Project { get; set; }
+}
+
+public sealed class Song
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Title { get; set; } = "";
+    public string Vibe { get; set; } = "";
+    public string Lyrics { get; set; } = "";
+    public DateTime Created { get; set; } = DateTime.Now;
+    /// Absolute path of the song folder.
+    public string Folder { get; set; } = "";
+    public string SessionName { get; set; } = "";
+    /// Which engine made this song: "flstudio" or "ardour".
+    public string Engine { get; set; } = "flstudio";
+    public required Arrangement Arrangement { get; set; }
+    public required VocalSound Vocal { get; set; }
+    public List<Lane> Lanes { get; set; } = [];
+    public List<Take> Takes { get; set; } = [];
+    /// The take that goes into the song (1-based take number); the newest when unset.
+    public int? ChosenTake { get; set; }
+    public List<SongVersion> Versions { get; set; } = [];
+    public int CurrentVersion { get; set; }
+    public bool BandBuilt { get; set; }
+    public bool Mastered { get; set; }
+    public string? MasterStyle { get; set; }
+
+    [JsonIgnore]
+    public string Subtitle => $"{Arrangement.Bpm} BPM · {Arrangement.Key.Name} · {(Versions.Count == 0 ? "sketch" : $"v{CurrentVersion}")}";
+
+    public Lane? LaneFor(LaneRole role) => Lanes.FirstOrDefault(l => l.Role == role);
+
+    public Take? CurrentTake =>
+        (ChosenTake is int n ? Takes.FirstOrDefault(t => t.Number == n) : null) ?? Takes.LastOrDefault();
+
+    public Song Clone() => JsonSerializer.Deserialize<Song>(JsonSerializer.Serialize(this, Library.Json), Library.Json)!;
+}
+
+/// Songs live in Music\Booth\&lt;Song&gt;\ : the DAW project plus booth.json.
+public static class Library
+{
+    public static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    public static string DefaultRoot =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyMusic) is { Length: > 0 } m
+            ? m
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Music"), "Booth");
+
+    public static List<Song> Load(string root)
+    {
+        if (!Directory.Exists(root)) return [];
+        var songs = new List<Song>();
+        foreach (var dir in Directory.EnumerateDirectories(root))
+        {
+            var file = Path.Combine(dir, "booth.json");
+            if (!File.Exists(file)) continue;
+            try
+            {
+                if (JsonSerializer.Deserialize<Song>(File.ReadAllText(file), Json) is { } s) songs.Add(s);
+            }
+            catch (JsonException) { /* a Mac booth.json or a damaged file: skip it */ }
+        }
+        return songs.OrderByDescending(s => s.Created).ToList();
+    }
+
+    public static void Save(Song song)
+    {
+        Directory.CreateDirectory(song.Folder);
+        var file = Path.Combine(song.Folder, "booth.json");
+        var tmp = file + ".tmp";
+        File.WriteAllText(tmp, JsonSerializer.Serialize(song, Json));
+        File.Move(tmp, file, overwrite: true);
+    }
+
+    /// File-system safe folder name made from the title, unique in root.
+    public static string Slug(string title, string root)
+    {
+        var sb = new StringBuilder();
+        foreach (var ch in title)
+            if (char.IsLetterOrDigit(ch) || ch == ' ' || ch == '-') sb.Append(ch);
+        var cleaned = sb.ToString().Trim();
+        var b = cleaned.Length == 0 ? "Untitled song" : cleaned;
+        var name = b;
+        var n = 2;
+        while (Directory.Exists(Path.Combine(root, name))) name = $"{b} {n++}";
+        return name;
+    }
+}
