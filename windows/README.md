@@ -1,4 +1,4 @@
-﻿# Booth for Windows
+# Booth for Windows
 
 The Windows variant of Booth: the same singer-first app, driving **FL Studio** (or Ardour) instead of only Ardour.
 .NET 8, [Avalonia](https://avaloniaui.net) for the UI, NAudio for the microphone and playback.
