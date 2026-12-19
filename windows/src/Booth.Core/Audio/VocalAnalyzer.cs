@@ -348,30 +348,33 @@ public static class ChordFinder
         };
     }
 
+    /// How well a chord fits the pitch-class weights w sung over it (higher is better), with a small bonus for home chords.
+    public static double Fit(double[] w, Chord c, MusicalKey key)
+    {
+        var home = c.Degree switch { 0 => 0.12, 5 or 7 or 8 or 9 => 0.06, _ => 0 };
+        var total = w.Sum();
+        if (total <= 0) return home * 0.5;
+        var iv = c.Quality.Intervals();
+        double s = 0;
+        for (var pc = 0; pc < 12; pc++)
+        {
+            if (w[pc] <= 0) continue;
+            var rel = ((pc - c.RootIn(key)) % 12 + 12) % 12;
+            if (rel == 0) s += w[pc];
+            else if (rel == iv[1]) s += w[pc] * 0.9;
+            else if (rel == 7) s += w[pc] * 0.8;
+            else if (iv.Length > 3 && rel == iv[3]) s += w[pc] * 0.5;
+            else s -= w[pc] * 0.35;
+        }
+        return s / total + home;
+    }
+
     /// Viterbi over bars: chords whose tones match what was sung, preferring home chords and smooth changes.
     public static List<Chord> Chords(List<double[]> profiles, MusicalKey key, Style style)
     {
         var pal = Palette(key, style);
         if (profiles.Count == 0 || pal.Count == 0) return [];
-        static double Home(Chord c) => c.Degree switch { 0 => 0.12, 5 or 7 or 8 or 9 => 0.06, _ => 0 };
-        double Emit(double[] w, Chord c)
-        {
-            var total = w.Sum();
-            if (total <= 0) return Home(c) * 0.5;
-            var iv = c.Quality.Intervals();
-            double s = 0;
-            for (var pc = 0; pc < 12; pc++)
-            {
-                if (w[pc] <= 0) continue;
-                var rel = ((pc - c.RootIn(key)) % 12 + 12) % 12;
-                if (rel == 0) s += w[pc];
-                else if (rel == iv[1]) s += w[pc] * 0.9;
-                else if (rel == 7) s += w[pc] * 0.8;
-                else if (iv.Length > 3 && rel == iv[3]) s += w[pc] * 0.5;
-                else s -= w[pc] * 0.35;
-            }
-            return s / total + Home(c);
-        }
+        double Emit(double[] w, Chord c) => Fit(w, c, key);
         var stay = style == Style.Simple ? 0.08 : 0.03;
         var score = pal.Select(c => Emit(profiles[0], c) + (c.Degree == 0 ? 0.1 : 0)).ToArray();
         var back = new List<int[]>();

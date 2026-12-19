@@ -234,3 +234,22 @@ public sealed class Playhead : Control
     public override void Render(DrawingContext ctx) =>
         ctx.DrawRectangle(Ink.Paper, null, new RoundedRect(new Rect(Bounds.Width * Math.Clamp(Fraction, 0, 1), 0, 2, 10), 1));
 }
+
+/// Six small bars showing how much a band part plays in the current bar (Jam screen).
+public sealed class ActivityMeter : Control
+{
+    public static readonly StyledProperty<int> LevelProperty = AvaloniaProperty.Register<ActivityMeter, int>(nameof(Level));
+    public static readonly StyledProperty<IBrush?> FillProperty = AvaloniaProperty.Register<ActivityMeter, IBrush?>(nameof(Fill));
+    public int Level { get => GetValue(LevelProperty); set => SetValue(LevelProperty, value); }
+    public IBrush? Fill { get => GetValue(FillProperty); set => SetValue(FillProperty, value); }
+
+    static ActivityMeter() => AffectsRender<ActivityMeter>(LevelProperty, FillProperty);
+
+    public override void Render(DrawingContext ctx)
+    {
+        var w = Bounds.Width / 6;
+        for (var i = 0; i < 6; i++)
+            ctx.DrawRectangle(i < Level ? Fill ?? Ink.Lilac : Ink.Brush(0x3A3440), null,
+                new RoundedRect(new Rect(i * w, 0, Math.Max(2, w - 3), Bounds.Height), 2));
+    }
+}

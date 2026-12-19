@@ -10,6 +10,8 @@ using Booth.Core.Music;
 //   templates                 dump every FL template: version, PPQ, playlist item size, channels
 //   e2e <out> [genres...]     build an 8-bar song per genre, render it with FL64 /R, and measure it
 //   flp <file.flp>            dump one project
+//   jam <out> [vocal.wav]     a simulated live jam (synthetic singer, or a vocal file): renders what the live band
+//                             played to band.wav, then keeps 8 bars as a song through FL Studio
 
 var install = new FlStudioInstall();
 var cmd = args.Length > 0 ? args[0] : "templates";
@@ -18,7 +20,8 @@ switch (cmd)
     case "templates": Templates(); break;
     case "flp": Dump(args[1], FlpProject.Load(args[1])); break;
     case "e2e": await EndToEnd(args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "booth-e2e"), args.Skip(2).ToArray()); break;
-    default: Console.WriteLine("usage: templates | flp <file> | e2e <out> [genres]"); break;
+    case "jam": await Jam(args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "booth-jam"), args.Length > 2 ? args[2] : null); break;
+    default: Console.WriteLine("usage: templates | flp <file> | e2e <out> [genres] | jam <out> [vocal.wav]"); break;
 }
 
 void Templates()
@@ -141,4 +144,79 @@ async Task<bool> RenderAndMeasure(FlStudioEngine engine, Song song, SongMix mix,
     });
     Console.WriteLine($"  {label,-6} {sw.Elapsed.TotalSeconds,5:0.0}s render · {new FileInfo(output).Length / 1024,6} KB · {buf.Seconds:0.00}s (expect {expectSeconds:0.00}+tail) · {buf.SampleRate} Hz · peak {Db(buf.Peak())} dBFS · RMS {Db(Rms(0, m.Length))} dB · per bar [{string.Join(" ", perBar)}]");
     return true;
+}
+
+async Task Jam(string root, string? vocal)
+{
+    Directory.CreateDirectory(root);
+    var setup = new Booth.Core.Jam.JamSetup { Genre = Genre.Lofi, Bpm = 90 };
+    if (vocal is null)
+    {
+        // a synthetic singer: A minor arpeggios, quiet for 4 bars, louder for 4, silent for 2, back for 6
+        vocal = Path.Combine(root, "singer.wav");
+        const int rate = 48000;
+        var bar = setup.BarSeconds;
+        double[] notes = [57, 60, 64, 60, 57, 64, 62, 60];
+        var x = new float[(int)(16 * bar * rate)];
+        for (var i = 0; i < x.Length; i++)
+        {
+            var t = (double)i / rate;
+            var b = (int)(t / bar);
+            var amp = b < 4 ? 0.12 : b < 8 ? 0.45 : b < 10 ? 0 : 0.2;
+            var f = 440 * Math.Pow(2, (notes[(int)(t / (bar / 2)) % notes.Length] - 69) / 12);
+            x[i] = (float)(amp * (Math.Sin(2 * Math.PI * f * t) + 0.3 * Math.Sin(4 * Math.PI * f * t)));
+        }
+        WavFile.Write(vocal, new AudioBuffer(rate, [x]), 24);
+    }
+    var take = Booth.Core.Jam.JamSimulator.Take(vocal, setup);
+    foreach (var b in take.Bars)
+        Console.WriteLine($"bar {b.Bar,2} {b.Phase,-9} energy {b.Energy} {(b.Chord is { } c && b.Key is { } k ? c.NameIn(k) : "-"),-6} sung {b.Sung.Voiced:0.00} in key {b.Sung.InKey:0.00}");
+
+    // what the live band sounds like, played against the singer's frames
+    var band = new Booth.Core.Jam.JamBand(setup, 48000);
+    var voice = WavFile.Read(vocal);
+    var vx = voice.Mono();
+    var lead = (int)(Booth.Core.Jam.JamBand.LeadIn * 48000);
+    var audio = new float[lead + (int)(take.Bars.Count * setup.BarSeconds * 48000)];
+    var win = new float[1024];
+    for (var i = 0; i < audio.Length; i += 480)
+    {
+        // the singer as the band hears them, a reading every 40 ms
+        var at = (int)((long)(i - lead) * voice.SampleRate / 48000);
+        if (i % 1920 == 0 && at >= 0 && at + win.Length <= vx.Length)
+        {
+            Array.Copy(vx, at, win, 0, win.Length);
+            var rms = Math.Sqrt(win.Sum(v => (double)v * v) / win.Length);
+            var hz = rms > 0.01 ? PitchDetector.Frequency(win, voice.SampleRate) : null;
+            band.Hear(new Booth.Core.Jam.JamFrame(hz is { } f ? 69 + 12 * Math.Log2(f / 440) : null, rms));
+        }
+        band.Render(audio, i, Math.Min(480, audio.Length - i));
+    }
+    // band plus singer, so you can hear them together
+    var mix = new float[audio.Length];
+    for (var i = 0; i < mix.Length; i++)
+    {
+        var at = (long)(i - lead) * voice.SampleRate / 48000;
+        mix[i] = 0.8f * audio[i] + (at >= 0 && at < vx.Length ? 0.6f * vx[at] : 0);
+    }
+    WavFile.Write(Path.Combine(root, "band.wav"), new AudioBuffer(48000, [mix]), 24);
+    Console.WriteLine("Live band: " + string.Join(" ", band.Bars.Select(b => b.Chord is { } c && b.Key is { } k ? $"{c.NameIn(k)}({b.Energy})" : "-")));
+    Console.WriteLine($"band.wav: peak {audio.Max(MathF.Abs):0.00}");
+
+    var engine = new FlStudioEngine(install, new FlKit());
+    var check = await engine.CheckAsync();
+    Console.WriteLine($"Engine check: {check.Ready} · {check.Message}");
+    if (!check.Ready) return;
+    var producer = new Producer(engine, root);
+    var len = Math.Min(8, take.Bars.Count);
+    var start = Booth.Core.Jam.JamReview.BestWindow(take.Bars, len);
+    var sw = Stopwatch.StartNew();
+    var song = await producer.KeepJamAsync(take, start, len, "Probe jam");
+    Console.WriteLine($"Kept bars {start}-{start + len - 1} in {sw.Elapsed.TotalSeconds:0.0} s: {song.Arrangement.Key.LongName}, sections {string.Join(", ", song.Arrangement.Sections.Select(x => $"{x.Name}x{x.Bars}"))}");
+    foreach (var l in producer.Log.Steps) Console.WriteLine($"  {l.Tool} · {l.Detail}");
+    if (song.Versions.LastOrDefault()?.Preview is { } prev && File.Exists(prev))
+    {
+        var r = WavFile.Read(prev);
+        Console.WriteLine($"Preview {prev}: {r.Seconds:0.0} s, peak {r.Peak():0.00}");
+    }
 }

@@ -12,7 +12,10 @@
     <v:StartView IsVisible="{Binding IsStart}"/>
 
     <!-- Record / Guide / Studio share the header -->
-    <DockPanel IsVisible="{Binding !IsStart}">
+    <!-- Jam: its own screen -->
+    <Panel IsVisible="{Binding IsJam}"><v:JamView DataContext="{Binding Jam}"/></Panel>
+
+    <DockPanel IsVisible="{Binding IsSongScreen}">
       <Border DockPanel.Dock="Top" Height="76" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="20,0,28,0">
         <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" VerticalAlignment="Center">
           <Button Classes="plain" Width="40" Height="40" Command="{Binding GoHomeCommand}" ToolTip.Tip="Your songs">

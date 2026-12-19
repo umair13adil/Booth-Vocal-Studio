@@ -16,7 +16,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Booth.App;
 
-public enum Screen { Start, Record, Studio, Guide, SoundCheck }
+public enum Screen { Start, Record, Studio, Guide, SoundCheck, Jam }
 public enum Sheet { None, Sound, Vocal, Settings }
 
 public static class BoothColors
@@ -306,6 +306,7 @@ public sealed partial class MainViewModel : ObservableObject
         StartModes.Add(new StartModeItem(new("overSong", "IconMusicList", "Sing over a song", "Drop in a backing track and record on top. Booth takes the tempo from the song.")));
         StartModes.Add(new StartModeItem(new("file", "IconWave", "Use a vocal I have", "Voice memo, WAV, M4A or MP3. Booth listens to it and walks you through the rest.")));
         StartModes.Add(new StartModeItem(new("sheet", "IconMusicList", "From a song sheet", "Paste a song sheet from Gemini, ChatGPT or Claude: key, tempo, rhythm, chords per bar, lyric cues. Booth builds the band to match, runs a sound check, and you record.")));
+        StartModes.Add(new StartModeItem(new("jam", "IconSparkle", "Jam live", "Just start singing. Booth's band finds your key and follows you live: chords, groove and energy. Keep the best part as a song.")));
         StartModes[0].IsSelected = true;
         Audio.Level += peak => Dispatcher.UIThread.Post(() => OnMicLevel(peak));
         foreach (var st in Enum.GetValues<DrumStyle>()) DrumStyles.Add(new StyleChoice(st, st.Title()));
@@ -316,6 +317,7 @@ public sealed partial class MainViewModel : ObservableObject
         FxChain.Add(new FxCard(this, "echo", "Echo", "Booth Delay", "Off", "Dreamy", "Repeats the end of your lines in time with the song (quarter notes)."));
         FxChain.Add(new FxCard(this, "space", "Space", "Booth Reverb", "Dry", "Cathedral", "Puts your voice in a room. Small keeps it close and intimate."));
 
+        Jam = new JamViewModel(this);
         ConfigureEngine();
         RefreshSongs();
         Audio.Stopped += () => Dispatcher.UIThread.Post(() => { Rolling = false; Previewing = null; foreach (var c in Compare) c.Playing = false; });
@@ -345,6 +347,11 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsRecord => Screen == Screen.Record;
     public bool IsStudio => Screen == Screen.Studio;
     public bool IsGuide => Screen == Screen.Guide;
+    public bool IsJam => Screen == Screen.Jam;
+    /// Record, Guide, Studio and Sound check share the song header.
+    public bool IsSongScreen => !IsStart && !IsJam;
+    /// Live jamming (its own screen and audio).
+    public JamViewModel Jam { get; }
     public bool HasSheet => Sheet != Sheet.None;
     public bool IsSoundSheet => Sheet == Sheet.Sound;
     public bool IsVocalSheet => Sheet == Sheet.Vocal;
@@ -355,11 +362,11 @@ public sealed partial class MainViewModel : ObservableObject
     public bool HasSongs => Songs.Count > 0;
     public bool HasTakes => Song?.Takes.Count > 0;
     public bool BandMode => StartMode == "band";
-    public string StartLabel => StartMode switch { "file" => "Bring in my vocal", "overSong" => "Choose the song", "sheet" => "Build the band", _ => "Start singing" };
+    public string StartLabel => StartMode switch { "jam" => "Start jamming", "file" => "Bring in my vocal", "overSong" => "Choose the song", "sheet" => "Build the band", _ => "Start singing" };
     public string StringsLabel => NewStrings ? "Strings ✓" : "+ Strings";
     public string BpmText => $"{NewBpm} BPM";
     public string KeyText => $"Key: {NewKey.LongName}";
-    public bool CanStart => !IsBusy && EngineReady && (StartMode != "sheet" || sheetPlan is not null);
+    public bool CanStart => !IsBusy && (EngineReady || StartMode == "jam") && (StartMode != "sheet" || sheetPlan is not null);
     public string EngineName => Producer.Engine.DisplayName;
     public string OpenInDawLabel => $"Open in {EngineName}";
     public IBrush EngineDot => new SolidColorBrush(EngineReady ? BoothColors.Mint : EngineOffline ? BoothColors.Haze : BoothColors.Coral);
@@ -441,7 +448,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnScreenChanged(Screen value)
     {
-        foreach (var n in new[] { nameof(IsStart), nameof(IsRecord), nameof(IsStudio), nameof(IsGuide), nameof(IsSoundCheck), nameof(ShowToast) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(IsStart), nameof(IsRecord), nameof(IsStudio), nameof(IsGuide), nameof(IsSoundCheck), nameof(IsJam), nameof(IsSongScreen), nameof(ShowToast) }) OnPropertyChanged(n);
+        if (value != Screen.Jam) Jam.Stop();
         if (value == Screen.SoundCheck) ResetSoundCheck();
         if (value is Screen.Record or Screen.Guide or Screen.SoundCheck) { Pitch.Key = Song?.Arrangement.Key ?? Pitch.Key; Audio.StartListening(); }
         else Audio.StopListening();
@@ -455,9 +463,10 @@ public sealed partial class MainViewModel : ObservableObject
     {
         foreach (var n in new[] { nameof(IsBusy), nameof(BusyNote), nameof(HasBusyNote), nameof(ShowToast), nameof(CanStart), nameof(CanUndo), nameof(CanKeep) })
             OnPropertyChanged(n);
+        Jam.EngineChanged();
     }
     partial void OnErrorChanged(string? value) { OnPropertyChanged(nameof(HasError)); OnPropertyChanged(nameof(ShowToast)); }
-    partial void OnEngineReadyChanged(bool value) { OnPropertyChanged(nameof(EngineDot)); OnPropertyChanged(nameof(CanStart)); }
+    partial void OnEngineReadyChanged(bool value) { OnPropertyChanged(nameof(EngineDot)); OnPropertyChanged(nameof(CanStart)); Jam.EngineChanged(); }
     partial void OnEngineOfflineChanged(bool value) => OnPropertyChanged(nameof(EngineDot));
     partial void OnRollingChanged(bool value) { OnPropertyChanged(nameof(PlayBandLabel)); OnPropertyChanged(nameof(RecordEyebrow)); OnPropertyChanged(nameof(RecordHint)); OnPropertyChanged(nameof(GuideRecordHint)); }
     partial void OnRecordingChanged(bool value)
@@ -661,6 +670,14 @@ public sealed partial class MainViewModel : ObservableObject
             await StartFromSheet();
             return;
         }
+        if (StartMode == "jam")
+        {
+            StopAll();
+            Song = null;
+            Jam.Prepare(NewGenre);
+            Screen = Screen.Jam;
+            return;
+        }
         if (StartMode == "band")
         {
             var vibe = NewStrings && !NewVibe.Contains("string", StringComparison.OrdinalIgnoreCase) ? NewVibe + " Add strings." : NewVibe;
@@ -684,6 +701,19 @@ public sealed partial class MainViewModel : ObservableObject
             Screen = Screen.Guide;
             if (source != GuideSource.Raw) PickFileRequested?.Invoke(source == GuideSource.OverSong);
         }
+    }
+
+    /// Jam screen → Keep this jam: the kept bars become a song, opened in the Studio.
+    public async Task KeepJamAsync(Booth.Core.Jam.JamTake take, int start, int length, string title)
+    {
+        Song? made = null;
+        await Run("Turning your jam into a song", async ct => made = await Producer.KeepJamAsync(take, start, length, title, ct));
+        RefreshSongs();
+        if (made is null) return;
+        Steps.Clear();
+        Transcript.Clear();
+        Song = made;
+        Screen = Screen.Studio;
     }
 
     /// The window shows a file picker: true for the backing track, false for the vocal.
