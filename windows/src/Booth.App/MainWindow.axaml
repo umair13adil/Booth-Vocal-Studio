@@ -1,344 +1,102 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:app="using:Booth.App"
-        xmlns:core="using:Booth.Core"
-        xmlns:model="using:Booth.Core.Model"
-        xmlns:eng="using:Booth.Core.Engine"
+        xmlns:v="using:Booth.App.Views"
         x:Class="Booth.App.MainWindow"
         x:DataType="app:MainViewModel"
-        x:Name="Root"
-        Title="Booth" Width="1280" Height="820" MinWidth="980" MinHeight="640"
-        Icon="/Assets/booth.ico"
+        Title="Booth" Icon="/Assets/booth.ico"
+        Width="1440" Height="920" MinWidth="1100" MinHeight="720"
         Background="{StaticResource Ground}">
-  <Grid RowDefinitions="Auto,Auto,*">
-    <!-- Top bar -->
-    <Border Grid.Row="0" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="20,10">
-      <Grid ColumnDefinitions="Auto,*,Auto,Auto">
-        <Button Classes="link" Command="{Binding GoHomeCommand}" Padding="0">
-          <Image Source="/Assets/logo.png" Height="34"/>
-        </Button>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="24,0" VerticalAlignment="Center" Spacing="6" IsVisible="{Binding HasSong}">
-          <TextBlock Text="{Binding Song.Title, FallbackValue=''}" FontWeight="SemiBold" FontSize="15" VerticalAlignment="Center"/>
-          <TextBlock Classes="dim" Text="{Binding SongSubtitle}" VerticalAlignment="Center" Margin="8,0"/>
-          <Button Classes="link" Content="Sing" Command="{Binding GoRecordCommand}"/>
-          <Button Classes="link" Content="Studio" Command="{Binding GoStudioCommand}" IsVisible="{Binding BandBuilt}"/>
-        </StackPanel>
-        <Border Grid.Column="2" CornerRadius="14" Padding="12,5" Background="{StaticResource Raised}" VerticalAlignment="Center" ToolTip.Tip="{Binding EngineDetails}">
-          <StackPanel Orientation="Horizontal" Spacing="8">
-            <Ellipse Width="8" Height="8" Fill="{StaticResource Mint}" IsVisible="{Binding EngineReady}"/>
-            <Ellipse Width="8" Height="8" Fill="{StaticResource Coral}" IsVisible="{Binding !EngineReady}"/>
-            <TextBlock Text="{Binding EngineName}" FontWeight="SemiBold" FontSize="12"/>
-            <TextBlock Classes="dim" Text="{Binding EngineStatus}" FontSize="12"/>
+  <Panel>
+    <!-- Start: sidebar + "What are we making?" -->
+    <v:StartView IsVisible="{Binding IsStart}"/>
+
+    <!-- Record / Guide / Studio share the header -->
+    <DockPanel IsVisible="{Binding !IsStart}">
+      <Border DockPanel.Dock="Top" Height="76" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="20,0,28,0">
+        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" VerticalAlignment="Center">
+          <Button Classes="plain" Width="40" Height="40" Command="{Binding GoHomeCommand}" ToolTip.Tip="Your songs">
+            <PathIcon Data="{StaticResource IconChevronLeft}" Width="18" Height="18" Foreground="{StaticResource Paper}"/>
+          </Button>
+          <TextBlock Grid.Column="1" Classes="display" FontSize="26" Text="{Binding SongTitle}" Margin="16,0,0,0" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="2" Classes="mono haze" FontSize="14" Text="{Binding SongMeta}" Margin="16,4,0,0" VerticalAlignment="Center"/>
+
+          <!-- Record: which mic -->
+          <TextBlock Grid.Column="4" Classes="mist" FontSize="14" Text="{Binding MicLine}" VerticalAlignment="Center" IsVisible="{Binding IsRecord}"/>
+
+          <!-- Guide: open in the DAW -->
+          <Button Grid.Column="4" Classes="lg" Command="{Binding OpenInDawCommand}" IsVisible="{Binding IsGuide}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{StaticResource IconExternal}"/>
+              <TextBlock Text="{Binding OpenInDawLabel}" FontSize="14"/>
+            </StackPanel>
+          </Button>
+
+          <!-- Studio: version tabs, open, master -->
+          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsStudio}">
+            <Border Background="{StaticResource Stage}" CornerRadius="999" Padding="4" BorderBrush="{StaticResource Line}" BorderThickness="1">
+              <ItemsControl ItemsSource="{Binding VersionTabs}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="app:VersionTab">
+                    <Button Classes="plain md" Classes.on="{Binding IsCurrent}" Padding="16,0" Height="36" CornerRadius="999"
+                            Command="{Binding $parent[Window].((app:MainViewModel)DataContext).RestoreVersionCommand}" CommandParameter="{Binding}">
+                      <TextBlock Text="{Binding Label}" FontSize="14" Foreground="{Binding $parent[Button].Foreground}"/>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            <Button Classes="lg" Command="{Binding OpenInDawCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconExternal}"/>
+                <TextBlock Text="{Binding OpenInDawLabel}" FontSize="14"/>
+              </StackPanel>
+            </Button>
+            <Button Classes="primary" Content="Master &amp; export" Command="{Binding MasterCommand}" IsEnabled="{Binding !IsBusy}"/>
           </StackPanel>
-        </Border>
-        <Button Grid.Column="3" Classes="link" Content="Settings" Margin="10,0,0,0" Command="{Binding OpenSettingsCommand}"/>
-      </Grid>
+        </Grid>
+      </Border>
+      <Panel>
+        <v:RecordView IsVisible="{Binding IsRecord}"/>
+        <v:GuideView IsVisible="{Binding IsGuide}"/>
+        <v:StudioView IsVisible="{Binding IsStudio}"/>
+      </Panel>
+    </DockPanel>
+
+    <!-- Sheets (Sound picker, Vocal sound, Settings) -->
+    <Border Background="#B3000000" IsVisible="{Binding HasSheet}">
+      <Border Background="{StaticResource Panel}" CornerRadius="22" BorderBrush="{StaticResource Line}" BorderThickness="1"
+              MaxWidth="900" Margin="40" VerticalAlignment="Center" HorizontalAlignment="Stretch" BoxShadow="0 20 60 0 #80000000">
+        <Panel>
+          <v:SoundSheet IsVisible="{Binding IsSoundSheet}"/>
+          <v:VocalSheet IsVisible="{Binding IsVocalSheet}"/>
+          <v:SettingsSheet IsVisible="{Binding IsSettingsSheet}"/>
+        </Panel>
+      </Border>
     </Border>
 
-    <!-- Banners -->
-    <StackPanel Grid.Row="1">
-      <Border Background="#3A1E18" Padding="20,8" IsVisible="{Binding HasError}">
-        <Grid ColumnDefinitions="*,Auto">
-          <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Foreground="#FFB49C"/>
-          <Button Grid.Column="1" Classes="link" Content="Dismiss" Command="{Binding DismissErrorCommand}"/>
-        </Grid>
+    <!-- What Booth is doing / what went wrong -->
+    <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,28" Spacing="10" MaxWidth="720">
+      <Border Background="{StaticResource Raised}" CornerRadius="16" Padding="18,12" BorderBrush="{StaticResource Line2}" BorderThickness="1"
+              IsVisible="{Binding IsBusy}" BoxShadow="0 10 30 0 #80000000">
+        <StackPanel Spacing="4">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <ProgressBar IsIndeterminate="True" Width="28" MinWidth="28" Height="4" Foreground="{StaticResource Lilac}" Background="{StaticResource Line}" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Busy}" FontSize="14" FontWeight="Medium"/>
+          </StackPanel>
+          <TextBlock Classes="haze" Text="{Binding BusyNote}" IsVisible="{Binding HasBusyNote}" FontSize="12" TextWrapping="Wrap" Margin="40,0,0,0"/>
+        </StackPanel>
       </Border>
-      <Border Background="{StaticResource LilacDeep}" Padding="20,8" IsVisible="{Binding HasSummary}">
-        <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Foreground="{StaticResource Lilac}"/>
+      <Border Background="{StaticResource CoralDeep}" CornerRadius="16" Padding="18,10,10,10" BorderBrush="{StaticResource Coral}" BorderThickness="1"
+              IsVisible="{Binding HasError}" BoxShadow="0 10 30 0 #80000000">
+        <Grid ColumnDefinitions="*,Auto">
+          <TextBlock Text="{Binding Error}" FontSize="13" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          <Button Grid.Column="1" Classes="plain" Width="32" Height="32" Margin="10,0,0,0" Command="{Binding DismissErrorCommand}">
+            <PathIcon Data="{StaticResource IconClose}" Foreground="{StaticResource Paper}"/>
+          </Button>
+        </Grid>
       </Border>
     </StackPanel>
-
-    <Panel Grid.Row="2">
-      <!-- START -->
-      <Grid ColumnDefinitions="*,440" Margin="28" IsVisible="{Binding IsStart}">
-        <StackPanel Spacing="6">
-          <TextBlock Classes="h1" Text="Sing it. Booth builds the band."/>
-          <TextBlock Classes="dim" Text="{Binding EngineNotes}" TextWrapping="Wrap" MaxWidth="620" HorizontalAlignment="Left" Margin="0,0,0,18"/>
-          <TextBlock Classes="h2" Text="Your songs"/>
-          <TextBlock Classes="dim" Text="No songs yet. Start one on the right." IsVisible="{Binding !Songs.Count}"/>
-          <ItemsControl ItemsSource="{Binding Songs}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate x:DataType="app:SongItem">
-                <Button HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="0,0,24,8" CornerRadius="12" Padding="16,12"
-                        Command="{Binding #Root.((app:MainViewModel)DataContext).OpenSongCommand}" CommandParameter="{Binding}">
-                  <StackPanel>
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="15"/>
-                    <TextBlock Classes="dim" Text="{Binding Subtitle}" FontSize="12"/>
-                  </StackPanel>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-        <Border Grid.Column="1" Classes="card" VerticalAlignment="Top">
-          <StackPanel Spacing="10">
-            <TextBlock Classes="h2" Text="Start a song"/>
-            <TextBlock Classes="dim" Text="Name"/>
-            <TextBox Text="{Binding NewTitle}" Watermark="Rainy window"/>
-            <TextBlock Classes="dim" Text="The vibe, in your words"/>
-            <TextBox Text="{Binding NewVibe}" Watermark="mellow lo-fi for a rainy night, chorus that lifts" TextWrapping="Wrap" Height="64" AcceptsReturn="True"/>
-            <Grid ColumnDefinitions="*,10,*,10,96">
-              <StackPanel Spacing="4">
-                <TextBlock Classes="dim" Text="Genre"/>
-                <ComboBox ItemsSource="{Binding Genres}" SelectedItem="{Binding NewGenre}" HorizontalAlignment="Stretch">
-                  <ComboBox.ItemTemplate>
-                    <DataTemplate x:DataType="x:Object"><TextBlock Text="{Binding Converter={x:Static app:Converters.GenreTitle}}"/></DataTemplate>
-                  </ComboBox.ItemTemplate>
-                </ComboBox>
-              </StackPanel>
-              <StackPanel Grid.Column="2" Spacing="4">
-                <TextBlock Classes="dim" Text="Key"/>
-                <ComboBox ItemsSource="{Binding Keys}" SelectedItem="{Binding NewKey}" HorizontalAlignment="Stretch"/>
-              </StackPanel>
-              <StackPanel Grid.Column="4" Spacing="4">
-                <TextBlock Classes="dim" Text="Tempo"/>
-                <NumericUpDown Value="{Binding NewBpm}" Minimum="50" Maximum="180" Increment="1" FormatString="0" ShowButtonSpinner="False"/>
-              </StackPanel>
-            </Grid>
-            <Button Classes="go" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Margin="0,8,0,0"
-                    Content="Set up the studio" Command="{Binding StartSongCommand}"/>
-          </StackPanel>
-        </Border>
-      </Grid>
-
-      <!-- RECORD -->
-      <Grid ColumnDefinitions="*,380" Margin="28" IsVisible="{Binding IsRecord}">
-        <StackPanel Spacing="16">
-          <Border Classes="card">
-            <StackPanel Spacing="10">
-              <TextBlock Classes="h2" Text="Sing your take"/>
-              <TextBlock Classes="mono dim" Text="{Binding Sections}" TextWrapping="Wrap"/>
-              <TextBlock Classes="dim" TextWrapping="Wrap"
-                         Text="Booth plays the click and guide chords in your headphones while you sing. Wear headphones so the mic only hears you."/>
-              <StackPanel Orientation="Horizontal" Spacing="10">
-                <Button Classes="go" Content="{Binding RecordButtonLabel}" Command="{Binding ToggleRecordCommand}" IsEnabled="{Binding CanRecord}" MinWidth="160" HorizontalContentAlignment="Center"/>
-                <Button Content="Play the guide" Command="{Binding PlayGuideCommand}"/>
-                <Button Content="Stop" Command="{Binding StopAudioCommand}"/>
-                <Button Content="Use a vocal I have" Click="ImportVocal_Click"/>
-              </StackPanel>
-              <ProgressBar Minimum="0" Maximum="1" Value="{Binding InputLevel}" Height="6" Foreground="{StaticResource Coral}"/>
-              <TextBlock Classes="dim" FontSize="12" Text="Recording needs Windows." IsVisible="{Binding !CanRecord}"/>
-            </StackPanel>
-          </Border>
-          <Border Classes="card">
-            <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="Lyrics"/>
-              <TextBox Text="{Binding Song.Lyrics, FallbackValue=''}" AcceptsReturn="True" TextWrapping="Wrap" Height="160" Watermark="Write or paste your lyrics here"/>
-            </StackPanel>
-          </Border>
-        </StackPanel>
-        <StackPanel Grid.Column="1" Spacing="16" Margin="20,0,0,0">
-          <Border Classes="card">
-            <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="Takes"/>
-              <TextBlock Classes="dim" Text="No takes yet." IsVisible="{Binding !HasTakes}"/>
-              <ItemsControl ItemsSource="{Binding Takes}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="app:TakeItem">
-                    <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,6">
-                      <StackPanel>
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
-                          <TextBlock Text="Â· in the song" Foreground="{StaticResource Coral}" IsVisible="{Binding Chosen}"/>
-                        </StackPanel>
-                        <TextBlock Classes="dim" FontSize="12" Text="{Binding Note}"/>
-                      </StackPanel>
-                      <Button Grid.Column="1" Classes="link" Content="Play" Command="{Binding #Root.((app:MainViewModel)DataContext).PlayTakeCommand}" CommandParameter="{Binding}"/>
-                      <Button Grid.Column="2" Classes="link" Content="Use" Command="{Binding #Root.((app:MainViewModel)DataContext).ChooseTakeCommand}" CommandParameter="{Binding}"/>
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-            </StackPanel>
-          </Border>
-          <Button Classes="ai" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Content="Build my band" Command="{Binding BuildBandCommand}"/>
-          <TextBlock Classes="dim" FontSize="12" TextWrapping="Wrap" Text="You can build the band before you sing, too. Booth puts your take in when you record one."/>
-        </StackPanel>
-      </Grid>
-
-      <!-- STUDIO -->
-      <Grid ColumnDefinitions="*,340" Margin="28,20" IsVisible="{Binding IsStudio}">
-        <ScrollViewer>
-          <StackPanel Spacing="16" Margin="0,0,20,0">
-            <Border Classes="card">
-              <StackPanel Spacing="10">
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBlock Classes="h2" Text="Your band"/>
-                  <Button Grid.Column="1" Content="Save this mix" Command="{Binding SaveMixCommand}" IsVisible="{Binding Dirty}"/>
-                </Grid>
-                <ItemsControl ItemsSource="{Binding Lanes}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="app:LaneRow">
-                      <Grid ColumnDefinitions="14,170,*,70,Auto" Margin="0,4">
-                        <Ellipse Width="10" Height="10" Fill="{Binding Color}" VerticalAlignment="Center"/>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                          <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
-                          <TextBlock Classes="dim" FontSize="12" Text="{Binding Sound}"/>
-                        </StackPanel>
-                        <Slider Grid.Column="2" Minimum="-30" Maximum="6" Value="{Binding Level}" VerticalAlignment="Center" Margin="10,0"/>
-                        <TextBlock Grid.Column="3" Classes="mono dim" Text="{Binding LevelText}" VerticalAlignment="Center"/>
-                        <ToggleButton Grid.Column="4" Content="Mute" IsChecked="{Binding Muted}" CornerRadius="14" Padding="10,4"/>
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </StackPanel>
-            </Border>
-
-            <Border Classes="card">
-              <StackPanel Spacing="10">
-                <TextBlock Classes="h2" Text="Shape it"/>
-                <ItemsControl ItemsSource="{Binding OneTaps}">
-                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="core:OneTap">
-                      <Button Margin="0,0,8,8" Content="{Binding Converter={x:Static app:Converters.OneTapTitle}}"
-                              Command="{Binding #Root.((app:MainViewModel)DataContext).OneTapChangeCommand}" CommandParameter="{Binding}"/>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-                <Grid ColumnDefinitions="*,Auto">
-                  <TextBox Text="{Binding AskText}" Watermark="Or ask Booth: &quot;make the drums lighter in the verse&quot;"/>
-                  <Button Grid.Column="1" Classes="ai" Content="Ask Booth" Margin="8,0,0,0" Command="{Binding AskCommand}"/>
-                </Grid>
-              </StackPanel>
-            </Border>
-
-            <Grid ColumnDefinitions="*,16,*">
-              <Border Classes="card">
-                <StackPanel Spacing="10">
-                  <TextBlock Classes="h2" Text="Your vocal sound"/>
-                  <ItemsControl ItemsSource="{Binding VocalPresets}">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                    <ItemsControl.ItemTemplate>
-                      <DataTemplate x:DataType="model:VocalSound">
-                        <Button Margin="0,0,8,8" Content="{Binding Name}"
-                                Command="{Binding #Root.((app:MainViewModel)DataContext).SetVocalCommand}" CommandParameter="{Binding}"/>
-                      </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                  </ItemsControl>
-                  <TextBlock Classes="dim" FontSize="12" Text="{Binding Song.Vocal.Name, StringFormat='Now: {0}', FallbackValue=''}"/>
-                </StackPanel>
-              </Border>
-              <Border Grid.Column="2" Classes="card">
-                <StackPanel Spacing="10">
-                  <TextBlock Classes="h2" Text="Drums"/>
-                  <ComboBox ItemsSource="{Binding Kits}" SelectedItem="{Binding DrumKit}" HorizontalAlignment="Stretch">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate x:DataType="x:Object"><TextBlock Text="{Binding Converter={x:Static app:Converters.KitName}}"/></DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
-                  <ComboBox ItemsSource="{Binding DrumStyles}" SelectedItem="{Binding DrumStyle}" HorizontalAlignment="Stretch">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate x:DataType="x:Object"><TextBlock Text="{Binding Converter={x:Static app:Converters.StyleTitle}}"/></DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
-                  <Button Content="Use these drums" Command="{Binding ApplyDrumsCommand}"/>
-                </StackPanel>
-              </Border>
-            </Grid>
-
-            <Border Classes="card">
-              <StackPanel Spacing="10">
-                <TextBlock Classes="h2" Text="Master &amp; export"/>
-                <StackPanel Orientation="Horizontal" Spacing="10">
-                  <ComboBox ItemsSource="{Binding MasterStyles}" SelectedItem="{Binding MasterStyle}" MinWidth="200">
-                    <ComboBox.ItemTemplate>
-                      <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding Converter={x:Static app:Converters.MasterTitle}}"/></DataTemplate>
-                    </ComboBox.ItemTemplate>
-                  </ComboBox>
-                  <Button Classes="go" Content="Master &amp; export" Command="{Binding MasterCommand}"/>
-                  <Button Content="{Binding OpenInDawLabel}" Command="{Binding OpenInDawCommand}"/>
-                  <Button Classes="link" Content="Song folder" Command="{Binding OpenFolderCommand}"/>
-                </StackPanel>
-              </StackPanel>
-            </Border>
-          </StackPanel>
-        </ScrollViewer>
-
-        <Grid Grid.Column="1" RowDefinitions="Auto,*">
-          <Border Classes="card" Margin="0,0,0,16">
-            <StackPanel Spacing="8">
-              <TextBlock Classes="h2" Text="Versions"/>
-              <ItemsControl ItemsSource="{Binding Versions}">
-                <ItemsControl.ItemTemplate>
-                  <DataTemplate x:DataType="app:VersionItem">
-                    <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,4">
-                      <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                 FontWeight="{Binding IsCurrent, Converter={x:Static app:Converters.BoldIf}}"/>
-                      <Button Grid.Column="1" Classes="link" Content="Play" IsVisible="{Binding HasPreview}"
-                              Command="{Binding #Root.((app:MainViewModel)DataContext).PlayVersionCommand}" CommandParameter="{Binding}"/>
-                      <Button Grid.Column="2" Classes="link" Content="Go back" IsVisible="{Binding !IsCurrent}"
-                              Command="{Binding #Root.((app:MainViewModel)DataContext).RestoreVersionCommand}" CommandParameter="{Binding}"/>
-                    </Grid>
-                  </DataTemplate>
-                </ItemsControl.ItemTemplate>
-              </ItemsControl>
-              <Button Classes="link" Content="Stop playback" Command="{Binding StopAudioCommand}" HorizontalAlignment="Left"/>
-            </StackPanel>
-          </Border>
-          <Border Grid.Row="1" Classes="card">
-            <DockPanel>
-              <TextBlock DockPanel.Dock="Top" Classes="h2" Text="Studio steps"/>
-              <ScrollViewer>
-                <ItemsControl ItemsSource="{Binding Steps}">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="eng:StudioStep">
-                      <StackPanel Margin="0,0,0,6">
-                        <TextBlock Classes="mono" Text="{Binding Tool}" Foreground="{StaticResource Lilac}"/>
-                        <TextBlock Classes="dim" FontSize="12" Text="{Binding Detail}" TextWrapping="Wrap"/>
-                      </StackPanel>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </ScrollViewer>
-            </DockPanel>
-          </Border>
-        </Grid>
-      </Grid>
-
-      <!-- SETTINGS -->
-      <ScrollViewer IsVisible="{Binding IsSettings}">
-        <Border Classes="card" Margin="28" MaxWidth="760" HorizontalAlignment="Left" VerticalAlignment="Top">
-          <StackPanel Spacing="10">
-            <TextBlock Classes="h1" Text="Settings"/>
-            <TextBlock Classes="dim" Text="Studio engine"/>
-            <ComboBox ItemsSource="{Binding EngineIds}" SelectedItem="{Binding SettingsEngine}" MinWidth="200">
-              <ComboBox.ItemTemplate>
-                <DataTemplate x:DataType="x:String"><TextBlock Text="{Binding Converter={x:Static app:Converters.EngineTitle}}"/></DataTemplate>
-              </ComboBox.ItemTemplate>
-            </ComboBox>
-            <TextBlock Classes="dim" Text="FL Studio (FL64.exe). Leave empty to find it in Program Files."/>
-            <TextBox Text="{Binding SettingsFlExe}" Watermark="C:\Program Files\Image-Line\FL Studio 2025\FL64.exe"/>
-            <TextBlock Classes="dim" Text="Extra FL Studio template folders (separate with ;)"/>
-            <TextBox Text="{Binding SettingsTemplates}"/>
-            <TextBlock Classes="dim" Text="Ardour MCP port"/>
-            <NumericUpDown Value="{Binding SettingsArdourPort}" Minimum="1024" Maximum="65535" FormatString="0" Width="160" HorizontalAlignment="Left"/>
-            <TextBlock Classes="dim" Text="Songs folder"/>
-            <TextBox Text="{Binding SettingsLibrary}"/>
-            <CheckBox IsChecked="{Binding SettingsPreviews}" Content="Render a preview for every version (FL Studio must be closed)"/>
-            <TextBlock Classes="dim" Text="Anthropic API key for Ask Booth (stored encrypted for your Windows account; leave empty to keep the current one)"/>
-            <TextBox Text="{Binding SettingsApiKey}" PasswordChar="â€¢"/>
-            <TextBlock Classes="mono dim" Text="{Binding EngineDetails}" TextWrapping="Wrap" Margin="0,8"/>
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <Button Classes="go" Content="Save" Command="{Binding SaveSettingsCommand}"/>
-              <Button Content="Check the engine" Command="{Binding RecheckEngineCommand}"/>
-            </StackPanel>
-          </StackPanel>
-        </Border>
-      </ScrollViewer>
-
-      <!-- Busy overlay -->
-      <Border Background="#C0141216" IsVisible="{Binding IsBusy}">
-        <Border Classes="card" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28,20">
-          <StackPanel Spacing="12" HorizontalAlignment="Center">
-            <ProgressBar IsIndeterminate="True" Width="260" Foreground="{StaticResource Lilac}"/>
-            <TextBlock Text="{Binding Busy}" HorizontalAlignment="Center" Foreground="{StaticResource Lilac}" FontSize="15"/>
-            <TextBlock Text="{Binding BusyNote}" IsVisible="{Binding HasBusyNote}" HorizontalAlignment="Center"
-                       TextAlignment="Center" TextWrapping="Wrap" MaxWidth="320" Opacity="0.7" FontSize="12"/>
-          </StackPanel>
-        </Border>
-      </Border>
-    </Panel>
-  </Grid>
+  </Panel>
 </Window>

@@ -111,9 +111,23 @@ public sealed class Song
     public bool BandBuilt { get; set; }
     public bool Mastered { get; set; }
     public string? MasterStyle { get; set; }
+    /// Guided, vocal-first session state (Sing it raw / Sing over a song / Use a vocal I have).
+    public GuideState? Guide { get; set; }
+    /// How Booth tidies the raw take: "raw", "level" (even out the level) or "rumble" (level + 90 Hz high-pass).
+    public string VocalCleanup { get; set; } = "rumble";
+    /// False when the singer chose "No effects" (dry voice).
+    public bool VocalEffects { get; set; } = true;
+    /// Where the vocal starts in the song, seconds (moved by the guide so a sung beat lands on a bar line).
+    public double VocalOffsetSeconds { get; set; }
+    /// The song the singer sings over (Sing over a song), as a WAV.
+    public string? BackingFile { get; set; }
 
     [JsonIgnore]
     public string Subtitle => $"{Arrangement.Bpm} BPM · {Arrangement.Key.Name} · {(Versions.Count == 0 ? "sketch" : $"v{CurrentVersion}")}";
+
+    /// Seconds the song lasts.
+    [JsonIgnore]
+    public double Seconds => Arrangement.TotalBars * Arrangement.BarSeconds;
 
     public Lane? LaneFor(LaneRole role) => Lanes.FirstOrDefault(l => l.Role == role);
 

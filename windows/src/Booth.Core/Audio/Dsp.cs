@@ -145,7 +145,8 @@ public sealed class Reverb
 /// tone (EQ), smooth (compressor), echo (tempo-synced delay), space (reverb).
 public static class VocalChain
 {
-    public sealed record Options(double Bpm, double LevelDb = 0, bool RumbleFilter = true);
+    /// Normalize evens out the take; RumbleFilter cuts below 90 Hz; Effects off gives the dry voice.
+    public sealed record Options(double Bpm, double LevelDb = 0, bool RumbleFilter = true, bool Normalize = true, bool Effects = true);
 
     public static AudioBuffer Process(AudioBuffer input, VocalSound v, Options o)
     {
@@ -156,9 +157,16 @@ public static class VocalChain
 
         // Even out the take first, the way the Mac guide normalises the region to -3 dB.
         var peak = dry.Length == 0 ? 0 : dry.Max(MathF.Abs);
-        if (peak > 1e-5f) for (var i = 0; i < dry.Length; i++) dry[i] *= (float)(0.708 / peak);
+        if (o.Normalize && peak > 1e-5f) for (var i = 0; i < dry.Length; i++) dry[i] *= (float)(0.708 / peak);
 
         if (o.RumbleFilter) Biquad.HighPass(rate, 90).Process(dry);
+        if (!o.Effects)
+        {
+            var d = new AudioBuffer(rate, [(float[])dry.Clone(), (float[])dry.Clone()]);
+            if (d.Peak() > 0.944f) d.Gain(0.944f / d.Peak());
+            if (o.LevelDb != 0) d.Gain((float)Math.Pow(10, o.LevelDb / 20));
+            return d;
+        }
 
         // Tone: low shelf, presence and air (same mapping as Studio.parameters(for:) on the Mac).
         var t = v.Tone;
@@ -217,7 +225,7 @@ public static class Mastering
 
     public static string Title(string style) => style switch
     {
-        "loud" => "Loud and punchy", "warm" => "Soft and warm", _ => "Gentle polish",
+        "loud" => "Loud and punchy", "warm" => "Soft and warm", "none" => "No mastering", _ => "Gentle polish",
     };
 
     public static AudioBuffer Process(AudioBuffer mix, string style)
@@ -226,6 +234,7 @@ public static class Mastering
         var ch = mix.Channels.Select(c => (float[])c.Clone()).ToArray();
         // Bring the mix to a known level so thresholds mean the same for every song.
         var buf = new AudioBuffer(rate, ch);
+        if (style == "none") { buf.NormalizePeak(-1); return buf; }
         buf.NormalizePeak(-3);
         foreach (var c in ch) Biquad.HighPass(rate, 25).Process(c);
         switch (style)

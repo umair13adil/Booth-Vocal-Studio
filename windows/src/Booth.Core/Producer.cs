@@ -23,7 +23,7 @@ public static class OneTapInfo
 
 /// The producer: turns singer-level intents into a song state, and has the engine (FL Studio or Ardour)
 /// make its project match. Engine-agnostic port of the Mac app's Studio.swift.
-public sealed class Producer(IStudioEngine engine, string libraryRoot)
+public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
 {
     public IStudioEngine Engine { get; } = engine;
     public string LibraryRoot { get; } = libraryRoot;
@@ -100,14 +100,18 @@ public sealed class Producer(IStudioEngine engine, string libraryRoot)
         if (take?.File is not { } raw || !File.Exists(raw)) return null;
         var lane = song.LaneFor(LaneRole.Vocal);
         var v = song.Vocal;
-        var key = $"{take.Number}-{v.Tone:0.00}-{v.Smooth:0.00}-{v.Echo:0.00}-{v.Space:0.00}-{lane?.LevelDb ?? 0:0.0}-{song.Arrangement.ExactBpm:0.0}";
+        var fx = song.VocalEffects ? $"{v.Tone:0.00}-{v.Smooth:0.00}-{v.Echo:0.00}-{v.Space:0.00}" : "dry";
+        var key = $"{take.Number}-{song.VocalCleanup}-{fx}-{lane?.LevelDb ?? 0:0.0}-{song.Arrangement.ExactBpm:0.0}";
         var output = Path.Combine(BoothFolder(song), "Vocal", $"vocal {key}.wav");
         if (File.Exists(output) && File.GetLastWriteTimeUtc(output) >= File.GetLastWriteTimeUtc(raw)) return output;
-        var processed = VocalChain.Process(WavFile.Read(raw), v, new VocalChain.Options(song.Arrangement.ExactBpm, lane?.LevelDb ?? 0));
+        var processed = VocalChain.Process(WavFile.Read(raw), v, Options(song, lane?.LevelDb ?? 0));
         WavFile.Write(output, processed, 24);
         Log.Step("vocal_chain", $"Take {take.Number} · {v.Name}");
         return output;
     }
+
+    public static VocalChain.Options Options(Song song, double levelDb) => new(song.Arrangement.ExactBpm, levelDb,
+        RumbleFilter: song.VocalCleanup == "rumble", Normalize: song.VocalCleanup != "raw", Effects: song.VocalEffects);
 
     // ---------- the mix the engine plays ----------
 
@@ -129,7 +133,7 @@ public sealed class Producer(IStudioEngine engine, string libraryRoot)
             };
             // The guide always has the click, whatever the mix says.
             var muted = lane.Muted && !(forGuide && lane.Role == LaneRole.Click);
-            lanes.Add(new MixLane(lane.Role, lane.Sound, notes, lane.LevelDb, muted));
+            lanes.Add(new MixLane(lane.Role, lane.Sound, notes, lane.LevelDb, muted, lane.PluginId));
         }
         var v = song.LaneFor(LaneRole.Vocal);
         return new SongMix
@@ -140,6 +144,10 @@ public sealed class Producer(IStudioEngine engine, string libraryRoot)
             VocalFile = vocal ? ProcessedVocal(song) : null,
             VocalLevelDb = v?.LevelDb ?? 0,
             VocalMuted = v?.Muted ?? false,
+            VocalOffsetSeconds = song.VocalOffsetSeconds,
+            BackingFile = song.BackingFile is { } b && File.Exists(b) ? b : null,
+            BackingLevelDb = song.LaneFor(LaneRole.Backing)?.LevelDb ?? -3,
+            BackingMuted = song.LaneFor(LaneRole.Backing)?.Muted ?? false,
         };
     }
 
@@ -176,7 +184,15 @@ public sealed class Producer(IStudioEngine engine, string libraryRoot)
         if (song.LaneFor(role) is { } lane) lane.Muted = !lane.Muted;
     }
 
-    public void SetVocal(Song song, VocalSound sound) => song.Vocal = sound;
+    public void SetVocal(Song song, VocalSound sound) { song.Vocal = sound; song.VocalEffects = true; }
+
+    /// Swaps a melodic lane's instrument (an FL Studio "Template/Channel" or an Ardour plugin id).
+    public void SetInstrument(Song song, LaneRole role, InstrumentChoice choice)
+    {
+        if (song.LaneFor(role) is not { } lane) return;
+        lane.PluginId = choice.Id;
+        lane.Sound = choice.Name;
+    }
 
     public void SetDrums(Song song, DrumKit kit, DrumStyle style, double swing, double feel, double fills)
     {

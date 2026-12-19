@@ -1,0 +1,138 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             xmlns:m="using:Booth.Core.Music"
+             x:Class="Booth.App.Views.StartView"
+             x:DataType="app:MainViewModel">
+  <Grid ColumnDefinitions="300,*">
+    <!-- Sidebar: your songs -->
+    <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="24,32,24,20">
+        <StackPanel DockPanel.Dock="Top" Spacing="22">
+          <StackPanel Orientation="Horizontal" Spacing="12">
+            <app:BoothMark Width="36" Height="36"/>
+            <TextBlock Classes="display" FontSize="28" Text="Booth" VerticalAlignment="Center"/>
+          </StackPanel>
+          <Button Classes="raised" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Height="52" Command="{Binding NewSongCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <PathIcon Data="{StaticResource IconPlus}"/>
+              <TextBlock Text="New song" FontSize="15"/>
+            </StackPanel>
+          </Button>
+          <TextBlock Classes="eyebrow" Text="YOUR SONGS" IsVisible="{Binding HasSongs}"/>
+        </StackPanel>
+
+        <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" Margin="0,12,0,0">
+          <Ellipse Width="9" Height="9" Fill="{Binding EngineDot}" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="1" Classes="mist" FontSize="13" Text="{Binding EngineStatus}" Margin="10,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                     ToolTip.Tip="{Binding EngineStatus}"/>
+          <Button Grid.Column="2" Classes="plain" Width="32" Height="32" Command="{Binding OpenSettingsCommand}" ToolTip.Tip="Settings">
+            <PathIcon Data="{StaticResource IconGear}" Width="18" Height="18" Foreground="{StaticResource Haze}"/>
+          </Button>
+        </Grid>
+
+        <ScrollViewer Margin="-10,10,-10,0">
+          <ItemsControl ItemsSource="{Binding Songs}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="app:SongItem">
+                <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).OpenSongCommand}" CommandParameter="{Binding}">
+                  <Border Classes="row" Classes.sel="{Binding IsSelected}" Margin="0,0,0,4">
+                    <StackPanel Spacing="3">
+                      <TextBlock Classes="semi" FontSize="16" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Classes="mono haze" FontSize="12" Text="{Binding Subtitle}"/>
+                    </StackPanel>
+                  </Border>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+
+    <!-- What are we making? -->
+    <ScrollViewer Grid.Column="1">
+      <StackPanel Margin="52,44,52,48" Spacing="0" MaxWidth="1160" HorizontalAlignment="Stretch">
+        <TextBlock Classes="display" FontSize="50" Text="What are we making?"/>
+        <TextBlock Classes="haze" FontSize="18" Margin="0,6,0,0" Text="Describe the feel in your own words. You can change everything later."/>
+
+        <TextBlock Classes="eyebrow" Text="SONG NAME" Margin="0,30,0,10"/>
+        <TextBox Text="{Binding NewTitle}" FontSize="24" FontFamily="{StaticResource Display}" FontWeight="SemiBold" Height="64" Padding="16,0"
+                 VerticalContentAlignment="Center" Watermark="Name your song"/>
+
+        <TextBlock Classes="eyebrow" Text="THE VIBE" Margin="0,26,0,10"/>
+        <TextBox Text="{Binding NewVibe}" FontSize="17" Height="116" Padding="18,14" TextWrapping="Wrap" AcceptsReturn="True"
+                 Watermark="e.g. Mellow lo-fi for a rainy night. Soft piano, lazy drums."/>
+
+        <Grid ColumnDefinitions="*,Auto" Margin="0,16,0,0">
+          <WrapPanel>
+            <ItemsControl ItemsSource="{Binding GenreChips}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="app:GenreChoice">
+                  <Button Classes="lg" Classes.on="{Binding IsSelected}" Margin="0,0,10,8" FontSize="15" Content="{Binding Title}"
+                          Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickGenreCommand}" CommandParameter="{Binding}"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Button Classes="lg lilacline" Margin="0,0,10,8" FontSize="15" Content="{Binding StringsLabel}" Command="{Binding ToggleStringsCommand}"
+                    IsVisible="{Binding BandMode}"/>
+          </WrapPanel>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Top" IsVisible="{Binding BandMode}">
+            <ComboBox ItemsSource="{Binding Keys}" SelectedItem="{Binding NewKey}" Height="44" MinWidth="170" CornerRadius="999"
+                      Foreground="{StaticResource Lilac}" FontFamily="{StaticResource Mono}" FontSize="15">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="m:MusicalKey">
+                  <TextBlock Text="{Binding LongName, StringFormat='Key: {0}'}" FontFamily="{StaticResource Mono}" Foreground="{StaticResource Lilac}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <Border Background="{StaticResource Stage}" BorderBrush="{StaticResource Line2}" BorderThickness="1" CornerRadius="999" Height="44" Padding="4,0">
+              <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Classes="plain" Width="36" Height="36" Command="{Binding BpmDownCommand}">
+                  <PathIcon Data="{StaticResource IconMinus}" Foreground="{StaticResource Paper}"/>
+                </Button>
+                <TextBlock Classes="mono" FontSize="15" Text="{Binding BpmText}" VerticalAlignment="Center" MinWidth="70" TextAlignment="Center"/>
+                <Button Classes="plain" Width="36" Height="36" Command="{Binding BpmUpCommand}">
+                  <PathIcon Data="{StaticResource IconPlus}" Foreground="{StaticResource Paper}"/>
+                </Button>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </Grid>
+
+        <TextBlock Classes="eyebrow" Text="HOW DO YOU WANT TO START?" Margin="0,30,0,12"/>
+        <ItemsControl ItemsSource="{Binding StartModes}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="app:StartModeItem">
+              <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Margin="0,0,16,16"
+                      Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickModeCommand}" CommandParameter="{Binding}">
+                <Border Classes="card" Classes.sel="{Binding IsSelected}" Padding="22" MinHeight="170">
+                  <StackPanel Spacing="10">
+                    <PathIcon Data="{Binding Mode.Icon}" Width="24" Height="24" HorizontalAlignment="Left"
+                              Foreground="{Binding IsSelected, Converter={x:Static app:Converters.SelectedIcon}}"/>
+                    <TextBlock Classes="semi" FontSize="20" Text="{Binding Mode.Title}"/>
+                    <TextBlock Classes="haze" FontSize="15" Text="{Binding Mode.Text}" TextWrapping="Wrap" LineHeight="21"/>
+                  </StackPanel>
+                </Border>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,8,0,0">
+          <Button Classes="primary" Height="52" Padding="28,0" Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <PathIcon Data="{StaticResource IconMic}" Foreground="{StaticResource Ground}" Width="16" Height="16"/>
+              <TextBlock Text="{Binding StartLabel}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+            </StackPanel>
+          </Button>
+          <TextBlock Classes="haze" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="560"
+                     Text="{Binding EngineStatus}" IsVisible="{Binding !EngineReady}"/>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

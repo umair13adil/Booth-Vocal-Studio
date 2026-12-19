@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             x:Class="Booth.App.Views.VocalSheet"
+             x:DataType="app:MainViewModel">
+  <StackPanel Margin="40,36,40,32">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel>
+        <TextBlock Classes="mist" FontSize="16" Text="{Binding SongTitle}"/>
+        <TextBlock Classes="display" FontSize="38" Text="Your vocal sound" Margin="0,4,0,0"/>
+      </StackPanel>
+      <Button Grid.Column="1" Classes="plain" Width="36" Height="36" VerticalAlignment="Top" Command="{Binding CloseSheetCommand}">
+        <PathIcon Data="{StaticResource IconClose}" Foreground="{StaticResource Mist}" Width="18" Height="18"/>
+      </Button>
+    </Grid>
+
+    <TextBlock Classes="eyebrow" FontSize="12" Text="START FROM" Margin="0,22,0,12"/>
+    <ItemsControl ItemsSource="{Binding VocalPresets}">
+      <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="app:TextChoice">
+          <Button Classes="lg" Classes.on="{Binding IsSelected}" FontSize="16" Margin="0,0,10,8" Content="{Binding Title}"
+                  Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickPresetCommand}" CommandParameter="{Binding}"/>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <TextBlock Classes="mist" FontSize="15" Text="Your voice flows left to right" Margin="0,14,0,14"/>
+    <ItemsControl ItemsSource="{Binding FxChain}">
+      <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate x:DataType="app:FxCard">
+          <Grid ColumnDefinitions="*,26">
+            <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Command="{Binding OpenCommand}">
+              <Border Classes="card" Classes.lsel="{Binding IsOpen}" Background="{StaticResource Stage}" Padding="18,16">
+                <StackPanel Spacing="8">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="semi" FontSize="19" Text="{Binding Name}"/>
+                    <Ellipse Grid.Column="1" Width="11" Height="11" Fill="{Binding IsOn, Converter={x:Static app:Converters.OnDot}}" VerticalAlignment="Center"/>
+                  </Grid>
+                  <TextBlock FontSize="14" Text="{Binding Plugin}"/>
+                  <Slider Classes="lilac" Minimum="0" Maximum="100" Value="{Binding Value}" Margin="0,4,0,0"/>
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Classes="haze" FontSize="13" Text="{Binding Lo}"/>
+                    <TextBlock Grid.Column="1" Classes="haze" FontSize="13" Text="{Binding Hi}"/>
+                  </Grid>
+                </StackPanel>
+              </Border>
+            </Button>
+            <PathIcon Grid.Column="1" Data="{StaticResource IconArrowRight}" Width="13" Height="13" Foreground="{StaticResource Line2}" IsVisible="{Binding HasArrow}"/>
+          </Grid>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+
+    <Border Classes="card" Background="{StaticResource Stage}" Margin="0,20,0,0" Padding="24,18">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="6" VerticalAlignment="Center">
+          <TextBlock Classes="eyebrow" FontSize="12" Text="ADVANCED"/>
+          <TextBlock Classes="semi" FontSize="18">
+            <Run Text="{Binding OpenFx.Name, FallbackValue=''}"/><Run Text=" · "/><Run Text="{Binding OpenFx.Plugin, FallbackValue=''}"/>
+          </TextBlock>
+          <TextBlock Classes="mist" FontSize="15" Text="{Binding OpenFx.About, FallbackValue=''}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <ItemsControl Grid.Column="1" ItemsSource="{Binding FxDetails}" Margin="16,0,0,0">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="12"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="app:Detail">
+              <Border Background="{StaticResource Raised}" CornerRadius="12" Padding="16,10" MinWidth="110">
+                <StackPanel Spacing="4" HorizontalAlignment="Center">
+                  <TextBlock Classes="mono" FontSize="17" Text="{Binding Value}" HorizontalAlignment="Center"/>
+                  <TextBlock Classes="haze" FontSize="13" Text="{Binding Name}" HorizontalAlignment="Center"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </Grid>
+    </Border>
+
+    <Border Background="{StaticResource LilacDeep}" CornerRadius="18" Margin="0,16,0,0" Padding="24,16">
+      <Grid ColumnDefinitions="Auto,*">
+        <PathIcon Data="{StaticResource IconSparkle}" Foreground="{StaticResource Lilac}" Width="18" Height="18" VerticalAlignment="Top" Margin="0,2,0,0"/>
+        <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="4">
+          <TextBlock Classes="lilac" FontSize="17" FontWeight="SemiBold" Text="Booth's tip"/>
+          <TextBlock FontSize="16" Text="{Binding FxTip}" TextWrapping="Wrap"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,26,0,0">
+      <TextBlock Classes="mist" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0"
+                 Text="Booth shapes your vocal itself, so it sounds the same in FL Studio, Ardour and the export."/>
+      <Button Grid.Column="1" Classes="lg" Height="52" Padding="18,0" Margin="0,0,12,0" Command="{Binding ListenVocalCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <PathIcon Data="{StaticResource IconPlay}" Foreground="{StaticResource Paper}" IsVisible="{Binding !Rolling}"/>
+          <PathIcon Data="{StaticResource IconStop}" Foreground="{StaticResource Paper}" IsVisible="{Binding Rolling}"/>
+          <TextBlock Text="Listen" FontSize="16"/>
+        </StackPanel>
+      </Button>
+      <Button Grid.Column="2" Classes="primary lilac" Height="56" Padding="32,0" Command="{Binding VocalDoneCommand}" IsEnabled="{Binding !IsBusy}">
+        <TextBlock Text="Done" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+      </Button>
+    </Grid>
+  </StackPanel>
+</UserControl>

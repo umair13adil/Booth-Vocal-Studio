@@ -144,6 +144,31 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudio
         return outputWav;
     }
 
+    /// Melodic instruments in FL Studio's templates (anything but drum kits and one-shot samples), as "Template/Channel".
+    public Task<IReadOnlyList<InstrumentChoice>> InstrumentsAsync(LaneRole role, CancellationToken ct = default)
+    {
+        var o = new List<InstrumentChoice>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var names = kit.ChannelNames.GetValueOrDefault(role) ?? [];
+        foreach (var t in install.Templates())
+        {
+            if (LoadTemplate(t.Name) is not { } p) continue;
+            foreach (var c in p.Channels())
+            {
+                if (c.Plugin.Length == 0 || c.Plugin.Equals("FPC", StringComparison.OrdinalIgnoreCase)) continue;
+                if (c.Plugin.Contains("Drum", StringComparison.OrdinalIgnoreCase) || c.Plugin.Equals("Sampler", StringComparison.OrdinalIgnoreCase)) continue;
+                var key = $"{c.Plugin}|{c.Label}";
+                if (!seen.Add(key)) continue;
+                o.Add(new InstrumentChoice($"{t.Name}/{c.Label}", c.Label, $"{c.Plugin} · from {t.Name}"));
+            }
+        }
+        // Channels named for this lane first (a "Piano" for keys, a "Sub" for bass).
+        IReadOnlyList<InstrumentChoice> sorted = o
+            .OrderBy(i => names.Any(n => i.Name.Contains(n, StringComparison.OrdinalIgnoreCase)) ? 0 : 1)
+            .ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        return Task.FromResult(sorted);
+    }
+
     public Task OpenInDawAsync(Song song, CancellationToken ct = default)
     {
         var file = ProjectFile(song);
@@ -213,6 +238,26 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudio
         }
         track++;
 
+        // The song the singer sings over, on its own track, at the same offset as the vocal.
+        if (mix.BackingFile is { } backing && File.Exists(backing))
+        {
+            var donor = LoadTemplate("Basic");
+            var ch = proj.AddSampler("Booth Backing", backing, donor?.SamplerBlock() is null ? null : donor);
+            var seconds = WavFile.DurationSeconds(backing);
+            var startBeats = mix.VocalOffsetSeconds / 60.0 * a.ExactBpm;
+            var lenBeats = Math.Max(1, seconds / 60.0 * a.ExactBpm);
+            var vel = Scale(100, Math.Pow(10, mix.BackingLevelDb / 20.0));
+            if (!mix.BackingMuted)
+            {
+                var pid = proj.AddPattern([new FlpNote(Ticks(startBeats), 60, Ticks(lenBeats), ch, vel)], "Backing");
+                clips.Add(new FlpClip(pid, track, 0, Math.Max(songTicks, Ticks(startBeats + lenBeats))));
+            }
+            proj.SetTrackName(track, "Backing");
+            lanesWired[LaneRole.Backing] = $"Sampler: {Path.GetFileName(backing)}";
+            log.Step("flp_sampler", $"Backing · {Path.GetFileName(backing)} ({seconds:0.0} s)");
+            track++;
+        }
+
         foreach (var lane in mix.Lanes)
         {
             if (lane.Role == LaneRole.Vocal) continue;
@@ -232,7 +277,7 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudio
             }
             else
             {
-                var ch = WireInstrument(proj, lane.Role, log, lanesWired);
+                var ch = WireInstrument(proj, lane.Role, lane.Source, log, lanesWired);
                 if (ch is null) continue;
                 notes.AddRange(lane.Notes.Select(e =>
                     new FlpNote(Ticks(e.StartBeats), e.Note, Math.Max(1, Ticks(e.Length)), ch.Value, Scale(e.Velocity, gain))));
@@ -286,10 +331,11 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudio
     FlSource? Pin(LaneRole role) =>
         kit.Pins.TryGetValue(role.ToString(), out var s) && s.Split('/', 2) is [var t, var c] ? new FlSource(t, c) : null;
 
-    int? WireInstrument(FlpProject proj, LaneRole role, IStepLog log, Dictionary<LaneRole, string> wired)
+    int? WireInstrument(FlpProject proj, LaneRole role, string? source, IStepLog log, Dictionary<LaneRole, string> wired)
     {
         var names = kit.ChannelNames.GetValueOrDefault(role) ?? [role.TrackName()];
-        if (Pin(role) is { } pin && LoadTemplate(pin.Template) is { } pinT && FindByNames(pinT, [pin.Channel]) is { } pinC)
+        var chosen = source?.Split('/', 2) is [var st, var sc] ? new FlSource(st, sc) : null;
+        if ((chosen ?? Pin(role)) is { } pin && LoadTemplate(pin.Template) is { } pinT && FindByNames(pinT, [pin.Channel]) is { } pinC)
         {
             var id = proj.CopyChannelFrom(pinT, pinC, "Booth " + role.TrackName());
             wired[role] = $"{pin.Template} / {pinC.Label}";

@@ -1,11 +1,12 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Booth.Core.Agent;
 using Booth.Core.Model;
 
 namespace Booth.App;
 
-/// Booth's settings, in %APPDATA%\Booth\settings.json. The Anthropic key is encrypted with Windows DPAPI.
+/// Booth's settings, in %APPDATA%\Booth\settings.json. API keys are encrypted with Windows DPAPI (per user).
 public sealed class Settings
 {
     public string Engine { get; set; } = "flstudio";
@@ -14,6 +15,14 @@ public sealed class Settings
     public int ArdourPort { get; set; } = 4820;
     public string LibraryRoot { get; set; } = Library.DefaultRoot;
     public bool RenderPreviews { get; set; } = true;
+
+    /// Ask Booth: which AI provider, model and (for "Other") endpoint.
+    public string Provider { get; set; } = "anthropic";
+    public Dictionary<string, string> Models { get; set; } = [];
+    public string? BaseUrl { get; set; }
+    /// provider id → DPAPI-protected key (base64).
+    public Dictionary<string, string> KeysProtected { get; set; } = [];
+    /// Older settings files kept one Anthropic key here.
     public string? ApiKeyProtected { get; set; }
 
     public static string Folder =>
@@ -27,7 +36,13 @@ public sealed class Settings
     {
         try
         {
-            if (File.Exists(File_)) return JsonSerializer.Deserialize<Settings>(File.ReadAllText(File_), Json) ?? new();
+            if (File.Exists(File_))
+            {
+                var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(File_), Json) ?? new();
+                if (s.ApiKeyProtected is { } old && !s.KeysProtected.ContainsKey("anthropic")) s.KeysProtected["anthropic"] = old;
+                s.ApiKeyProtected = null;
+                return s;
+            }
         }
         catch (JsonException) { }
         return new();
@@ -39,26 +54,31 @@ public sealed class Settings
         File.WriteAllText(File_, JsonSerializer.Serialize(this, Json));
     }
 
-    public string? ApiKey
+    public string? KeyFor(LlmProvider p)
     {
-        get
+        if (KeysProtected.TryGetValue(p.Id, out var prot) && OperatingSystem.IsWindows())
         {
-            if (string.IsNullOrEmpty(ApiKeyProtected)) return null;
-            try
-            {
-                var data = Convert.FromBase64String(ApiKeyProtected);
-                return OperatingSystem.IsWindows()
-                    ? Encoding.UTF8.GetString(ProtectedData.Unprotect(data, null, DataProtectionScope.CurrentUser))
-                    : null;
-            }
-            catch { return null; }
+            try { return Encoding.UTF8.GetString(ProtectedData.Unprotect(Convert.FromBase64String(prot), null, DataProtectionScope.CurrentUser)); }
+            catch { /* another user's or a damaged key */ }
         }
-        set
-        {
-            if (string.IsNullOrWhiteSpace(value)) { ApiKeyProtected = null; return; }
-            if (!OperatingSystem.IsWindows()) return;   // never store the key in plain text
-            ApiKeyProtected = Convert.ToBase64String(
-                ProtectedData.Protect(Encoding.UTF8.GetBytes(value.Trim()), null, DataProtectionScope.CurrentUser));
-        }
+        return string.IsNullOrEmpty(p.EnvVar) ? null : Environment.GetEnvironmentVariable(p.EnvVar) is { Length: > 0 } env ? env : null;
+    }
+
+    public bool HasSavedKey(LlmProvider p) => KeysProtected.ContainsKey(p.Id);
+
+    public void SetKey(LlmProvider p, string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) { KeysProtected.Remove(p.Id); return; }
+        if (!OperatingSystem.IsWindows()) return;   // never store a key in plain text
+        KeysProtected[p.Id] = Convert.ToBase64String(
+            ProtectedData.Protect(Encoding.UTF8.GetBytes(value.Trim()), null, DataProtectionScope.CurrentUser));
+    }
+
+    public string ModelFor(LlmProvider p) => Models.TryGetValue(p.Id, out var m) && m.Length > 0 ? m : p.DefaultModel;
+
+    public AgentSettings Agent()
+    {
+        var p = LlmProvider.Find(Provider);
+        return new AgentSettings(p, KeyFor(p), ModelFor(p), p.Id == "custom" ? BaseUrl : null);
     }
 }

@@ -3,8 +3,13 @@
 </p>
 
 <p align="center">
-  <b>A simple Mac studio for singers.</b><br>
+  <b>A simple studio for singers, on Mac and Windows.</b><br>
   Sing your idea. Booth writes the chords, drums, bass and keys around it, mixes your voice, and hands you a finished track.
+</p>
+
+<p align="center">
+  <b>Works today with 2 DAWs on 2 platforms:</b> Ardour and FL Studio, on macOS and Windows.<br>
+  More DAWs and platforms are planned (see <a href="#where-booth-runs">Where Booth runs</a>).
 </p>
 
 <p align="center">
@@ -12,6 +17,17 @@
 </p>
 
 ---
+
+## Where Booth runs
+
+Booth doesn't replace your DAW. It drives a real one behind friendly screens, so every song stays an ordinary project you can open and keep working on.
+
+| | macOS | Windows |
+|---|---|---|
+| **Ardour** | ✅ Mac app ([Ardour fork](https://github.com/umair13adil/ardour) over MCP) | ✅ Windows app, Ardour engine over MCP (less tested) |
+| **FL Studio** | planned | ✅ Windows app, writes and renders `.flp` projects ([details](windows/README.md)) |
+
+**Coming next:** more DAWs (Reaper first, then Ableton Live and Bitwig), FL Studio on the Mac, and Linux. Booth talks to each DAW through one engine interface, so adding a DAW doesn't change the app.
 
 ## What it does
 
@@ -41,7 +57,7 @@ Already hear the song in your head? Pick **Sing it raw**, **Use a vocal I have**
 
 Skipping the tempo keeps the song free-time and vocal-only, so a raw a cappella take can be finished too.
 
-When you outgrow it, **Open in Ardour** shows the exact same session in the full DAW. Nothing is locked in.
+When you outgrow it, **Open in Ardour** (or **Open in FL Studio** on Windows) shows the exact same project in the full DAW. Nothing is locked in.
 
 ## Screens
 
@@ -69,7 +85,7 @@ All screenshots are of the real app driving a real Ardour engine.
 ## How it works
 
 ```
- Booth (SwiftUI)  ──►  Ask Booth (Claude agent, tool use)
+ Booth (SwiftUI)  ──►  Ask Booth (AI agent with tool use; Claude on the Mac)
         │                        │
         └────────────┬───────────┘
                      ▼
@@ -88,15 +104,29 @@ All screenshots are of the real app driving a real Ardour engine.
 
 ## Windows and FL Studio
 
-Booth also runs on Windows, where it drives **FL Studio** (or Ardour). See [windows/README.md](windows/README.md) for how it works and exactly what FL Studio can and can't do from Booth.
+Booth also runs on Windows, with the same screens, the same guided *sing it your way* flow and the same look as the Mac app. There it drives **FL Studio** (or Ardour). See [windows/README.md](windows/README.md) for how it works and exactly what FL Studio can and can't do from Booth.
 
 <p align="center"><img src="docs/screenshots/windows-studio.png" alt="Booth for Windows, Studio screen" width="900"></p>
+
+## Ask Booth: which AI it uses
+
+Ask Booth is the "tell Booth what to change" box. It needs an API key from an AI provider; everything else in Booth works without one.
+
+| Provider | Mac app | Windows app |
+|---|---|---|
+| Anthropic Claude | ✅ (the default, and what Booth is tested with) | ✅ (default) |
+| OpenAI | planned | ✅ |
+| Google Gemini | planned | ✅ (through Gemini's OpenAI-compatible endpoint) |
+| OpenRouter, Groq, Mistral, DeepSeek, xAI | planned | ✅ |
+| Ollama (local models, no key) and any other OpenAI-compatible server | planned | ✅ |
+
+Ask Booth works by calling Booth's own tools (change the drums, set a level, change the vocal sound...), so the model you pick **must support tool (function) calling**. Bigger models follow the song and your words better; small local models may ignore tools or make odd changes. On Windows, pick the provider, key and model in **Settings**; keys are encrypted with Windows DPAPI. The Mac app is **Claude only for now**; other providers there are planned.
 
 ## Requirements
 
 * macOS 14 or later, Xcode 16+ (Swift 6 toolchain)
 * An Ardour build that includes the MCP HTTP control surface (the fork this project uses), including the `track_import_audio`, `session_set_tempo` and `region_remove` tools from [umair13adil/ardour#2](https://github.com/umair13adil/ardour/pull/2), at `~/Documents/Apps/ardour` by default. Change the folder in **Booth → Settings**.
-* For Ask Booth: a Claude API key, entered in **Booth → Settings** (stored in your Keychain) or set as `ANTHROPIC_API_KEY`. Everything else works without it.
+* For Ask Booth on the Mac: a Claude API key, entered in **Booth → Settings** (stored in your Keychain) or set as `ANTHROPIC_API_KEY`. The Mac app only supports Claude for now. Everything else works without it.
 
 ## Build and run
 

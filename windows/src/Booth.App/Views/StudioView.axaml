@@ -1,0 +1,201 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             xmlns:core="using:Booth.Core"
+             xmlns:e="using:Booth.Core.Engine"
+             x:Class="Booth.App.Views.StudioView"
+             x:DataType="app:MainViewModel">
+  <Grid ColumnDefinitions="*,440">
+    <ScrollViewer>
+      <StackPanel Margin="30,28,30,30">
+        <!-- Transport -->
+        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
+          <Button Classes="plain" Width="66" Height="66" Command="{Binding TogglePlayCommand}" ToolTip.Tip="Play / pause">
+            <Panel>
+              <Ellipse Width="66" Height="66" Fill="{StaticResource Paper}"/>
+              <PathIcon Data="{StaticResource IconPlay}" Width="24" Height="24" Foreground="{StaticResource Ground}" Margin="4,0,0,0" IsVisible="{Binding !Rolling}"/>
+              <PathIcon Data="{StaticResource IconPause}" Width="24" Height="24" Foreground="{StaticResource Ground}" IsVisible="{Binding Rolling}"/>
+            </Panel>
+          </Button>
+          <Button Grid.Column="1" Classes="plain" Width="40" Height="40" Margin="16,0,0,0" Command="{Binding PlayFromTopCommand}" ToolTip.Tip="From the top">
+            <PathIcon Data="{StaticResource IconBackEnd}" Width="18" Height="18" Foreground="{StaticResource Paper}"/>
+          </Button>
+          <TextBlock Grid.Column="2" Classes="mono" FontSize="20" Text="{Binding TransportText}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+          <TextBlock Grid.Column="3" Classes="mist" FontSize="17" Text="{Binding GenreText}" VerticalAlignment="Center" Margin="22,0,0,0"/>
+          <TextBlock Grid.Column="5" Classes="mist" FontSize="16" Text="Compare with" VerticalAlignment="Center" Margin="0,0,14,0" IsVisible="{Binding HasCompare}"/>
+          <ItemsControl Grid.Column="6" ItemsSource="{Binding Compare}" VerticalAlignment="Center">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="12"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="app:CompareItem">
+                <Button Classes="lg" Classes.on="{Binding Playing}" FontSize="16" Padding="16,0" Content="{Binding Label}"
+                        Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).CompareWithCommand}" CommandParameter="{Binding}"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </Grid>
+
+        <!-- Lanes -->
+        <Border Classes="card" Margin="0,24,0,0" Padding="20,18,20,14">
+          <Grid ColumnDefinitions="230,*,160">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <TextBlock Text="Chords" FontSize="16" FontWeight="Medium" VerticalAlignment="Center" Margin="0,8,0,0"/>
+            <app:ChordStrip Grid.Column="1" Height="46" Arrangement="{Binding Arrangement}"/>
+
+            <ItemsControl Grid.Row="1" Grid.ColumnSpan="3" ItemsSource="{Binding Lanes}" Margin="0,10,0,0">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="app:LaneRow">
+                  <Grid ColumnDefinitions="230,*,160" Height="74">
+                    <StackPanel VerticalAlignment="Center" Spacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold"/>
+                        <Button Classes="plain" Classes.on="{Binding Muted}" Width="22" Height="22" CornerRadius="5" BorderThickness="1" BorderBrush="{StaticResource Line2}"
+                                Background="{StaticResource Raised}" Command="{Binding ToggleMuteCommand}" ToolTip.Tip="Mute">
+                          <TextBlock Text="M" FontSize="11" FontWeight="SemiBold" Foreground="{Binding $parent[Button].Foreground}" HorizontalAlignment="Center"/>
+                        </Button>
+                      </StackPanel>
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Button Classes="plain" Height="28" Padding="10,0" CornerRadius="7" Background="{StaticResource Raised}" IsEnabled="{Binding CanPickSound}"
+                                Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).OpenSoundCommand}" CommandParameter="{Binding}">
+                          <TextBlock Text="{Binding SoundLabel}" FontSize="14" Classes.mist="{Binding IsVocal}" MaxWidth="150" TextTrimming="CharacterEllipsis"/>
+                        </Button>
+                        <Button Classes="plain" Height="28" Padding="10,0" CornerRadius="7" BorderThickness="1" BorderBrush="{StaticResource Line2}" IsVisible="{Binding IsVocal}"
+                                Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).OpenVocalCommand}">
+                          <TextBlock Text="{Binding FxLabel}" FontSize="14"/>
+                        </Button>
+                      </StackPanel>
+                    </StackPanel>
+                    <app:LaneTimeline Grid.Column="1" Height="42" Spans="{Binding Spans}" TotalBars="{Binding TotalBars}" Fill="{Binding Color}" Muted="{Binding Muted}"/>
+                    <Grid Grid.Column="2" ColumnDefinitions="*,40" VerticalAlignment="Center" Margin="16,0,0,0">
+                      <Slider Minimum="0" Maximum="100" Value="{Binding Position}"/>
+                      <TextBlock Grid.Column="1" Classes="mist" FontSize="15" Text="{Binding PositionText}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    </Grid>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <app:Playhead Grid.Row="0" Grid.RowSpan="2" Grid.Column="1" Fraction="{Binding Fraction}" IsHitTestVisible="False"/>
+          </Grid>
+        </Border>
+
+        <!-- One-tap changes -->
+        <TextBlock Classes="eyebrow" Text="ONE-TAP CHANGES" Margin="0,26,0,12"/>
+        <WrapPanel>
+          <ItemsControl ItemsSource="{Binding OneTaps}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="core:OneTap">
+                <Button Classes="lg" Height="48" Padding="18,0" FontSize="16" Margin="0,0,12,12" IsEnabled="{Binding !$parent[UserControl].((app:MainViewModel)DataContext).IsBusy}"
+                        Content="{Binding Converter={x:Static app:Converters.OneTapTitle}}"
+                        Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).OneTapChangeCommand}" CommandParameter="{Binding}"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <Button Classes="lg raised" Height="48" Padding="18,0" Margin="0,0,12,12" Command="{Binding OpenVocalCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <PathIcon Data="{StaticResource IconSliders}" Foreground="{StaticResource Paper}" Width="16" Height="16"/>
+              <TextBlock Text="Vocal sound" FontSize="16"/>
+            </StackPanel>
+          </Button>
+          <Button Classes="lg" Height="48" Padding="18,0" Margin="0,0,12,12" Content="Save mix" FontSize="16" Command="{Binding SaveMixCommand}" IsVisible="{Binding Dirty}"/>
+          <Button Classes="lg" Height="48" Padding="18,0" Margin="0,0,12,12" FontSize="16" Command="{Binding OpenFolderCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <PathIcon Data="{StaticResource IconFolder}" Foreground="{StaticResource Paper}" Width="16" Height="16"/>
+              <TextBlock Text="Song folder" FontSize="16"/>
+            </StackPanel>
+          </Button>
+        </WrapPanel>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- Ask Booth -->
+    <Border Grid.Column="1" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Padding="26,28,26,24">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="0,0,0,16">
+          <PathIcon Data="{StaticResource IconSparkle}" Foreground="{StaticResource Lilac}" Width="18" Height="18"/>
+          <TextBlock Classes="lilac" FontSize="18" FontWeight="SemiBold" Text="Ask Booth"/>
+        </StackPanel>
+
+        <StackPanel DockPanel.Dock="Bottom" Spacing="12">
+          <Border Classes="stage" Padding="18,14">
+            <StackPanel Spacing="10">
+              <StackPanel Spacing="2">
+                <TextBlock Text="Master" FontSize="16" FontWeight="SemiBold"/>
+                <TextBlock Classes="mist" FontSize="14" Text="{Binding MasterLine}" TextWrapping="Wrap"/>
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding MasterStyles}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="app:TextChoice">
+                    <Button Classes="sm" Classes.on="{Binding IsSelected}" Margin="0,0,8,6" Content="{Binding Title}"
+                            Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickMasterCommand}" CommandParameter="{Binding}"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="mist" FontSize="14" Text="Tell Booth what to change"/>
+          <Border Background="{StaticResource Stage}" CornerRadius="16" BorderBrush="{StaticResource Line2}" BorderThickness="1" Padding="6,6,8,6">
+            <Grid ColumnDefinitions="*,Auto">
+              <TextBox Classes="bare" Text="{Binding AskText}" Watermark="{Binding AskPlaceholder}" FontSize="16" Padding="12,10"
+                       VerticalContentAlignment="Center" AcceptsReturn="False" TextWrapping="Wrap">
+                <TextBox.KeyBindings>
+                  <KeyBinding Gesture="Enter" Command="{Binding AskCommand}"/>
+                </TextBox.KeyBindings>
+              </TextBox>
+              <Button Grid.Column="1" Classes="plain" Width="40" Height="40" CornerRadius="12" Background="{StaticResource Raised}" Command="{Binding AskCommand}"
+                      VerticalAlignment="Bottom" ToolTip.Tip="Send">
+                <PathIcon Data="{StaticResource IconArrowUp}" Foreground="{StaticResource Paper}" Width="16" Height="16"/>
+              </Button>
+            </Grid>
+          </Border>
+          <TextBlock Classes="haze" FontSize="12" Text="{Binding AgentLine}" TextWrapping="Wrap"/>
+        </StackPanel>
+
+        <ScrollViewer>
+          <StackPanel Spacing="12">
+            <Border Classes="stage" Background="{StaticResource LilacDeep}" CornerRadius="16" Padding="18,14" HorizontalAlignment="Left"
+                    IsVisible="{Binding LastSummary, Converter={x:Static ObjectConverters.IsNotNull}}">
+              <TextBlock FontSize="16" Text="{Binding LastSummary}" TextWrapping="Wrap" LineHeight="23"/>
+            </Border>
+            <ItemsControl ItemsSource="{Binding Transcript}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="app:Bubble">
+                  <Panel Margin="0,0,0,10">
+                    <Border CornerRadius="16" Padding="16,12" Background="{StaticResource Raised}" HorizontalAlignment="Right" MaxWidth="320" IsVisible="{Binding Mine}">
+                      <TextBlock FontSize="15" Text="{Binding Text}" TextWrapping="Wrap"/>
+                    </Border>
+                    <Border CornerRadius="16" Padding="16,12" Background="{StaticResource LilacDeep}" HorizontalAlignment="Left" MaxWidth="360" IsVisible="{Binding !Mine}">
+                      <TextBlock FontSize="15" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="22"/>
+                    </Border>
+                  </Panel>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <Border Classes="stage" Background="{StaticResource LilacDeep}" CornerRadius="16" Padding="18,14" IsVisible="{Binding Thinking}" HorizontalAlignment="Left">
+              <TextBlock Classes="lilac" FontSize="15" Text="Booth is working in the studio…"/>
+            </Border>
+
+            <Border Classes="stage" CornerRadius="16" Padding="18,16" IsVisible="{Binding HasSteps}">
+              <StackPanel Spacing="8">
+                <TextBlock Classes="lilac" FontSize="15" Text="{Binding StepsTitle}"/>
+                <ItemsControl ItemsSource="{Binding RecentSteps}">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="e:StudioStep">
+                      <TextBlock Classes="mono mist" FontSize="13" Margin="0,2" TextTrimming="CharacterEllipsis">
+                        <Run Text="{Binding Tool}"/><Run Text=" · "/><Run Text="{Binding Detail}"/>
+                      </TextBlock>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,6,0,0">
+                  <Button Classes="lg lilacfill" Content="Keep it" FontSize="16" Command="{Binding KeepItCommand}"/>
+                  <Button Classes="lg" Content="Undo" FontSize="16" Command="{Binding UndoCommand}" IsEnabled="{Binding CanUndo}"/>
+                </StackPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+        </ScrollViewer>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>

@@ -1,0 +1,106 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             x:Class="Booth.App.Views.SoundSheet"
+             x:DataType="app:MainViewModel">
+  <StackPanel Margin="40,36,40,32">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel>
+        <TextBlock Classes="mist" FontSize="16" Text="{Binding SongTitle}"/>
+        <TextBlock Classes="display" FontSize="38" Text="{Binding SoundTitle}" Margin="0,4,0,0"/>
+        <TextBlock Classes="mist" FontSize="16" Text="{Binding SoundIntro}" TextWrapping="Wrap" Margin="0,6,0,0"/>
+      </StackPanel>
+      <Button Grid.Column="1" Classes="plain" Width="36" Height="36" VerticalAlignment="Top" Command="{Binding CloseSheetCommand}">
+        <PathIcon Data="{StaticResource IconClose}" Foreground="{StaticResource Mist}" Width="18" Height="18"/>
+      </Button>
+    </Grid>
+
+    <!-- Drums: kits + how the drummer plays -->
+    <StackPanel IsVisible="{Binding SoundIsDrums}" Margin="0,24,0,0" Spacing="18">
+      <ItemsControl ItemsSource="{Binding Kits}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="app:KitCard">
+            <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,12,0"
+                    Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickKitCommand}" CommandParameter="{Binding}">
+              <Border Classes="card" Classes.lsel="{Binding IsSelected}" Background="{StaticResource Stage}" Padding="18" MinHeight="130">
+                <StackPanel Spacing="10">
+                  <Border Background="{StaticResource Raised}" CornerRadius="10" Padding="10,4" HorizontalAlignment="Left">
+                    <TextBlock Classes="eyebrow mist" Text="{Binding Tag}"/>
+                  </Border>
+                  <TextBlock Classes="semi" FontSize="19" Text="{Binding Name}"/>
+                  <TextBlock Classes="haze" FontSize="13" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+
+      <Border Classes="card" Background="{StaticResource Stage}" Padding="26,20">
+        <Grid ColumnDefinitions="110,70,*,70" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+          <TextBlock Grid.ColumnSpan="4" Classes="eyebrow" FontSize="12" Text="ADVANCED · SHAPE HOW THE DRUMMER PLAYS" Margin="0,0,0,14"/>
+          <TextBlock Grid.Row="1" Text="Pattern" FontSize="16" VerticalAlignment="Center"/>
+          <ItemsControl Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" ItemsSource="{Binding DrumStyles}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="app:StyleChoice">
+                <Button Classes="lg" Classes.on="{Binding IsSelected}" FontSize="15" Margin="0,0,10,0" Content="{Binding Title}"
+                        Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickStyleCommand}" CommandParameter="{Binding}"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Grid.Row="2" Text="Swing" FontSize="16" VerticalAlignment="Center" Margin="0,14,0,0"/>
+          <TextBlock Grid.Row="2" Grid.Column="1" Classes="haze" Text="Tight" FontSize="14" VerticalAlignment="Center" Margin="0,14,0,0"/>
+          <Slider Grid.Row="2" Grid.Column="2" Classes="lilac" Minimum="0" Maximum="100" Value="{Binding Swing}" Margin="0,14,12,0"/>
+          <TextBlock Grid.Row="2" Grid.Column="3" Classes="haze" Text="Loose" FontSize="14" VerticalAlignment="Center" Margin="0,14,0,0"/>
+          <TextBlock Grid.Row="3" Text="Feel" FontSize="16" VerticalAlignment="Center" Margin="0,8,0,0"/>
+          <TextBlock Grid.Row="3" Grid.Column="1" Classes="haze" Text="Robot" FontSize="14" VerticalAlignment="Center" Margin="0,8,0,0"/>
+          <Slider Grid.Row="3" Grid.Column="2" Classes="lilac" Minimum="0" Maximum="100" Value="{Binding Feel}" Margin="0,8,12,0"/>
+          <TextBlock Grid.Row="3" Grid.Column="3" Classes="haze" Text="Human" FontSize="14" VerticalAlignment="Center" Margin="0,8,0,0"/>
+          <TextBlock Grid.Row="4" Text="Fills" FontSize="16" VerticalAlignment="Center" Margin="0,8,0,0"/>
+          <TextBlock Grid.Row="4" Grid.Column="1" Classes="haze" Text="None" FontSize="14" VerticalAlignment="Center" Margin="0,8,0,0"/>
+          <Slider Grid.Row="4" Grid.Column="2" Classes="lilac" Minimum="0" Maximum="100" Value="{Binding Fills}" Margin="0,8,12,0"/>
+          <TextBlock Grid.Row="4" Grid.Column="3" Classes="haze" Text="Lots" FontSize="14" VerticalAlignment="Center" Margin="0,8,0,0"/>
+        </Grid>
+      </Border>
+    </StackPanel>
+
+    <!-- Melodic lanes: instruments on this PC -->
+    <ScrollViewer IsVisible="{Binding !SoundIsDrums}" Margin="0,24,0,0" MaxHeight="420">
+      <ItemsControl ItemsSource="{Binding Instruments}">
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="app:InstrumentCard">
+            <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,12,12"
+                    Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickInstrumentCommand}" CommandParameter="{Binding}">
+              <Border Classes="card" Classes.lsel="{Binding IsSelected}" Background="{StaticResource Stage}" Padding="16" MinHeight="92">
+                <StackPanel Spacing="6">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <TextBlock Classes="semi" FontSize="17" Text="{Binding Name}" TextTrimming="CharacterEllipsis" MaxWidth="200"/>
+                    <Border Classes="chip" Height="22" Padding="8,0" IsVisible="{Binding Now}"><TextBlock Text="NOW" FontSize="11"/></Border>
+                  </StackPanel>
+                  <TextBlock Classes="haze" FontSize="13" Text="{Binding Detail}" TextWrapping="Wrap"/>
+                </StackPanel>
+              </Border>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+
+    <Grid ColumnDefinitions="*,Auto,Auto,Auto" Margin="0,26,0,0">
+      <TextBlock Classes="mist" FontSize="14" Text="{Binding SoundFooter}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+      <Button Grid.Column="1" Classes="lg" Height="52" Padding="18,0" Margin="0,0,12,0" Command="{Binding AuditionDrumsCommand}" IsVisible="{Binding SoundIsDrums}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <PathIcon Data="{StaticResource IconPlay}" Foreground="{StaticResource Lilac}"/>
+          <TextBlock Text="Hear it on the chorus" FontSize="16"/>
+        </StackPanel>
+      </Button>
+      <Button Grid.Column="2" Classes="lg" Height="52" Padding="22,0" Margin="0,0,12,0" Content="Cancel" FontSize="17" Command="{Binding CancelSoundCommand}"/>
+      <Button Grid.Column="3" Classes="primary lilac" Height="56" Padding="28,0" Command="{Binding UseSoundCommand}" IsEnabled="{Binding !IsBusy}">
+        <TextBlock Text="{Binding UseLabel}" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+      </Button>
+    </Grid>
+  </StackPanel>
+</UserControl>

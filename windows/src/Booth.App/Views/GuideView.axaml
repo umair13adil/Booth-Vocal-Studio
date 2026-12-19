@@ -1,0 +1,184 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             x:Class="Booth.App.Views.GuideView"
+             x:DataType="app:MainViewModel">
+  <Grid ColumnDefinitions="*,440">
+    <DockPanel Margin="56,36,40,28">
+      <!-- Role, step, title -->
+      <StackPanel DockPanel.Dock="Top" Spacing="0">
+        <StackPanel Orientation="Horizontal" Spacing="14">
+          <Border Classes="chip" Height="34" Padding="14,0">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+              <PathIcon Data="{Binding RoleIcon}" Foreground="{StaticResource LilacText}" Width="15" Height="15"/>
+              <TextBlock Text="{Binding GuideRole}" FontSize="15"/>
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="mono haze" FontSize="15" Text="{Binding GuideStepText}" VerticalAlignment="Center"/>
+        </StackPanel>
+        <TextBlock Classes="display" FontSize="46" Text="{Binding GuideTitle}" Margin="0,20,0,0"/>
+        <Border Classes="stage" Margin="0,22,0,0" Padding="18,16" IsVisible="{Binding HasFinding}">
+          <StackPanel Orientation="Horizontal" Spacing="14">
+            <app:BoothMark Width="24" Height="24" VerticalAlignment="Top"/>
+            <TextBlock FontSize="16" Text="{Binding GuideFinding}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Border>
+        <TextBlock Classes="mist" FontSize="17" Text="{Binding GuideIntro}" TextWrapping="Wrap" Margin="0,20,0,0" LineHeight="24"/>
+      </StackPanel>
+
+      <!-- Bottom bar: skip, keep -->
+      <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" Margin="0,18,0,0" IsVisible="{Binding GuideChoosing}">
+        <Button Classes="lg" Height="52" Padding="18,0" Content="{Binding GuideSkipLabel}" FontSize="15" Command="{Binding SkipStepCommand}"
+                IsVisible="{Binding GuideSkippable}" IsEnabled="{Binding !IsBusy}"/>
+        <Button Grid.Column="2" Classes="primary lilac" Height="58" Padding="28,0" Command="{Binding KeepOptionCommand}" IsEnabled="{Binding CanKeep}">
+          <StackPanel Orientation="Horizontal" Spacing="10">
+            <PathIcon Data="{StaticResource IconCheck}" Foreground="{StaticResource Ground}" Width="18" Height="18"/>
+            <TextBlock Text="{Binding GuideKeepLabel}" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+          </StackPanel>
+        </Button>
+      </Grid>
+
+      <Panel Margin="0,22,0,0">
+        <!-- Step 1: capture (record raw, over a song, or bring a file) -->
+        <ScrollViewer IsVisible="{Binding GuideCapture}">
+          <StackPanel Spacing="20">
+            <Button Classes="lg" HorizontalAlignment="Left" Height="48" Command="{Binding PickBackingCommand}" IsVisible="{Binding GuideOverSong}">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{StaticResource IconMusicList}" Foreground="{StaticResource Paper}"/>
+                <TextBlock Text="{Binding BackingLabel}" FontSize="15"/>
+              </StackPanel>
+            </Button>
+
+            <StackPanel Spacing="20" IsVisible="{Binding GuideRecords}">
+              <Border Classes="card" Padding="20,16">
+                <DockPanel>
+                  <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                    <TextBlock Text="Your pitch" FontSize="16" FontWeight="Medium"/>
+                    <TextBlock Grid.Column="1" Classes="mono haze" FontSize="14" Text="{Binding GuideRecordState}"/>
+                  </Grid>
+                  <app:PitchLane Height="200" Buffer="{Binding Pitch}"/>
+                </DockPanel>
+              </Border>
+              <StackPanel Orientation="Horizontal" Spacing="18">
+                <Button Classes="plain" Width="88" Height="88" Command="{Binding ToggleRecordCommand}" IsEnabled="{Binding CanRecordGuide}">
+                  <Panel>
+                    <Ellipse Width="88" Height="88" Fill="{StaticResource Coral}"/>
+                    <Border Width="30" Height="30" CornerRadius="7" Background="{StaticResource Ground}" IsVisible="{Binding Rolling}"/>
+                    <Ellipse Width="30" Height="30" Fill="{StaticResource Paper}" IsVisible="{Binding !Rolling}"/>
+                  </Panel>
+                </Button>
+                <TextBlock Classes="semi" FontSize="20" Text="{Binding GuideRecordHint}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </StackPanel>
+
+            <Button Classes="lg" HorizontalAlignment="Left" Height="48" Command="{Binding PickVocalCommand}" IsVisible="{Binding GuideFromFile}">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{StaticResource IconWave}" Foreground="{StaticResource Paper}"/>
+                <TextBlock Text="{Binding VocalFileLabel}" FontSize="15"/>
+              </StackPanel>
+            </Button>
+
+            <ItemsControl ItemsSource="{Binding Takes}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="app:TakeItem">
+                  <Border Classes="stage" Padding="12" Margin="0,0,0,8" MaxWidth="560" HorizontalAlignment="Left">
+                    <StackPanel Orientation="Horizontal" Spacing="14">
+                      <Border Width="42" Height="42" CornerRadius="10" Background="{StaticResource Raised}">
+                        <TextBlock Text="{Binding Label}" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16"/>
+                      </Border>
+                      <TextBlock Text="{Binding Note}" FontSize="15" VerticalAlignment="Center"/>
+                      <TextBlock Classes="mono" FontSize="13" Text="{Binding ScoreText}" VerticalAlignment="Center"
+                                 Foreground="{Binding Good, Converter={x:Static app:Converters.GoodScore}}"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <Button Classes="lg" Height="52" Padding="18,0" Command="{Binding ListenBackCommand}" IsEnabled="{Binding HasTakes}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <PathIcon Data="{StaticResource IconPlay}" Foreground="{StaticResource Paper}"/>
+                  <TextBlock Text="Listen back" FontSize="15"/>
+                </StackPanel>
+              </Button>
+              <Button Classes="primary lilac" Height="54" Padding="26,0" Command="{Binding GuideFinishCaptureCommand}" IsEnabled="{Binding HasTakes}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <PathIcon Data="{StaticResource IconArrowRight}" Foreground="{StaticResource Ground}" Width="16" Height="16"/>
+                  <TextBlock Text="Use this take" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </StackPanel>
+        </ScrollViewer>
+
+        <!-- Steps 2-8: options with Preview -->
+        <ScrollViewer IsVisible="{Binding GuideChoosing}">
+          <ItemsControl ItemsSource="{Binding GuideOptions}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="app:GuideOptionItem">
+                <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Margin="0,0,16,16"
+                        Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).ChooseOptionCommand}" CommandParameter="{Binding}">
+                  <Border Classes="card" Classes.sel="{Binding IsChosen}" Padding="20" MinHeight="196">
+                    <DockPanel>
+                      <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="12" Margin="0,14,0,0">
+                        <Button Classes="md" Classes.coralfill="{Binding IsPreviewing}" Padding="16,0"
+                                Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PreviewOptionCommand}" CommandParameter="{Binding}">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <PathIcon Data="{StaticResource IconPlay}" Foreground="{Binding $parent[Button].Foreground}" IsVisible="{Binding !IsPreviewing}"/>
+                            <PathIcon Data="{StaticResource IconStop}" Foreground="{Binding $parent[Button].Foreground}" IsVisible="{Binding IsPreviewing}"/>
+                            <TextBlock Text="{Binding PreviewLabel}" FontSize="15" Foreground="{Binding $parent[Button].Foreground}"/>
+                          </StackPanel>
+                        </Button>
+                        <TextBlock Classes="mint" FontSize="13" Text="In the song now" VerticalAlignment="Center" IsVisible="{Binding InSong}"/>
+                      </StackPanel>
+                      <StackPanel Spacing="8">
+                        <WrapPanel>
+                          <TextBlock Classes="semi" FontSize="19" Text="{Binding Title}" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                          <TextBlock Classes="lilac" FontSize="13" FontWeight="SemiBold" Text="Booth's pick" VerticalAlignment="Center" IsVisible="{Binding Pick}"/>
+                        </WrapPanel>
+                        <TextBlock Classes="haze" FontSize="14" Text="{Binding Detail}" TextWrapping="Wrap" LineHeight="20"/>
+                      </StackPanel>
+                    </DockPanel>
+                  </Border>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+      </Panel>
+    </DockPanel>
+
+    <!-- What the track needs -->
+    <Border Grid.Column="1" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Padding="40,36,32,28">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Bottom" Spacing="10" IsVisible="{Binding HasSteps}">
+          <TextBlock Classes="eyebrow" Text="LAST STUDIO STEP"/>
+          <TextBlock Classes="mono mist" FontSize="13" Text="{Binding LastStep}" TextWrapping="Wrap"/>
+        </StackPanel>
+        <TextBlock DockPanel.Dock="Top" Classes="eyebrow" Text="WHAT THE TRACK NEEDS" Margin="0,0,0,18"/>
+        <ItemsControl ItemsSource="{Binding Checklist}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="app:ChecklistItem">
+              <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,18">
+                <Panel Width="24" Height="24" VerticalAlignment="Top" Margin="0,1,0,0">
+                  <Ellipse Width="22" Height="22" Fill="{StaticResource Mint}" IsVisible="{Binding Accepted}"/>
+                  <PathIcon Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="{StaticResource Ground}" IsVisible="{Binding Accepted}"/>
+                  <Ellipse Width="22" Height="22" Stroke="{StaticResource Coral}" StrokeThickness="2" StrokeDashArray="2,2" IsVisible="{Binding Now}"/>
+                  <Ellipse Width="22" Height="22" Stroke="{StaticResource Mist}" StrokeThickness="1.5" IsVisible="{Binding Todo}"/>
+                  <Ellipse Width="22" Height="22" Stroke="{StaticResource Line2}" StrokeThickness="1.5" IsVisible="{Binding Skipped}"/>
+                  <PathIcon Data="{StaticResource IconMinus}" Width="12" Height="12" Foreground="{StaticResource Haze}" IsVisible="{Binding Skipped}"/>
+                </Panel>
+                <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="2">
+                  <TextBlock Text="{Binding Need}" FontSize="17" FontWeight="Medium"/>
+                  <TextBlock Classes="haze" FontSize="14" Text="{Binding Detail}"/>
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+    </Border>
+  </Grid>
+</UserControl>
