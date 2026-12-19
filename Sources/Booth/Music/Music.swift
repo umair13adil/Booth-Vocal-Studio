@@ -87,7 +87,7 @@ struct MusicalKey: Codable, Hashable {
 }
 
 enum Quality: String, Codable {
-    case maj, min, maj7, min7, dom7, sus2
+    case maj, min, maj7, min7, dom7, sus2, sus4, dim
     var intervals: [Int] {
         switch self {
         case .maj: return [0, 4, 7]
@@ -96,6 +96,8 @@ enum Quality: String, Codable {
         case .min7: return [0, 3, 7, 10]
         case .dom7: return [0, 4, 7, 10]
         case .sus2: return [0, 2, 7]
+        case .sus4: return [0, 5, 7]
+        case .dim: return [0, 3, 6]
         }
     }
     var suffix: String {
@@ -106,6 +108,8 @@ enum Quality: String, Codable {
         case .min7: return "m7"
         case .dom7: return "7"
         case .sus2: return "sus2"
+        case .sus4: return "sus4"
+        case .dim: return "dim"
         }
     }
 }
@@ -169,9 +173,55 @@ struct Section: Codable, Hashable, Identifiable {
     var startBar: Int   // 1-based, absolute
     var bars: Int
     var kind: Kind
+    /// Production cues and lyric lines from a song sheet (nil for Booth's own song forms).
+    var cues: SectionCues? = nil
     var id: String { "\(name)-\(startBar)" }
-    enum Kind: String, Codable { case intro, verse, chorus, outro }
+    enum Kind: String, Codable { case intro, verse, chorus, bridge, outro }
     var endBar: Int { startBar + bars }   // exclusive
+    /// Chorus and bridge play with full energy.
+    var isBig: Bool { kind == .chorus || kind == .bridge }
+}
+
+/// A line the singer sings, placed at a bar of its section.
+struct LyricCue: Codable, Hashable {
+    var bar: Int          // 1-based within the section
+    var text: String
+    var hint: String?
+}
+
+/// What a song sheet asks of one section, in bars of that section (1-based).
+struct SectionCues: Codable, Hashable {
+    var bassFromBar: Int?
+    var drumsFromBar: Int?
+    /// The first N bars keep only kick and snare (no hats or percussion).
+    var sparseDrumBars = 0
+    /// In the last bar the band stops on this beat (the singer holds the note).
+    var dropOutBeat: Double?
+    /// The last bar is one held chord.
+    var sustainEnd = false
+    var lift = false
+    var lines: [LyricCue] = []
+    var notes: [String] = []
+}
+
+/// A drum pattern written out in a song sheet ("kick on 1 and the and of 3, snare on 2 and 4").
+struct Groove: Codable, Hashable {
+    var kicks: [Double]          // beats in the bar, 1-based
+    var backbeats: [Double]
+    var backbeat: Backbeat = .snare
+    /// Quiet ghost notes on the 16ths (tabla or shaker feel).
+    var ghost16 = false
+    var percussion: String?
+    enum Backbeat: String, Codable { case snare, rim, rimInVerses }
+
+    var summary: String {
+        func beats(_ b: [Double]) -> String {
+            b.map { $0 == $0.rounded() ? "\(Int($0))" : "\(Int($0))&" }.joined(separator: " ")
+        }
+        var s = "Kick \(beats(kicks)) · \(backbeat == .snare ? "snare" : backbeat == .rim ? "rimshot" : "rim/snare") \(beats(backbeats))"
+        if ghost16 { s += " · \(percussion ?? "ghost") 16ths" }
+        return s
+    }
 }
 
 enum SongForm {
@@ -207,6 +257,8 @@ struct Arrangement: Codable, Equatable {
     var tempo: Double?
     /// Chords chosen bar by bar (vocal-first songs); replaces the section progressions when set.
     var customChords: [Chord]?
+    /// A drum pattern from a song sheet; replaces the drum style when set.
+    var groove: Groove?
 
     var totalBars: Int { sections.map(\.bars).reduce(0, +) }
     var exactBPM: Double { tempo ?? Double(bpm) }
@@ -283,7 +335,7 @@ enum Arranger {
         for (i, chord) in a.chordPerBar.enumerated() {
             let bar = i + 1
             let sec = sectionAt(bar, a)
-            let energy = sec.kind == .chorus ? 1.0 : (sec.kind == .verse ? 0.75 : 0.6)
+            let energy = sec.isBig ? 1.0 : (sec.kind == .verse ? 0.75 : 0.6)
             let vel = Int(70 * energy + 20)
             let notes = voicing(chord, key: a.key)
             let human = a.feel * 0.03
@@ -316,7 +368,7 @@ enum Arranger {
                 }
             }
         }
-        return ev
+        return shape(ev, a, .keys)
     }
 
     static func bass(_ a: Arrangement) -> [NoteEvent] {
@@ -324,11 +376,14 @@ enum Arranger {
         for (i, chord) in a.chordPerBar.enumerated() {
             let bar = i + 1
             let sec = sectionAt(bar, a)
-            if sec.kind == .intro { continue }
+            let inSection = bar - sec.startBar + 1
+            if let from = sec.cues?.bassFromBar {
+                if inSection < from { continue }
+            } else if sec.kind == .intro { continue }
             var root = 36 + chord.root(in: a.key)
             if root > 43 { root -= 12 }
             let fifth = root + 7
-            let vel = sec.kind == .chorus ? 100 : 88
+            let vel = sec.isBig ? 100 : 88
             switch a.genre {
             case .lofi, .ballad:
                 ev.append(NoteEvent(bar: bar, beat: 1, note: root, velocity: vel, length: 1.8))
@@ -347,7 +402,7 @@ enum Arranger {
                 }
             }
         }
-        return a.stripped ? ev.filter { $0.beat == 1 } : ev
+        return shape(a.stripped ? ev.filter { $0.beat == 1 } : ev, a, .bass)
     }
 
     static func drums(_ a: Arrangement) -> [NoteEvent] {
@@ -362,19 +417,40 @@ enum Arranger {
         for bar in 1...a.totalBars {
             let sec = sectionAt(bar, a)
             let lastOfSection = bar == sec.endBar - 1
-            let chorus = sec.kind == .chorus
-            if sec.kind == .intro {
+            let chorus = sec.isBig
+            let inSection = bar - sec.startBar + 1
+            let drumsFrom = sec.cues?.drumsFromBar
+            let waiting = drumsFrom.map { inSection < $0 } ?? false
+            if waiting || (sec.kind == .intro && drumsFrom == nil) {
                 // soft hats so the singer hears the time
-                for k in 0..<4 { hit(bar, 1 + Double(k), chat, 55) }
-                if bar == sec.endBar - 1 { hit(bar, 4, snare, 70); hit(bar, 4.5, snare, 80) }
+                if sec.kind == .intro || !waiting {
+                    for k in 0..<4 { hit(bar, 1 + Double(k), chat, 55) }
+                    if bar == sec.endBar - 1 { hit(bar, 4, snare, 70); hit(bar, 4.5, snare, 80) }
+                }
                 continue
             }
+            let barStart = ev.count
             if a.stripped && !chorus {
                 hit(bar, 1, kick, 80); hit(bar, 3, rim, 60)
                 continue
             }
             if bar == sec.startBar && chorus { hit(bar, 1, crash, 100) }
             let swingOffset = 0.5 + 0.17 * a.swing   // swung 8th position
+            if let g = a.groove {
+                for (i, k) in g.kicks.enumerated() { hit(bar, k, kick, i == 0 ? 104 : 90) }
+                let useRim = g.backbeat == .rim || (g.backbeat == .rimInVerses && !chorus)
+                for b in g.backbeats { hit(bar, b, useRim ? rim : snare, useRim ? 90 : 100) }
+                for k in 0..<8 {
+                    hit(bar, 1 + Double(k) * 0.5 + (k % 2 == 1 ? swingOffset - 0.5 : 0), chat, k % 2 == 0 ? 70 : 52)
+                }
+                if g.ghost16 {
+                    // tabla / shaker ghost notes on the "e" and "a" of each beat
+                    for k in 0..<4 {
+                        hit(bar, 1.25 + Double(k), k % 2 == 0 ? chat : rim, 34)
+                        hit(bar, 1.75 + Double(k) + (swingOffset - 0.5) * 0.5, rim, 38)
+                    }
+                }
+            } else {
             switch a.drumStyle {
             case .lazy:
                 hit(bar, 1, kick, 100); hit(bar, 2.75, kick, 80); if bar % 2 == 0 { hit(bar, 3.5, kick, 70) }
@@ -401,14 +477,20 @@ enum Arranger {
                 hit(bar, 3, snare, 90)
                 for k in 0..<8 { hit(bar, 1 + Double(k) * 0.5, k == 7 ? ohat : chat, k % 2 == 0 ? 74 : 60) }
             }
+            }
             if chorus && bar % 2 == 0 { hit(bar, 4.5, ohat, 70) }
             if lastOfSection && a.fills > 0.15 && sec.kind != .outro {
                 let n = a.fills > 0.6 ? 4 : 2
                 for k in 0..<n { hit(bar, 4 + Double(k) * (1.0 / Double(n)), toms[k % toms.count], 90) }
             }
+            // "strip back the hats": only kick and snare in the first bars of the section
+            if inSection <= (sec.cues?.sparseDrumBars ?? 0) {
+                let kept = ev[barStart...].filter { ![chat, 44, ohat].contains($0.note) && !($0.note == rim && $0.velocity < 50) }
+                ev.removeSubrange(barStart...)
+                ev.append(contentsOf: kept)
+            }
         }
-        // remove drum notes that overlap a fill (keep it readable)
-        return ev
+        return shape(ev, a, .drums)
     }
 
     static func pad(_ a: Arrangement) -> [NoteEvent] {
@@ -416,12 +498,59 @@ enum Arranger {
         var ev: [NoteEvent] = []
         for (i, chord) in a.chordPerBar.enumerated() {
             let bar = i + 1
-            guard sectionAt(bar, a).kind == .chorus else { continue }
+            guard sectionAt(bar, a).isBig else { continue }
             for (j, n) in voicing(chord, key: a.key, low: 60).enumerated() {
                 ev.append(NoteEvent(bar: bar, beat: 1, note: n, velocity: 62 - j * 3, length: 3.95))
             }
         }
-        return ev
+        return shape(ev, a, .pad)
+    }
+
+    enum Part { case keys, bass, drums, pad }
+
+    /// Applies song-sheet cues that touch every part: the band dropping out under a held note,
+    /// and a last bar that is one sustained chord.
+    static func shape(_ ev: [NoteEvent], _ a: Arrangement, _ part: Part) -> [NoteEvent] {
+        guard a.sections.contains(where: { $0.cues != nil }) else { return ev }
+        var out: [NoteEvent] = []
+        for e in ev {
+            let sec = sectionAt(e.bar, a)
+            guard let c = sec.cues, e.bar == sec.endBar - 1 else { out.append(e); continue }
+            if c.sustainEnd { continue }
+            if let b = c.dropOutBeat {
+                if e.beat >= b - 0.01 { continue }
+                var cut = e
+                cut.length = min(e.length, b - e.beat)
+                out.append(cut)
+                continue
+            }
+            out.append(e)
+        }
+        let chords = a.chordPerBar
+        for sec in a.sections where sec.cues?.sustainEnd == true {
+            let bar = sec.endBar - 1
+            guard bar >= 1, bar <= chords.count else { continue }
+            let chord = chords[bar - 1]
+            switch part {
+            case .keys:
+                for (j, n) in voicing(chord, key: a.key).enumerated() {
+                    out.append(NoteEvent(bar: bar, beat: 1 + Double(j) * 0.03, note: n, velocity: 84 - j * 4, length: 3.9))
+                }
+            case .pad:
+                guard a.strings else { break }
+                for (j, n) in voicing(chord, key: a.key, low: 60).enumerated() {
+                    out.append(NoteEvent(bar: bar, beat: 1, note: n, velocity: 60 - j * 3, length: 3.95))
+                }
+            case .bass:
+                var root = 36 + chord.root(in: a.key)
+                if root > 43 { root -= 12 }
+                out.append(NoteEvent(bar: bar, beat: 1, note: root, velocity: 92, length: 3.9))
+            case .drums:
+                out.append(NoteEvent(bar: bar, beat: 1, note: 36, velocity: 100, length: 0.1))
+                out.append(NoteEvent(bar: bar, beat: 1, note: 49, velocity: 92, length: 0.1))
+            }
+        }
+        return out
     }
 
     /// Guide click: rim on every beat, accent on beat 1.

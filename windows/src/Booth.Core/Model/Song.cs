@@ -113,6 +113,8 @@ public sealed class Song
     public string? MasterStyle { get; set; }
     /// Guided, vocal-first session state (Sing it raw / Sing over a song / Use a vocal I have).
     public GuideState? Guide { get; set; }
+    /// The song sheet the band was built from (pasted from Gemini, ChatGPT, Claude...).
+    public string? Sheet { get; set; }
     /// How Booth tidies the raw take: "raw", "level" (even out the level) or "rumble" (level + 90 Hz high-pass).
     public string VocalCleanup { get; set; } = "rumble";
     /// False when the singer chose "No effects" (dry voice).

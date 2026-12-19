@@ -1,0 +1,110 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             xmlns:m="using:Booth.Core.Music"
+             x:Class="Booth.App.Views.SoundCheckView"
+             x:DataType="app:MainViewModel">
+  <!-- Between "build the band" and "record": mic level, headphones, first note. -->
+  <Grid ColumnDefinitions="*,400">
+    <ScrollViewer>
+      <StackPanel Margin="40,36,40,32" Spacing="18" MaxWidth="880" HorizontalAlignment="Left">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="display" FontSize="46" Text="Sound check"/>
+          <TextBlock Classes="haze" FontSize="17" Text="Your band is ready. Three quick checks, then you go straight into recording."/>
+        </StackPanel>
+
+        <!-- 1. Mic -->
+        <Border Classes="card" Padding="20">
+          <Grid ColumnDefinitions="Auto,*">
+            <Border Width="32" Height="32" CornerRadius="16" Background="{Binding MicOk, Converter={x:Static app:Converters.Done}}" VerticalAlignment="Top">
+              <TextBlock Classes="mono" Text="1" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="16,0,0,0" Spacing="10">
+              <TextBlock Classes="semi" FontSize="19" Text="Your mic"/>
+              <TextBlock Classes="mist" FontSize="15" Text="Sing a line of the hook at full voice, the way you'll sing it for real."/>
+              <ProgressBar Minimum="0" Maximum="1" Value="{Binding MicLevel}" Height="20" CornerRadius="6"
+                           Foreground="{Binding MicBrush}" Background="{StaticResource Stage}"/>
+              <TextBlock FontSize="14" FontWeight="Medium" Text="{Binding MicAdvice}" Foreground="{Binding MicBrush}"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- 2. Headphones -->
+        <Border Classes="card" Padding="20">
+          <Grid ColumnDefinitions="Auto,*">
+            <Border Width="32" Height="32" CornerRadius="16" Background="{Binding HeardBand, Converter={x:Static app:Converters.Done}}" VerticalAlignment="Top">
+              <TextBlock Classes="mono" Text="2" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="16,0,0,0" Spacing="10">
+              <TextBlock Classes="semi" FontSize="19" Text="Your headphones"/>
+              <TextBlock Classes="mist" FontSize="15" TextWrapping="Wrap"
+                         Text="Put headphones on so the band doesn't leak into your mic. Play the band and set your headphone volume so you hear it and yourself clearly."/>
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <Button Classes="lg deep" Padding="18,0" Command="{Binding PlaySoundCheckCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Data="{StaticResource IconPlay}" Width="14" Height="14"/>
+                    <TextBlock Text="{Binding PlayBandLabel}" FontSize="15"/>
+                  </StackPanel>
+                </Button>
+                <TextBlock Classes="haze" FontSize="13" VerticalAlignment="Center" Text="Plays from the first chorus, with the click."/>
+              </StackPanel>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- 3. First note -->
+        <Border Classes="card" Padding="20">
+          <Grid ColumnDefinitions="Auto,*">
+            <Border Width="32" Height="32" CornerRadius="16" Background="{Binding NoteOk, Converter={x:Static app:Converters.Done}}" VerticalAlignment="Top">
+              <TextBlock Classes="mono" Text="3" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="16,0,0,0" Spacing="10">
+              <TextBlock Classes="semi" FontSize="19" Text="Your first note"/>
+              <TextBlock Classes="mist" FontSize="15" Text="{Binding NoteAsk}" TextWrapping="Wrap"/>
+              <StackPanel Orientation="Horizontal" Spacing="16">
+                <TextBlock Classes="display" FontSize="38" Text="{Binding HeardNote}" MinWidth="70"/>
+                <TextBlock Classes="haze" FontSize="14" Text="{Binding NoteAdvice}" VerticalAlignment="Center"/>
+              </StackPanel>
+              <app:PitchLane Height="100" Buffer="{Binding Pitch}"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" Spacing="16">
+          <Button Classes="primary" Height="54" Padding="30,0" Command="{Binding RecordNowCommand}" IsEnabled="{Binding !IsBusy}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <PathIcon Data="{StaticResource IconMic}" Foreground="{StaticResource Ground}" Width="16" Height="16"/>
+              <TextBlock Text="Record now" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+            </StackPanel>
+          </Button>
+          <TextBlock Classes="haze" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="520" Text="{Binding SoundCheckFooter}"/>
+        </StackPanel>
+      </StackPanel>
+    </ScrollViewer>
+
+    <!-- The band and the song map -->
+    <Border Grid.Column="1" Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0">
+      <ScrollViewer>
+        <StackPanel Margin="26,32,26,28" Spacing="12">
+          <TextBlock Classes="eyebrow lilac" Text="YOUR BAND"/>
+          <TextBlock Classes="mono" FontSize="14" Text="{Binding SoundCheckBand}"/>
+          <TextBlock Classes="mist" FontSize="14" Text="{Binding SoundCheckGroove}" TextWrapping="Wrap"/>
+          <TextBlock Classes="eyebrow" Text="SONG MAP" Margin="0,10,0,0"/>
+          <ItemsControl ItemsSource="{Binding Sections}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="m:Section">
+                <Border Classes="stage" Padding="12,10" Margin="0,0,0,8">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Medium" TextTrimming="CharacterEllipsis"
+                               Foreground="{Binding IsBig, Converter={x:Static app:Converters.BigSection}}"/>
+                    <TextBlock Grid.Column="1" Classes="mono haze" FontSize="12" Text="{Binding Bars, StringFormat='{}{0} bars'}"/>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Border>
+  </Grid>
+</UserControl>

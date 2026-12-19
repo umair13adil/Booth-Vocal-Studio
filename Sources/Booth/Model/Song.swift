@@ -94,6 +94,8 @@ struct Song: Codable, Identifiable, Equatable {
     var mastered = false
     var guide: GuideState?
     var masterStyle: String?
+    /// The song sheet the band was built from (pasted from Gemini, ChatGPT, Claude...).
+    var sheet: String?
 
     var folderURL: URL { URL(fileURLWithPath: folder) }
     var sessionFile: URL { folderURL.appendingPathComponent("\(sessionName).ardour") }

@@ -23,6 +23,16 @@
 
         <app:SectionStrip Height="40" Margin="0,22,0,0" Sections="{Binding Sections}" Fraction="{Binding Fraction}" Recording="{Binding Recording}"/>
 
+        <!-- From the song sheet: what to sing now, and what's next -->
+        <Border Classes="card" Margin="0,22,0,0" Padding="20,14" Background="{StaticResource LilacDeep}" IsVisible="{Binding HasCue}">
+          <StackPanel Spacing="6">
+            <TextBlock Classes="eyebrow lilac" Text="{Binding CueTitle}"/>
+            <TextBlock Classes="display" FontSize="28" Text="{Binding CueText}" TextWrapping="Wrap"/>
+            <TextBlock Classes="mist" FontSize="14" Text="{Binding CueHint}" TextWrapping="Wrap" IsVisible="{Binding HasCueHint}"/>
+            <TextBlock Classes="haze" FontSize="13" Text="{Binding CueNext}" IsVisible="{Binding HasCueNext}"/>
+          </StackPanel>
+        </Border>
+
         <Border Classes="card" Margin="0,28,0,0" Padding="20,16">
           <DockPanel>
             <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
