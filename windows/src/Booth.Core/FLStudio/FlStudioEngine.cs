@@ -11,6 +11,12 @@ public sealed record FlSource(string Template, string Channel);
 
 /// Which FL Studio stock templates and channels Booth uses for each genre, lane and drum kit.
 /// Every list is tried in order; the first template and channel that exist on this machine win.
+/// Checked against FL Studio 2024 (24.1.1) stock templates:
+///   Chillout / Chillout-Ambient: Drums (FPC), Sub 1 (3x Osc), Pad 1-5, Piano + Strings (DirectWave)
+///   HipHop-Trap / Trap: Drums + Add. Drums (FPC), Sub 1, Synth 1-4, Pad (Autogun); no piano
+///   EDM-House: Kick (BassDrum), Snare/Hi-Hats (Drumpad), Cymbals (FPC, cymbals only), Sub 1, Pad
+///   Funk / Jazz / Rock: Drums (FPC), Bass, Keyboard 1, Strings (DirectWave)
+///   Basic / Club Basic: Kick, Clap, Hat, Snare samplers; Basic 808: 808 Kick/Clap/HiHat/Snare samplers
 /// Users can pin their own in %APPDATA%\Booth\fl-kit.json, e.g. { "keys": "My Template/Rhodes" }.
 public sealed class FlKit
 {
@@ -25,7 +31,7 @@ public sealed class FlKit
 
     public Dictionary<LaneRole, string[]> ChannelNames { get; init; } = new()
     {
-        [LaneRole.Keys] = ["Piano", "Grand Piano", "Keys", "E-Piano", "Electric Piano", "Rhodes", "FL Keys", "Pluck"],
+        [LaneRole.Keys] = ["Piano", "Grand Piano", "Keys", "Keyboard 1", "E-Piano", "Electric Piano", "Rhodes", "FL Keys", "Chords"],
         [LaneRole.Bass] = ["Bass", "Bass 1", "Sub", "Sub 1", "Sub Bass", "808", "Moog Bass"],
         [LaneRole.Pad] = ["Strings", "Pad", "Pad 1", "Choir", "Pad 2"],
     };
@@ -38,8 +44,9 @@ public sealed class FlKit
     public Dictionary<DrumKit, string[]> KitTemplates { get; init; } = new()
     {
         [DrumKit.Dusty] = ["Chillout", "Chillout-Ambient", "Basic"],
-        [DrumKit.EightOhEight] = ["HipHop-Trap", "Trap", "Basic"],
-        [DrumKit.Tight] = ["EDM-House", "Funk", "Basic"],
+        [DrumKit.EightOhEight] = ["HipHop-Trap", "Trap", "Basic 808", "Basic"],
+        // EDM-House has no full-kit FPC (its drums are BassDrum/Drumpad synths), so the tight kit is Basic's one-shots.
+        [DrumKit.Tight] = ["Basic", "Club Basic", "Funk"],
         [DrumKit.Brushed] = ["Jazz", "Funk", "Chillout", "Basic"],
     };
 
@@ -306,9 +313,15 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudio
         return null;
     }
 
-    static bool IsFpc(FlpChannel c) =>
-        c.Plugin.Equals("FPC", StringComparison.OrdinalIgnoreCase) ||
-        (c.Plugin.Length > 0 && c.Label.Equals("Drums", StringComparison.OrdinalIgnoreCase));
+    /// The template's main drum kit as an FPC: "Drums" first, then another FPC named for drums ("Add. Drums").
+    /// Other FPCs are skipped: EDM-House's "Cymbals" FPC has only cymbals, so General MIDI kick/snare/hat notes
+    /// played on it come out silent.
+    public static FlpChannel? MainFpc(FlpProject p)
+    {
+        var fpcs = p.Channels().Where(c => c.Plugin.Equals("FPC", StringComparison.OrdinalIgnoreCase)).ToList();
+        return fpcs.FirstOrDefault(c => c.Label.Equals("Drums", StringComparison.OrdinalIgnoreCase))
+               ?? fpcs.FirstOrDefault(c => c.Label.Contains("drum", StringComparison.OrdinalIgnoreCase));
+    }
 
     (int?, Dictionary<int, (int, int)>) WireDrums(FlpProject proj, DrumKit drumKit, IStepLog log, Dictionary<LaneRole, string> wired)
     {
@@ -319,7 +332,7 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudio
         {
             if (LoadTemplate(t) is not { } src) continue;
             // An FPC plays General MIDI drum notes directly.
-            if (src.Channels().FirstOrDefault(IsFpc) is { } fpcChannel)
+            if (MainFpc(src) is { } fpcChannel)
             {
                 var id = proj.CopyChannelFrom(src, fpcChannel, "Booth Drums");
                 wired[LaneRole.Drums] = $"{t} / {fpcChannel.Label} (FPC)";
