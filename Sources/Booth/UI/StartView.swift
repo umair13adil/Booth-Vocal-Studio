@@ -146,15 +146,23 @@ struct StartView: View {
                               text: "Voice memo, WAV, M4A or MP3. Booth listens to it and walks you through the rest.",
                               selected: mode == "file").onTapGesture { mode = "file" }
                 }
-                StartCard(icon: "doc.text", title: "From a song sheet",
-                          text: "Paste a song sheet from Gemini, ChatGPT or Claude: key, tempo, rhythm, chords per bar, lyric cues. Booth builds the band to match, runs a sound check, and you record.",
-                          selected: mode == "sheet").onTapGesture { mode = "sheet" }
+                HStack(spacing: 14) {
+                    StartCard(icon: "doc.text", title: "From a song sheet",
+                              text: "Paste a song sheet from Gemini, ChatGPT or Claude: key, tempo, rhythm, chords per bar, lyric cues. Booth builds the band to match, runs a sound check, and you record.",
+                              selected: mode == "sheet").onTapGesture { mode = "sheet" }
+                    StartCard(icon: "music.mic", title: "Jam live",
+                              text: "Just start singing. Booth's band finds your key and follows you live: chords, groove and energy. Keep the best part as a song.",
+                              selected: mode == "jam").onTapGesture { mode = "jam" }
+                }
             }
 
             if mode == "sheet" { sheetPanel }
 
             HStack(spacing: 10) {
-                if mode == "sheet" {
+                if mode == "jam" {
+                    Text("Headphones on. The band plays inside Booth, so it can react to you bar by bar.")
+                        .font(BoothFont.body(13)).foregroundStyle(BoothColor.haze).fixedSize(horizontal: false, vertical: true)
+                } else if mode == "sheet" {
                     Text(plan.map { "Booth will add keys (\($0.keysSound.lowercased())), bass and drums for \($0.totalBars) bars" } ?? "Paste a sheet to see the band")
                         .font(BoothFont.body(13)).foregroundStyle(BoothColor.haze)
                 } else if mode == "band" {
@@ -171,7 +179,9 @@ struct StartView: View {
                 }
                 Spacer()
                 Button {
-                    if mode == "sheet", let plan {
+                    if mode == "jam" {
+                        studio.screen = .jam
+                    } else if mode == "sheet", let plan {
                         studio.startFromSheet(plan, tempo: chosenTempo(plan), title: title, sheetText: sheetText)
                     } else if mode == "band" {
                         let v = strings && !vibe.lowercased().contains("string") ? vibe + " Add strings." : vibe
@@ -180,11 +190,11 @@ struct StartView: View {
                         studio.startGuided(title: title, vibe: vibe, genre: genre, source: GuideSource(rawValue: mode) ?? .raw)
                     }
                 } label: {
-                    Label(mode == "sheet" ? "Build the band" : mode == "file" ? "Bring in my vocal" : mode == "overSong" ? "Choose the song" : "Start singing",
+                    Label(mode == "jam" ? "Start jamming" : mode == "sheet" ? "Build the band" : mode == "file" ? "Bring in my vocal" : mode == "overSong" ? "Choose the song" : "Start singing",
                           systemImage: mode == "sheet" ? "sparkles" : "mic.fill")
                 }
                 .buttonStyle(PrimaryButton())
-                .disabled(studio.busy != nil || !engine.ardourBuildFound || (mode == "sheet" && plan == nil))
+                .disabled(studio.busy != nil || (!engine.ardourBuildFound && mode != "jam") || (mode == "sheet" && plan == nil))
             }
             if !engine.ardourBuildFound {
                 Text("Booth can't find the Ardour build at \(engine.ardourRoot.path). Set its folder in Settings.")

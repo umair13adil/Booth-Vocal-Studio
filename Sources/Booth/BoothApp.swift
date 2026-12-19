@@ -68,6 +68,7 @@ struct RootView: View {
             case .record: RecordView()
             case .studio: StudioView()
             case .guide: GuideView()
+            case .jam: JamView()
             }
         }
         .foregroundStyle(BoothColor.paper)
