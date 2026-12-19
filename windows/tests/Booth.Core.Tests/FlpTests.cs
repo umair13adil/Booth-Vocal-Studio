@@ -219,4 +219,40 @@ public class FlStudioEngineTests : IDisposable
         Assert.Equal(Arranger.Keys(a).Sum(e => e.Velocity), Sum(loud));
         Assert.InRange(Sum(soft), Sum(loud) * 0.45, Sum(loud) * 0.55);
     }
+
+    [Fact]
+    public void DrumsUseTheMainKitFpcNotACymbalsOnlyFpc()
+    {
+        // FL 2024's EDM-House: synth kick/snare, and an FPC that only holds cymbals (silent for kick/snare notes).
+        var edm = FakeFlp.Make("20.7.0.1702", ("Kick", "BassDrum", ""), ("Snare", "Drumpad", ""), ("Cymbals", "FPC", ""), ("Sub 1", "3x Osc", ""));
+        Assert.Null(FlStudioEngine.MainFpc(edm));
+
+        var trap = FakeFlp.Make("20.7.0.1702", ("Add. Drums", "FPC", ""), ("Drums", "FPC", ""), ("Sub 1", "3x Osc", ""));
+        Assert.Equal("Drums", FlStudioEngine.MainFpc(trap)!.Label);
+
+        var only = FakeFlp.Make("20.7.0.1702", ("Add. Drums", "FPC", ""));
+        Assert.Equal("Add. Drums", FlStudioEngine.MainFpc(only)!.Label);
+    }
+
+    /// FL Studio 2024 stock template, if installed. Tests that need one are skipped (pass) without FL.
+    static FlpProject? RealTemplate(string name) =>
+        new FlStudioInstall().FindTemplate(name) is { } t ? FlpProject.Load(t.Path) : null;
+
+    [Fact]
+    public void FlKitNamesMatchTheInstalledFlStudioTemplates()
+    {
+        if (RealTemplate("Chillout") is not { } chill || RealTemplate("HipHop-Trap") is not { } trap) return;
+        var kit = new FlKit();
+        FlpChannel? Find(FlpProject p, LaneRole r) =>
+            kit.ChannelNames[r].Select(n => p.Channels().FirstOrDefault(c => c.Label.Equals(n, StringComparison.OrdinalIgnoreCase)))
+                .FirstOrDefault(c => c is not null);   // names in priority order, as the engine looks them up
+        Assert.Equal("Piano", Find(chill, LaneRole.Keys)?.Label);
+        Assert.Equal("Sub 1", Find(chill, LaneRole.Bass)?.Label);
+        Assert.Equal("Strings", Find(chill, LaneRole.Pad)?.Label);
+        Assert.Equal("Drums", FlStudioEngine.MainFpc(chill)?.Label);
+        Assert.Equal("Drums", FlStudioEngine.MainFpc(trap)?.Label);
+        Assert.Null(Find(trap, LaneRole.Keys));   // no piano in HipHop-Trap: keys are borrowed from a donor
+        foreach (var names in kit.BaseTemplates.Values.Concat(kit.KitTemplates.Values))
+            Assert.Contains(names, n => RealTemplate(n) is not null);
+    }
 }

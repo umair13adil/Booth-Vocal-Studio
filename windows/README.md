@@ -61,6 +61,19 @@ The project writer is a C# port of the format work in
 Pin your own instruments in `%APPDATA%\Booth\fl-kit.json`, e.g.
 `{ "base": "My Template", "keys": "My Template/Rhodes", "drums": "Trap" }`.
 
+### Checking against a real FL Studio
+
+`tools\Booth.FlProbe` runs Booth's FL engine against the FL Studio on this PC (close FL Studio first):
+
+```powershell
+dotnet run --project tools\Booth.FlProbe -- templates
+dotnet run --project tools\Booth.FlProbe -- e2e C:\temp\booth-e2e Lofi Rnb Ballad
+```
+
+`templates` lists every FL template with its FL version, PPQ, playlist item size and channels.
+`e2e` builds an 8-bar song per genre with a test-tone vocal, renders it with `FL64 /R`, then renders
+each part alone and prints the length and RMS level for each bar, so a silent or missing part shows up.
+Last checked with FL Studio 2024 (24.1.1.4285): all five genres render, and every part plays.
 ## Settings
 
 `%APPDATA%\Booth\settings.json`: engine (`flstudio` or `ardour`), FL64.exe path (found in Program Files when empty),
