@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             xmlns:m="using:Booth.Core.Music"
+             x:Class="Booth.App.Views.PlayerBar"
+             x:DataType="app:MainViewModel">
+  <!-- The player: always at the bottom of a song, so play is never more than one click (or the space bar) away. -->
+  <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0" Padding="22,12,26,10">
+    <Grid ColumnDefinitions="Auto,*,Auto" IsEnabled="{Binding CanUsePlayer}">
+      <!-- Transport -->
+      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+        <Button Classes="plain" Width="38" Height="38" Command="{Binding PrevPartCommand}" ToolTip.Tip="Start of this part, or the part before (Shift+←)">
+          <PathIcon Data="{StaticResource IconPrevPart}" Width="16" Height="16" Foreground="{StaticResource Mist}"/>
+        </Button>
+        <Button Classes="plain" Width="38" Height="38" Command="{Binding SkipBackCommand}" ToolTip.Tip="Back 10 seconds (←)">
+          <PathIcon Data="{StaticResource IconRewind}" Width="17" Height="17" Foreground="{StaticResource Mist}"/>
+        </Button>
+        <Button Classes="plain" Width="58" Height="58" Margin="4,0" Command="{Binding PlayPauseCommand}" ToolTip.Tip="Play / pause (Space)">
+          <Panel>
+            <Ellipse Width="58" Height="58" Fill="{StaticResource Paper}"/>
+            <PathIcon Data="{StaticResource IconPlay}" Width="22" Height="22" Foreground="{StaticResource Ground}" Margin="3,0,0,0" IsVisible="{Binding !Rolling}"/>
+            <PathIcon Data="{StaticResource IconPause}" Width="22" Height="22" Foreground="{StaticResource Ground}" IsVisible="{Binding Rolling}"/>
+          </Panel>
+        </Button>
+        <Button Classes="plain" Width="38" Height="38" Command="{Binding SkipForwardCommand}" ToolTip.Tip="Forward 10 seconds (→)">
+          <PathIcon Data="{StaticResource IconForward}" Width="17" Height="17" Foreground="{StaticResource Mist}"/>
+        </Button>
+        <Button Classes="plain" Width="38" Height="38" Command="{Binding NextPartCommand}" ToolTip.Tip="Next part (Shift+→)">
+          <PathIcon Data="{StaticResource IconNextPart}" Width="16" Height="16" Foreground="{StaticResource Mist}"/>
+        </Button>
+      </StackPanel>
+
+      <!-- What's playing, where you are, and the song's parts -->
+      <Grid Grid.Column="1" Margin="22,0,22,0" RowDefinitions="Auto,Auto" VerticalAlignment="Center">
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,0,6">
+          <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding NowPlayingText}" TextTrimming="CharacterEllipsis" MaxWidth="420"/>
+          <TextBlock Grid.Column="1" Classes="mist" FontSize="14" Text="{Binding PartText}" Margin="14,0,0,0" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Grid.Column="2" Classes="mono" FontSize="14">
+            <Run Text="{Binding PlayerElapsed}"/><Run Text=" / " Foreground="{StaticResource Haze}"/><Run Text="{Binding PlayerTotal}" Foreground="{StaticResource Haze}"/>
+          </TextBlock>
+        </Grid>
+        <app:SongMap Grid.Row="1" Height="46" Sections="{Binding Parts}" BarSeconds="{Binding PlayerBarSeconds}" Length="{Binding PlayerLength}"
+                     Fraction="{Binding PlayerFraction}" Loop="{Binding LoopPart}" Current="{Binding PartNow}" SeekCommand="{Binding SeekToCommand}"
+                     ToolTip.Tip="Click a part to jump there, or drag to move the playhead"/>
+      </Grid>
+
+      <!-- Loop and volume -->
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+        <Button Classes="md" Classes.on="{Binding Looping}" Padding="12,0" Command="{Binding ToggleLoopCommand}" ToolTip.Tip="Loop the part you're in (L)">
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <PathIcon Data="{StaticResource IconLoop}" Width="15" Height="15" Foreground="{Binding $parent[Button].Foreground}"/>
+            <TextBlock Text="{Binding LoopLabel}" FontSize="14" Foreground="{Binding $parent[Button].Foreground}"/>
+          </StackPanel>
+        </Button>
+        <Button Classes="plain" Width="36" Height="36" Command="{Binding ToggleOutputMuteCommand}" ToolTip.Tip="Mute the player (M)">
+          <Panel>
+            <PathIcon Data="{StaticResource IconVolume}" Width="18" Height="18" Foreground="{StaticResource Mist}" IsVisible="{Binding !OutputMuted}"/>
+            <PathIcon Data="{StaticResource IconVolumeOff}" Width="18" Height="18" Foreground="{StaticResource Coral}" IsVisible="{Binding OutputMuted}"/>
+          </Panel>
+        </Button>
+        <Slider Width="120" Minimum="0" Maximum="100" Value="{Binding Volume}" VerticalAlignment="Center" ToolTip.Tip="Player volume (↑ / ↓)"/>
+        <TextBlock Classes="mono haze" FontSize="12" Width="44" Text="{Binding VolumeText}" VerticalAlignment="Center"/>
+      </StackPanel>
+    </Grid>
+  </Border>
+</UserControl>

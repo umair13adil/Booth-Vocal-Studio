@@ -20,8 +20,10 @@ struct RecordView: View {
                 Divider().overlay(BoothColor.line)
                 side.frame(width: 340).padding(24).background(BoothColor.panel)
             }
+            PlayerBar()
         }
         .background(BoothColor.black)
+        .confirmSheet()
         .onAppear {
             lyrics = studio.song?.lyrics ?? ""
             if let k = studio.song?.arrangement.key { pitch.key = k }
@@ -94,8 +96,11 @@ struct RecordView: View {
                     .buttonStyle(Pill(height: 44))
                     .disabled(studio.rolling)
                 Button { studio.buildBand() } label: {
-                    Label(studio.song?.lane(.drums) != nil ? "Done, mix it" : "Build my band", systemImage: "sparkles")
+                    Label(studio.song?.bandReady == true ? "Mix it in the studio" : "Build my band",
+                          systemImage: studio.song?.bandReady == true ? "slider.horizontal.3" : "sparkles")
                 }
+                    .help(studio.song?.bandReady == true ? "Your band is already built. This opens the studio; nothing is rebuilt and no AI is used."
+                                                         : "Booth writes drums, bass and keys around your take. No AI tokens.")
                     .buttonStyle(PrimaryButton(color: BoothColor.lilac))
                     .disabled(studio.busy != nil || studio.rolling)
             }

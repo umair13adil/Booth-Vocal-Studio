@@ -130,6 +130,123 @@ public sealed class SectionStrip : Control
     }
 }
 
+/// The player's song map: every part of the song as a labelled block, what's played so far, the looped part,
+/// and the playhead. Click or drag anywhere to move the playhead there.
+public sealed class SongMap : Control
+{
+    public static readonly StyledProperty<IReadOnlyList<Section>?> SectionsProperty = AvaloniaProperty.Register<SongMap, IReadOnlyList<Section>?>(nameof(Sections));
+    public static readonly StyledProperty<double> BarSecondsProperty = AvaloniaProperty.Register<SongMap, double>(nameof(BarSeconds), 2);
+    public static readonly StyledProperty<double> LengthProperty = AvaloniaProperty.Register<SongMap, double>(nameof(Length), 60);
+    public static readonly StyledProperty<double> FractionProperty = AvaloniaProperty.Register<SongMap, double>(nameof(Fraction));
+    public static readonly StyledProperty<Section?> LoopProperty = AvaloniaProperty.Register<SongMap, Section?>(nameof(Loop));
+    public static readonly StyledProperty<Section?> CurrentProperty = AvaloniaProperty.Register<SongMap, Section?>(nameof(Current));
+    public static readonly StyledProperty<System.Windows.Input.ICommand?> SeekCommandProperty =
+        AvaloniaProperty.Register<SongMap, System.Windows.Input.ICommand?>(nameof(SeekCommand));
+    static SongMap() => AffectsRender<SongMap>(SectionsProperty, BarSecondsProperty, LengthProperty, FractionProperty, LoopProperty, CurrentProperty);
+    public IReadOnlyList<Section>? Sections { get => GetValue(SectionsProperty); set => SetValue(SectionsProperty, value); }
+    public double BarSeconds { get => GetValue(BarSecondsProperty); set => SetValue(BarSecondsProperty, value); }
+    public double Length { get => GetValue(LengthProperty); set => SetValue(LengthProperty, value); }
+    public double Fraction { get => GetValue(FractionProperty); set => SetValue(FractionProperty, value); }
+    public Section? Loop { get => GetValue(LoopProperty); set => SetValue(LoopProperty, value); }
+    public Section? Current { get => GetValue(CurrentProperty); set => SetValue(CurrentProperty, value); }
+    public System.Windows.Input.ICommand? SeekCommand { get => GetValue(SeekCommandProperty); set => SetValue(SeekCommandProperty, value); }
+
+    double? hover;
+    bool dragging;
+
+    public SongMap()
+    {
+        Cursor = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand);
+        ClipToBounds = false;
+    }
+
+    double At(Point p) => Math.Clamp(p.X / Math.Max(1, Bounds.Width), 0, 1);
+
+    void Seek(double f)
+    {
+        if (SeekCommand?.CanExecute(f) == true) SeekCommand.Execute(f);
+    }
+
+    protected override void OnPointerPressed(Avalonia.Input.PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        dragging = true;
+        e.Pointer.Capture(this);
+        Seek(At(e.GetPosition(this)));
+    }
+
+    protected override void OnPointerMoved(Avalonia.Input.PointerEventArgs e)
+    {
+        base.OnPointerMoved(e);
+        hover = At(e.GetPosition(this));
+        if (dragging) Seek(hover.Value);
+        InvalidateVisual();
+    }
+
+    protected override void OnPointerReleased(Avalonia.Input.PointerReleasedEventArgs e)
+    {
+        base.OnPointerReleased(e);
+        dragging = false;
+        e.Pointer.Capture(null);
+    }
+
+    protected override void OnPointerExited(Avalonia.Input.PointerEventArgs e)
+    {
+        base.OnPointerExited(e);
+        hover = null;
+        InvalidateVisual();
+    }
+
+    public override void Render(DrawingContext ctx)
+    {
+        double w = Bounds.Width, h = Bounds.Height, top = 0, blockH = h - 14;
+        var len = Math.Max(1, Length);
+        var secs = Sections ?? [];
+        var playX = w * Math.Clamp(Fraction, 0, 1);
+        ctx.DrawRectangle(Ink.Brush(0x1E1B22), null, new RoundedRect(new Rect(0, top, w, blockH), 8));
+        foreach (var s in secs)
+        {
+            var x0 = w * Math.Clamp((s.StartBar - 1) * BarSeconds / len, 0, 1);
+            var x1 = w * Math.Clamp((s.EndBar - 1) * BarSeconds / len, 0, 1);
+            var sw = Math.Max(0, x1 - x0 - 2);
+            if (sw <= 0) continue;
+            var big = s.Kind == SectionKind.Chorus;
+            var now = Current is { } c && c.StartBar == s.StartBar;
+            var rect = new RoundedRect(new Rect(x0, top, sw, blockH), 7);
+            ctx.DrawRectangle(big ? Ink.LilacDeep : Ink.Raised, now ? new Pen(Ink.Lilac, 1.5) : null, rect);
+            // what's been played of this part
+            if (playX > x0)
+                using (ctx.PushClip(rect))
+                    ctx.DrawRectangle(Ink.Brush(0xB9A8FF, big ? 0.28 : 0.16), null, new Rect(x0, top, Math.Min(sw, playX - x0), blockH));
+            var t = Ink.Text(s.Name, Ink.Body(now ? FontWeight.SemiBold : FontWeight.Medium), 12, now ? Ink.Paper : Ink.Mist);
+            t.MaxTextWidth = Math.Max(1, sw - 8);
+            t.MaxLineCount = 1;
+            t.Trimming = TextTrimming.CharacterEllipsis;
+            if (sw > 18) ctx.DrawText(t, new Point(x0 + 7, top + (blockH - t.Height) / 2));
+        }
+        if (Loop is { } l)
+        {
+            var x0 = w * Math.Clamp((l.StartBar - 1) * BarSeconds / len, 0, 1);
+            var x1 = w * Math.Clamp((l.EndBar - 1) * BarSeconds / len, 0, 1);
+            ctx.DrawRectangle(null, new Pen(Ink.Coral, 2, new DashStyle([3, 2], 0)), new RoundedRect(new Rect(x0, top - 1, Math.Max(2, x1 - x0 - 2), blockH + 2), 8));
+        }
+        // time ticks under the map every 30 s
+        for (var tsec = 30; tsec < len; tsec += 30)
+        {
+            var x = w * tsec / len;
+            ctx.DrawRectangle(Ink.Line2, null, new Rect(x, blockH + 3, 1, 4));
+        }
+        if (hover is { } hv)
+        {
+            var hx = w * hv;
+            ctx.DrawRectangle(Ink.Brush(0xF4F1EC, 0.35), null, new Rect(hx, top, 1, blockH));
+            var tt = Ink.Text(BoothColors.Time(hv * len), Ink.Mono, 11, Ink.Mist);
+            ctx.DrawText(tt, new Point(Math.Clamp(hx - tt.Width / 2, 0, Math.Max(0, w - tt.Width)), blockH + 1));
+        }
+        ctx.DrawRectangle(Ink.Paper, null, new RoundedRect(new Rect(playX - 1.5, top - 4, 3, blockH + 8), 1.5));
+    }
+}
+
 /// Bars where a lane plays, drawn as coloured blocks on a dark track (StudioView.swift LaneRow).
 public sealed class LaneTimeline : Control
 {

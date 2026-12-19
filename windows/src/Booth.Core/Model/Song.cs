@@ -86,6 +86,8 @@ public sealed class SongVersion
     public string? Preview { get; set; }
     /// The DAW project saved for this version (FL Studio .flp, or Ardour snapshot name).
     public string? Project { get; set; }
+    /// The take that was in the song when this version was made.
+    public int? Take { get; set; }
 }
 
 public sealed class Song
@@ -132,6 +134,19 @@ public sealed class Song
     public double Seconds => Arrangement.TotalBars * Arrangement.BarSeconds;
 
     public Lane? LaneFor(LaneRole role) => Lanes.FirstOrDefault(l => l.Role == role);
+
+    /// True once the song has its band: built around a take, or made from a song sheet (band first).
+    /// Reopening such a song never builds the band again.
+    [JsonIgnore]
+    public bool BandReady => BandBuilt || LaneFor(LaneRole.Drums) is not null;
+
+    /// The version that's playing now.
+    [JsonIgnore]
+    public SongVersion? Current => Versions.FirstOrDefault(v => v.Number == CurrentVersion);
+
+    /// True when the current version was made with a different take than the one now chosen (its preview is out of date).
+    [JsonIgnore]
+    public bool TakeChangedSinceVersion => Current is { } v && CurrentTake is { } t && v.Take is int n && n != t.Number;
 
     public Take? CurrentTake =>
         (ChosenTake is int n ? Takes.FirstOrDefault(t => t.Number == n) : null) ?? Takes.LastOrDefault();

@@ -43,8 +43,10 @@ struct StudioView: View {
                 Divider().overlay(BoothColor.line)
                 askPanel.frame(width: 360).background(BoothColor.panel)
             }
+            PlayerBar()
         }
         .background(BoothColor.black)
+        .confirmSheet()
         .sheet(item: $studio.sheet) { sheet in
             switch sheet {
             case .sound(let role): SoundPickerView(role: role).environmentObject(studio)
@@ -105,21 +107,11 @@ struct StudioView: View {
         }
     }
 
+    /// Genre, shortcuts, and Compare (plays an earlier version's preview from the same spot).
     private var transport: some View {
-        HStack(spacing: 16) {
-            Button {
-                if studio.rolling { Task { await studio.stop() } } else { studio.play() }
-            } label: {
-                ZStack {
-                    Circle().fill(BoothColor.paper).frame(width: 52, height: 52)
-                    Image(systemName: studio.rolling ? "pause.fill" : "play.fill").foregroundStyle(BoothColor.black).font(.system(size: 20))
-                }
-            }
-            .buttonStyle(.plain).accessibilityLabel(studio.rolling ? "Pause" : "Play")
-            Button { Task { await studio.stop(); studio.play(fromStart: true) } } label: { Image(systemName: "backward.end.fill") }
-                .buttonStyle(.plain).foregroundStyle(BoothColor.mist).accessibilityLabel("Play from the top")
-            Text("\(timeString(studio.positionSeconds)) / \(timeString(studio.songSeconds))").font(BoothFont.mono(15))
+        HStack(spacing: 12) {
             Text(studio.song?.arrangement.genre.rawValue ?? "").font(BoothFont.mono(13)).foregroundStyle(BoothColor.haze)
+            Text("Space play · ← → 10 s · Shift ← → parts · L loop").font(BoothFont.body(12)).foregroundStyle(BoothColor.haze)
             Spacer()
             let others = (studio.song?.versions ?? []).filter { $0.number != studio.song?.currentVersion && $0.preview != nil }.suffix(3)
             if !others.isEmpty {
@@ -197,11 +189,30 @@ struct StudioView: View {
             HStack(spacing: 8) {
                 Image(systemName: "sparkle").foregroundStyle(BoothColor.lilac)
                 Text("Ask Booth").font(BoothFont.body(14, .semibold)).foregroundStyle(BoothColor.lilac)
+                Spacer()
+                SettingsLink {
+                    HStack(spacing: 6) {
+                        Text(studio.tokenChip).font(BoothFont.mono(11))
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(BoothColor.line2).frame(width: 40, height: 4)
+                            Capsule().fill(studio.tokenFraction > 0.9 ? BoothColor.coral : BoothColor.lilac)
+                                .frame(width: max(3, 40 * studio.tokenFraction), height: 4)
+                        }
+                    }
+                    .padding(.horizontal, 10).frame(height: 26)
+                    .background(Capsule().fill(BoothColor.stage))
+                }
+                .buttonStyle(.plain)
+                .help("AI tokens used this month. Click to set your budget.")
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(studio.tokenMonthText).font(BoothFont.body(11)).foregroundStyle(BoothColor.haze)
+                Text(studio.songTokenText).font(BoothFont.body(11)).foregroundStyle(BoothColor.haze)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     ForEach(Array(agent.transcript.enumerated()), id: \.offset) { _, m in
-                        Bubble(text: m.text, mine: m.role == "user")
+                        Bubble(text: m.text, mine: m.role == "user", meta: m.meta)
                     }
                     if let summary = studio.lastSummary, agent.transcript.last?.text != summary {
                         Bubble(text: summary, mine: false)
@@ -256,6 +267,12 @@ struct StudioView: View {
             .padding(EdgeInsets(top: 6, leading: 14, bottom: 6, trailing: 6))
             .background(RoundedRectangle(cornerRadius: 14).fill(BoothColor.raised))
             .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(BoothColor.line2))
+            if let hint = studio.askHint(ask, agent: agent) {
+                Text(hint.text).font(BoothFont.body(11)).foregroundStyle(hint.free ? BoothColor.mint : BoothColor.lilac)
+            } else {
+                Text("Booth does simple things itself for free (play, undo, louder drums, mute bass, what key?). Bigger changes use AI.")
+                    .font(BoothFont.body(11)).foregroundStyle(BoothColor.haze).fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(20)
     }
@@ -264,7 +281,7 @@ struct StudioView: View {
         let text = ask.trimmingCharacters(in: .whitespaces)
         guard !text.isEmpty else { return }
         ask = ""
-        studio.ask(text, agent: agent)
+        studio.submitAsk(text, agent: agent)
     }
 }
 
@@ -356,13 +373,42 @@ struct LaneRow: View {
 struct Bubble: View {
     var text: String
     var mine: Bool
+    /// What the reply cost, e.g. "1.2k tokens · $0.01" or "Free · Booth did this itself".
+    var meta: String? = nil
     var body: some View {
-        Text(text).font(BoothFont.body(14)).lineSpacing(3)
-            .padding(.horizontal, 14).padding(.vertical, 12)
-            .background(RoundedRectangle(cornerRadius: 16).fill(mine ? BoothColor.raised : BoothColor.lilacDeep))
-            .frame(maxWidth: 280, alignment: mine ? .trailing : .leading)
-            .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+        VStack(alignment: mine ? .trailing : .leading, spacing: 4) {
+            Text(text).font(BoothFont.body(14)).lineSpacing(3)
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .background(RoundedRectangle(cornerRadius: 16).fill(mine ? BoothColor.raised : BoothColor.lilacDeep))
+            if let meta, !meta.isEmpty {
+                Text(meta).font(BoothFont.mono(10.5))
+                    .foregroundStyle(meta.hasPrefix("Free") ? BoothColor.mint : BoothColor.haze)
+                    .padding(.horizontal, 6)
+            }
+        }
+        .frame(maxWidth: 280, alignment: mine ? .trailing : .leading)
+        .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
     }
+}
+
+/// Shows the studio's "are you sure?" card (redo the master, big or repeated AI asks, budget).
+struct ConfirmSheet: ViewModifier {
+    @EnvironmentObject var studio: Studio
+    func body(content: Content) -> some View {
+        content.alert(studio.confirm?.title ?? "", isPresented: Binding(
+            get: { studio.confirm != nil },
+            set: { if !$0 { studio.confirm = nil } }
+        ), presenting: studio.confirm) { c in
+            Button(c.confirmLabel) { studio.confirm = nil; c.action() }
+            Button(c.cancelLabel, role: .cancel) { studio.confirm = nil }
+        } message: { c in
+            Text(c.message)
+        }
+    }
+}
+
+extension View {
+    func confirmSheet() -> some View { modifier(ConfirmSheet()) }
 }
 
 /// Wrapping row of chips.

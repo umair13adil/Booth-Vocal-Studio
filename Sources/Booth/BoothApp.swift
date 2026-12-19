@@ -40,7 +40,7 @@ struct BoothApp: App {
         }
 
         Settings {
-            SettingsView().environmentObject(engine).preferredColorScheme(.dark)
+            SettingsView().environmentObject(engine).environmentObject(studio).preferredColorScheme(.dark)
         }
     }
 }
@@ -99,6 +99,13 @@ struct Toast: View {
 
 struct SettingsView: View {
     @EnvironmentObject var engine: Engine
+    @EnvironmentObject var studio: Studio
+    @AppStorage("budgetMonthlyK") private var budgetK = 300
+    @AppStorage("budgetConfirmK") private var confirmK = 40
+    @AppStorage("budgetHardStop") private var hardStop = true
+    @AppStorage("askEffort") private var effort = "medium"
+    @AppStorage("askDeepEdits") private var deepEdits = false
+    @State private var clearing = false
     @State private var key = Keychain.read() ?? ""
     @State private var root = ""
     @AppStorage("showArdour") private var showArdour = false
@@ -112,6 +119,29 @@ struct SettingsView: View {
                 Text("Stored in your login keychain. Booth also reads ANTHROPIC_API_KEY. Ask Booth uses \(BoothAgent.model).")
                     .font(.caption).foregroundStyle(.secondary)
                 Button("Save key") { Keychain.write(key) }
+            }
+            SwiftUI.Section("Ask Booth · token budget") {
+                Stepper("Monthly budget: \(budgetK == 0 ? "no limit" : "\(budgetK)k tokens")", value: $budgetK, in: 0...10_000, step: 50)
+                Stepper("Ask first above: \(confirmK)k tokens per ask", value: $confirmK, in: 5...500, step: 5)
+                Toggle("Stop sending when the monthly budget is used up", isOn: $hardStop)
+                Picker("How hard Claude thinks", selection: $effort) {
+                    Text("Light (cheapest)").tag("low")
+                    Text("Normal").tag("medium")
+                    Text("Thorough (uses more)").tag("high")
+                }
+                Toggle("Let Ask Booth make detailed edits in Ardour (uses more tokens)", isOn: $deepEdits)
+                Text(usageLine).font(.caption).foregroundStyle(.secondary)
+                Text("Simple asks (play, undo, louder drums, mute bass, what key?) never use tokens. Booth also asks before it re-sends the same request, redoes something, or sends an unusually big ask. Prices: \(priceLine).")
+                    .font(.caption).foregroundStyle(.secondary)
+                Button("Clear usage history…") { clearing = true }
+                    .confirmationDialog("Clear the AI usage history?", isPresented: $clearing) {
+                        Button("Clear history", role: .destructive) {
+                            studio.usage = UsageLedger()
+                            studio.usage.save()
+                        }
+                    } message: {
+                        Text("The monthly meter starts again from zero. Your songs don't change.")
+                    }
             }
             SwiftUI.Section("Studio engine") {
                 TextField("Ardour build folder", text: $root)
@@ -128,4 +158,17 @@ struct SettingsView: View {
         .padding()
         .onAppear { root = engine.ardourRoot.path }
     }
+
+    private var usageLine: String {
+        let m = studio.usage.month()
+        let cost = Pricing.money(studio.usage.monthCost())
+        return "This month: \(TokenUse.short(m.total)) tokens in \(studio.usage.monthAsks()) asks\(cost.isEmpty ? "" : " · about \(cost)")."
+    }
+
+    private var priceLine: String {
+        guard let p = Pricing.price(BoothAgent.model) else { return "see anthropic.com/pricing" }
+        return "\(BoothAgent.model) costs $\(fmt(p.input)) per million tokens in and $\(fmt(p.output)) out"
+    }
+
+    private func fmt(_ d: Double) -> String { d == d.rounded() ? String(Int(d)) : String(format: "%.2f", d) }
 }
