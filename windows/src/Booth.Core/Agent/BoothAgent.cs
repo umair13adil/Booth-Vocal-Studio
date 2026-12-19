@@ -7,20 +7,23 @@ using Booth.Core.Music;
 
 namespace Booth.Core.Agent;
 
-/// "Ask Booth": Claude as the producer, working through Booth's own song tools. The tools change Booth's
+/// One of Booth's song tools, in a provider-neutral form (JSON Schema input, string result).
+public sealed record AgentTool(string Name, string Description, JsonElement Schema, Func<IReadOnlyDictionary<string, JsonElement>, string> Run);
+
+/// "Ask Booth": an AI model as the producer, working through Booth's own song tools. The tools change Booth's
 /// model of the song; after the agent is done Booth commits one version, which syncs the engine
 /// (rewrites the FL Studio project, or updates Ardour) and renders a preview.
 public sealed class BoothAgent
 {
     public const string Model = "claude-opus-5-5";
 
-    public static string? ApiKey(string? saved) =>
-        !string.IsNullOrWhiteSpace(saved) ? saved : Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY");
+    static JsonElement Schema(object props, params string[] required) =>
+        JsonSerializer.SerializeToElement(new { type = "object", properties = props, required });
 
-    static InputSchema Schema(object props, params string[] required) => new()
+    static InputSchema ToInputSchema(JsonElement schema) => new()
     {
-        Properties = JsonSerializer.SerializeToElement(props).EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone()),
-        Required = required,
+        Properties = schema.GetProperty("properties").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.Clone()),
+        Required = schema.GetProperty("required").EnumerateArray().Select(e => e.GetString()!).ToArray(),
     };
 
     static double Num(IReadOnlyDictionary<string, JsonElement> input, string key, double fallback) =>
@@ -29,21 +32,26 @@ public sealed class BoothAgent
     static string? Str(IReadOnlyDictionary<string, JsonElement> input, string key) =>
         input.TryGetValue(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
 
-    static BetaRunnableTool Tool(string name, string description, InputSchema schema,
-                                 Func<IReadOnlyDictionary<string, JsonElement>, string> run, Action<string, string> onStep) => new()
+    static AgentTool Tool(string name, string description, JsonElement schema,
+                          Func<IReadOnlyDictionary<string, JsonElement>, string> run, Action<string, string> onStep) =>
+        new(name, description, schema, input =>
+        {
+            onStep(name, string.Join(" · ", input.Take(4).Select(kv => $"{kv.Key}: {kv.Value}")));
+            return run(input);
+        });
+
+    static BetaRunnableTool ToAnthropic(AgentTool t) => new()
     {
-        Name = name,
-        Definition = new BetaTool { Name = name, Description = description, InputSchema = schema },
+        Name = t.Name,
+        Definition = new BetaTool { Name = t.Name, Description = t.Description, InputSchema = ToInputSchema(t.Schema) },
         Run = (use, _) =>
         {
-            var input = use.Input;
-            onStep(name, string.Join(" · ", input.Take(4).Select(kv => $"{kv.Key}: {kv.Value}")));
-            try { return Task.FromResult<BetaToolResultBlockParamContent>(run(input)); }
+            try { return Task.FromResult<BetaToolResultBlockParamContent>(t.Run(use.Input)); }
             catch (Exception e) { throw new BetaToolError(e.Message); }
         },
     };
 
-    public static List<BetaRunnableTool> Tools(Producer producer, Song song, Action<string, string> onStep) =>
+    public static List<AgentTool> Tools(Producer producer, Song song, Action<string, string> onStep) =>
     [
         Tool("booth_song_state",
             "Read the song as Booth sees it: key, tempo, sections with bar numbers, chords per section, lanes with levels and mutes, drums and the vocal sound. Call this first.",
@@ -121,7 +129,7 @@ public sealed class BoothAgent
         }, new JsonSerializerOptions { WriteIndented = true });
     }
 
-    static string SystemPrompt(string engine) => $"""
+    public static string SystemPrompt(string engine) => $"""
         You are Booth, the whole studio team inside a simple Windows app for singers who are not producers: audio specialist, mix engineer, music producer, music composer and master engineer. Think in the role the request needs, but always speak as one friendly Booth.
         Underneath, the song is a real {engine} project that Booth rebuilds from its own song model after you finish.
 
@@ -134,32 +142,42 @@ public sealed class BoothAgent
         When you are done, reply in one or two short sentences, the way a friendly session musician would: warm, musical, never technical unless asked. Say "I made the drums lighter", not "Applied -4 dB gain to bus 3". Do not list tool calls; Booth shows them separately.
         """;
 
-    /// Runs the agent loop and returns Booth's reply. Tool calls change `song` in memory only.
-    public static async Task<(string Reply, int Changes)> AskAsync(string apiKey, Producer producer, Song song, string prompt,
+    /// Runs the agent loop with the chosen provider and returns Booth's reply. Tool calls change `song` in memory only.
+    public static async Task<(string Reply, int Changes)> AskAsync(AgentSettings settings, Producer producer, Song song, string prompt,
                                                                    Action<string, string> onStep, CancellationToken ct = default)
     {
-        AnthropicClient client = new() { ApiKey = apiKey };
         var changes = 0;
         void Step(string tool, string detail)
         {
             if (tool != "booth_song_state") changes++;
             onStep(tool, detail);
         }
+        var tools = Tools(producer, song, Step);
+        var system = SystemPrompt(producer.Engine.DisplayName);
+        var reply = settings.Provider.Kind == ProviderKind.Anthropic
+            ? await AskClaudeAsync(settings, system, prompt, tools, ct)
+            : await OpenAiCompatible.AskAsync(settings, system, prompt, tools, ct);
+        return (reply, changes);
+    }
+
+    static async Task<string> AskClaudeAsync(AgentSettings settings, string system, string prompt, List<AgentTool> tools, CancellationToken ct)
+    {
+        AnthropicClient client = new() { ApiKey = settings.ApiKey };
         var runner = client.Beta.Messages.ToolRunner(new MessageCreateParams
         {
-            Model = Model,
+            Model = string.IsNullOrWhiteSpace(settings.Model) ? Model : settings.Model,
             MaxTokens = 16000,
             Thinking = new BetaThinkingConfigAdaptive(),
             OutputConfig = new BetaOutputConfig { Effort = Effort.Medium },
             Betas = ["server-side-fallback-2026-07-01"],
             Fallbacks = new Default(),
-            System = SystemPrompt(producer.Engine.DisplayName),
+            System = system,
             Messages = [new BetaUserMessageParam { Content = prompt }],
-        }, Tools(producer, song, Step), maxIterations: 30);
+        }, tools.Select(ToAnthropic).ToList(), maxIterations: 30);
 
         BetaMessage final = await runner.RunUntilDoneAsync(ct);
-        if (final.StopReason?.Raw() == "refusal") return ("Booth can't help with that one.", changes);
+        if (final.StopReason?.Raw() == "refusal") return "Booth can't help with that one.";
         var text = string.Join("\n", final.Content.Select(b => b.TryPickText(out var t) ? t.Text : null).OfType<string>()).Trim();
-        return (text.Length == 0 ? "Done." : text, changes);
+        return text.Length == 0 ? "Done." : text;
     }
 }

@@ -25,7 +25,11 @@ public sealed class StepLog : IStepLog
 }
 
 /// One lane as the engine should play it.
-public sealed record MixLane(LaneRole Role, string Sound, IReadOnlyList<NoteEvent> Notes, double LevelDb, bool Muted);
+/// Source is the instrument the singer picked for this lane (FL Studio "Template/Channel", or an Ardour plugin id).
+public sealed record MixLane(LaneRole Role, string Sound, IReadOnlyList<NoteEvent> Notes, double LevelDb, bool Muted, string? Source = null);
+
+/// An instrument an engine can put on a lane.
+public sealed record InstrumentChoice(string Id, string Name, string Detail);
 
 /// Everything an engine needs to make its project match the song. Booth computes it; engines don't arrange.
 public sealed record SongMix
@@ -39,6 +43,10 @@ public sealed record SongMix
     public bool VocalMuted { get; init; }
     /// Where the vocal starts in the song, seconds.
     public double VocalOffsetSeconds { get; init; }
+    /// The song the singer sings over (a WAV), placed at the same offset as the vocal.
+    public string? BackingFile { get; init; }
+    public double BackingLevelDb { get; init; }
+    public bool BackingMuted { get; init; }
     public int TotalBars => Arrangement.TotalBars;
 }
 
@@ -71,4 +79,7 @@ public interface IStudioEngine
 
     /// "Open in FL Studio" / "Open in Ardour".
     Task OpenInDawAsync(Song song, CancellationToken ct = default);
+
+    /// Instruments the singer can pick for a melodic lane (keys, bass, pad).
+    Task<IReadOnlyList<InstrumentChoice>> InstrumentsAsync(LaneRole role, CancellationToken ct = default);
 }

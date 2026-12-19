@@ -1,13 +1,22 @@
 # Booth for Windows
 
-The Windows variant of Booth: the same singer-first app, driving **FL Studio** (or Ardour) instead of only Ardour.
+The Windows variant of Booth: the same singer-first app, with the same screens and look as the Mac app, driving
+**FL Studio** (or Ardour). Booth works today with 2 DAWs (Ardour and FL Studio) on 2 platforms (macOS and Windows);
+more DAWs are planned.
 .NET 8, [Avalonia](https://avaloniaui.net) for the UI, NAudio for the microphone and playback.
+
+Everything from the Mac app is here: the four ways to start (record to Booth's chords, sing it raw, sing over a song,
+use a vocal you have), the guided eight-step flow with Booth's five roles, a Preview on every option and the
+checklist of what the track needs; the Record screen with bar counter, song sections, live pitch lane, lyrics and
+takes; the Studio with versions, compare, the lane timeline, one-tap changes, Ask Booth and mastering; and the drum,
+instrument and vocal-sound pickers.
 
 ```
 windows/
-  src/Booth.Core      music, song model, engines (FL Studio, Ardour), vocal chain, mastering, Ask Booth
-  src/Booth.App       the app (Start, Sing, Studio, Settings)
-  tests/              arranger, .flp writer, FL Studio engine and audio tests
+  src/Booth.Core      music, song model, engines (FL Studio, Ardour), vocal analyzer, guided flow,
+                      vocal chain, mastering, Ask Booth (Claude, OpenAI, Gemini, any OpenAI-compatible API)
+  src/Booth.App       the app (Start, Record, Guide, Studio; sound, vocal and settings sheets)
+  tests/              arranger, .flp writer, FL Studio engine, guided flow, analyzer and audio tests
 ```
 
 ## Build
@@ -56,7 +65,8 @@ The project writer is a C# port of the format work in
 | Load a specific third-party plugin by name | no (FL can't load plugins from outside) | yes |
 | Move FL's mixer faders or add mixer effects | no, not from a project file yet | yes |
 | Live record and transport inside FL | no; FL must be **closed** while Booth renders | yes |
-| Ask Booth (Claude) | Booth's own tools only | Booth's tools plus Ardour's MCP tools |
+| Ask Booth | Booth's own tools; Claude, OpenAI, Gemini and more | Booth's tools plus Ardour's MCP tools; Claude only |
+| Guided flow previews | clean-up, sound and tempo instant; chords, band, mix and master render in FL (15-30 s each) | rendered by Ardour |
 
 Pin your own instruments in `%APPDATA%\Booth\fl-kit.json`, e.g.
 `{ "base": "My Template", "keys": "My Template/Rhodes", "drums": "Trap" }`.
@@ -74,16 +84,51 @@ dotnet run --project tools\Booth.FlProbe -- e2e C:\temp\booth-e2e Lofi Rnb Balla
 `e2e` builds an 8-bar song per genre with a test-tone vocal, renders it with `FL64 /R`, then renders
 each part alone and prints the length and RMS level for each bar, so a silent or missing part shows up.
 Last checked with FL Studio 2024 (24.1.1.4285): all five genres render, and every part plays.
+## Ask Booth with any AI provider
+
+Pick the provider in **Settings** (gear at the bottom of the song list), paste its API key and choose a model
+(**Load models** lists what your key can use). Keys are stored per provider, encrypted with Windows DPAPI, and are
+only sent to that provider. Booth also reads the usual environment variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
+`GEMINI_API_KEY`, `OPENROUTER_API_KEY`, ...).
+
+| Provider | How Booth talks to it | Default model |
+|---|---|---|
+| Anthropic Claude | Anthropic SDK, with automatic fallback if a request is declined | `claude-opus-5-5` |
+| OpenAI | Chat Completions with tool calling | `gpt-6.3-astra` |
+| Google Gemini | Gemini's OpenAI-compatible endpoint | `gemini-3.8-flash` |
+| OpenRouter, Groq, Mistral, DeepSeek, xAI | their OpenAI-compatible endpoints | pick one |
+| Ollama | `http://localhost:11434/v1`, no key | pick one |
+| Custom | any OpenAI-compatible base URL | pick one |
+
+The model must support tool (function) calling, because Ask Booth changes the song through Booth's tools.
+Claude is what Booth is built and tested with; other strong tool-calling models work too, small local models less
+reliably.
+
 ## Settings
 
 `%APPDATA%\Booth\settings.json`: engine (`flstudio` or `ardour`), FL64.exe path (found in Program Files when empty),
-extra template folders, Ardour MCP port, songs folder (`Music\Booth` by default), previews on/off.
-The Anthropic API key for Ask Booth is stored encrypted with Windows DPAPI.
+extra template folders, Ardour MCP port, songs folder (`Music\Booth` by default), previews on/off, the Ask Booth
+provider, model and (DPAPI-encrypted) keys.
 
 ## Screens
 
-![Start](../docs/screenshots/windows-start.png)
-![Sing](../docs/screenshots/windows-record.png)
-![Studio](../docs/screenshots/windows-studio.png)
+<table>
+  <tr>
+    <td width="50%"><img src="../docs/screenshots/windows-start.png" alt="Start"><br><b>Start.</b> Name, vibe, genre, key and tempo.</td>
+    <td width="50%"><img src="../docs/screenshots/windows-start-modes.png" alt="Four ways to start"><br><b>Four ways to start.</b></td>
+  </tr>
+  <tr>
+    <td><img src="../docs/screenshots/windows-record.png" alt="Record"><br><b>Record.</b> Bar counter, sections, live pitch, lyrics and takes.</td>
+    <td><img src="../docs/screenshots/windows-guide.png" alt="Guide"><br><b>Guided flow.</b> Chords picked from the notes you sang.</td>
+  </tr>
+  <tr>
+    <td><img src="../docs/screenshots/windows-studio.png" alt="Studio"><br><b>Studio.</b> Versions, lanes, one-tap changes, Ask Booth.</td>
+    <td><img src="../docs/screenshots/windows-vocal.png" alt="Vocal sound"><br><b>Your vocal sound.</b></td>
+  </tr>
+  <tr>
+    <td><img src="../docs/screenshots/windows-drums.png" alt="Drum sound"><br><b>Drum sound.</b> FL Studio kits, pattern, swing, feel, fills.</td>
+    <td><img src="../docs/screenshots/windows-settings.png" alt="Settings"><br><b>Settings.</b> Engine and Ask Booth provider.</td>
+  </tr>
+</table>
 
-(Rendered headless on Linux, with FL Studio absent, hence "FL Studio not found".)
+(Rendered headless on Linux with sample songs, with FL Studio absent, hence "FL Studio not found".)

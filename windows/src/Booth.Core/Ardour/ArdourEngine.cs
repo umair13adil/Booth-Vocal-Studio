@@ -147,11 +147,18 @@ public sealed class ArdourEngine(McpClient mcp) : IStudioEngine
             {
                 lane.TrackId = await AddTrack(ml.Role, audio: false, log, ct);
                 lane.RegionId = null;
-                var plugin = ml.Role.IsDrum() ? await DrumsPluginId(ct) ?? ReasonableSynth : ReasonableSynth;
+                var plugin = ml.Role.IsDrum() ? await DrumsPluginId(ct) ?? ReasonableSynth : ml.Source ?? ReasonableSynth;
                 await mcp.CallAsync("plugin_add_by_plugin_id", Args(("id", lane.TrackId), ("pluginId", plugin), ("position", 0)), ct);
                 lane.PluginId = plugin;
                 log.Step("plugin_add", $"{ml.Role.TrackName()} · {(plugin == ReasonableSynth ? "ACE Reasonable Synth" : "Booth Drums")}");
                 if (ml.Role == LaneRole.Drums && plugin != ReasonableSynth) await SetKit(lane.TrackId, a.Kit, ct);
+            }
+            else if (!ml.Role.IsDrum() && ml.Source is { } src && src != lane.PluginId)
+            {
+                await mcp.CallAsync("plugin_remove", Args(("id", lane.TrackId), ("pluginIndex", 0)), ct);
+                await mcp.CallAsync("plugin_add_by_plugin_id", Args(("id", lane.TrackId), ("pluginId", src), ("position", 0)), ct);
+                lane.PluginId = src;
+                log.Step("plugin_add", $"{ml.Role.TrackName()} · {ml.Sound}");
             }
             var drum = ml.Role.IsDrum();
             var midi = new JsonObject { ["is_drum_mode"] = drum, ["channel"] = drum ? 10 : 1, ["midi_events"] = Events(ml.Notes) };
@@ -178,24 +185,39 @@ public sealed class ArdourEngine(McpClient mcp) : IStudioEngine
         }
 
         if (mix.VocalFile is { } vocal)
-        {
-            var lane = song.LaneFor(LaneRole.Vocal);
-            if (lane is null) { lane = new Lane { Role = LaneRole.Vocal, Sound = "Mic take" }; song.Lanes.Add(lane); }
-            if (!await TrackExists(lane.TrackId, ct)) { lane.TrackId = await AddTrack(LaneRole.Vocal, audio: true, log, ct); lane.RegionId = null; }
-            if (lane.RegionId is not null)
-                try { await mcp.CallAsync("region_remove", Args(("regionId", lane.RegionId)), ct); } catch (McpException) { }
-            var info = await mcp.CallAsync("session_get_info", ct: ct);
-            var rate = info?["sampleRate"]?.GetValue<double>() ?? 48000;
-            var r = await mcp.CallAsync("track_import_audio", Args(("id", lane.TrackId), ("path", vocal),
-                ("positionSample", (long)(mix.VocalOffsetSeconds * rate))), ct);
-            lane.RegionId = r?["regionId"]?.GetValue<string>();
-            log.Step("track_import_audio", $"Vocal · {Path.GetFileName(vocal)}");
-            await mcp.CallAsync("track_set_fader_db", Args(("id", lane.TrackId), ("db", 0)), ct);
-            await mcp.CallAsync("track_set_mute", Args(("id", lane.TrackId), ("value", mix.VocalMuted)), ct);
-        }
+            await PlaceAudio(song, LaneRole.Vocal, vocal, mix.VocalOffsetSeconds, 0, mix.VocalMuted, log, ct);
+        if (mix.BackingFile is { } backing)
+            await PlaceAudio(song, LaneRole.Backing, backing, mix.VocalOffsetSeconds, mix.BackingLevelDb, mix.BackingMuted, log, ct);
         await mcp.CallAsync("session_save", ct: ct);
         log.Step("session_save", song.SessionName);
         return song.SessionName;
+    }
+
+    async Task PlaceAudio(Song song, LaneRole role, string file, double offset, double db, bool muted, IStepLog log, CancellationToken ct)
+    {
+        var lane = song.LaneFor(role);
+        if (lane is null) { lane = new Lane { Role = role, Sound = role == LaneRole.Vocal ? "Mic take" : "Your backing track" }; song.Lanes.Add(lane); }
+        if (!await TrackExists(lane.TrackId, ct)) { lane.TrackId = await AddTrack(role, audio: true, log, ct); lane.RegionId = null; }
+        if (lane.RegionId is not null)
+            try { await mcp.CallAsync("region_remove", Args(("regionId", lane.RegionId)), ct); } catch (McpException) { }
+        var info = await mcp.CallAsync("session_get_info", ct: ct);
+        var rate = info?["sampleRate"]?.GetValue<double>() ?? 48000;
+        var r = await mcp.CallAsync("track_import_audio", Args(("id", lane.TrackId), ("path", file),
+            ("positionSample", (long)(offset * rate))), ct);
+        lane.RegionId = r?["regionId"]?.GetValue<string>();
+        log.Step("track_import_audio", $"{role.TrackName()} · {Path.GetFileName(file)}");
+        await mcp.CallAsync("track_set_fader_db", Args(("id", lane.TrackId), ("db", db)), ct);
+        await mcp.CallAsync("track_set_mute", Args(("id", lane.TrackId), ("value", muted)), ct);
+    }
+
+    public async Task<IReadOnlyList<InstrumentChoice>> InstrumentsAsync(LaneRole role, CancellationToken ct = default)
+    {
+        var r = await mcp.CallAsync("plugin_list_available", Args(), ct);
+        return (r?["plugins"] as JsonArray ?? [])
+            .Where(p => p?["isInstrument"]?.GetValue<bool>() == true && p?["name"]?.GetValue<string>() != "ACE DTMF Phone")
+            .Select(p => new InstrumentChoice(p!["pluginId"]!.GetValue<string>(), p["name"]!.GetValue<string>(),
+                $"{p["creator"]?.GetValue<string>() ?? ""} · {p["typeLabel"]?.GetValue<string>() ?? ""}"))
+            .ToList();
     }
 
     async Task SetKit(string trackId, DrumKit kit, CancellationToken ct)

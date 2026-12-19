@@ -1,0 +1,69 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             xmlns:ag="using:Booth.Core.Agent"
+             x:Class="Booth.App.Views.SettingsSheet"
+             x:DataType="app:MainViewModel">
+  <DockPanel Margin="40,36,40,32">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,18">
+      <TextBlock Classes="display" FontSize="34" Text="Settings"/>
+      <Button Grid.Column="1" Classes="plain" Width="36" Height="36" VerticalAlignment="Top" Command="{Binding CloseSheetCommand}">
+        <PathIcon Data="{StaticResource IconClose}" Foreground="{StaticResource Mist}" Width="18" Height="18"/>
+      </Button>
+    </Grid>
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="0,20,0,0">
+      <Button Grid.Column="1" Classes="lg" Padding="22,0" Margin="0,0,12,0" Content="Cancel" FontSize="16" Command="{Binding CloseSheetCommand}"/>
+      <Button Grid.Column="2" Classes="primary lilac" Height="52" Padding="30,0" Command="{Binding SaveSettingsCommand}">
+        <TextBlock Text="Save" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+      </Button>
+    </Grid>
+    <ScrollViewer MaxHeight="620">
+      <StackPanel Spacing="10" Margin="0,0,12,0">
+        <!-- Studio engine -->
+        <TextBlock Classes="eyebrow" Text="STUDIO ENGINE"/>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Button Classes="lg" Classes.on="{Binding SettingsFl}" Content="FL Studio" FontSize="15" Command="{Binding UseFlCommand}"/>
+          <Button Classes="lg" Classes.on="{Binding SettingsArdour}" Content="Ardour (MCP)" FontSize="15" Command="{Binding UseArdourCommand}"/>
+        </StackPanel>
+        <StackPanel Spacing="10" IsVisible="{Binding SettingsFl}">
+          <TextBlock Classes="mist" FontSize="13" Text="FL Studio program (leave empty to find it)"/>
+          <TextBox Text="{Binding SettingsFlExe}" Watermark="C:\Program Files\Image-Line\FL Studio 2024\FL64.exe"/>
+          <TextBlock Classes="mist" FontSize="13" Text="More template folders, separated by ;"/>
+          <TextBox Text="{Binding SettingsTemplates}" Watermark="Optional"/>
+        </StackPanel>
+        <StackPanel Spacing="10" IsVisible="{Binding SettingsArdour}">
+          <TextBlock Classes="mist" FontSize="13" Text="Ardour MCP port"/>
+          <NumericUpDown Value="{Binding SettingsArdourPort}" Minimum="1" Maximum="65535" FormatString="0" Width="160" HorizontalAlignment="Left"/>
+        </StackPanel>
+        <TextBlock Classes="haze" FontSize="12" Text="{Binding EngineDetails}" TextWrapping="Wrap"/>
+
+        <TextBlock Classes="eyebrow" Text="YOUR SONGS" Margin="0,14,0,0"/>
+        <TextBox Text="{Binding SettingsLibrary}"/>
+        <CheckBox IsChecked="{Binding SettingsPreviews}" Content="Render a preview after every change, so you can play and compare versions"/>
+
+        <!-- Ask Booth -->
+        <TextBlock Classes="eyebrow" Text="ASK BOOTH · AI PROVIDER" Margin="0,14,0,0"/>
+        <ComboBox Classes="form" ItemsSource="{Binding Providers}" SelectedItem="{Binding SettingsProvider}" HorizontalAlignment="Stretch">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="ag:LlmProvider">
+              <TextBlock Text="{Binding Name}"/>
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <TextBlock Classes="haze" FontSize="12" Text="{Binding ProviderHelp}" TextWrapping="Wrap"/>
+        <TextBox Text="{Binding SettingsBaseUrl}" Watermark="Base URL, e.g. https://my-server/v1" IsVisible="{Binding ProviderIsCustom}"/>
+        <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding ProviderNeedsKey}">
+          <TextBox Text="{Binding SettingsApiKey}" PasswordChar="•" Watermark="{Binding KeyWatermark}"/>
+          <Button Grid.Column="1" Classes="md" Margin="10,0,0,0" Content="Forget key" Command="{Binding ForgetKeyCommand}"/>
+        </Grid>
+        <Grid ColumnDefinitions="*,Auto">
+          <AutoCompleteBox Text="{Binding SettingsModel}" ItemsSource="{Binding ModelChoices}" Watermark="Model" FilterMode="Contains" MinimumPrefixLength="0"/>
+          <Button Grid.Column="1" Classes="md" Margin="10,0,0,0" Content="Load models" Command="{Binding LoadModelsCommand}"/>
+        </Grid>
+        <TextBlock Classes="haze" FontSize="12" Text="{Binding ModelsNote}" TextWrapping="Wrap"/>
+        <TextBlock Classes="haze" FontSize="12" TextWrapping="Wrap"
+                   Text="Keys are encrypted for your Windows account (DPAPI) and only sent to the provider you pick."/>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>
