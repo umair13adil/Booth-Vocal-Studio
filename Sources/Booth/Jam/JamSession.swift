@@ -167,7 +167,7 @@ extension Studio {
                                 drumStyle: setup.drumStyle, kit: setup.kit)
             a.customChords = kept.map { $0.chord ?? Chord(degree: 0, quality: key.minor ? .min : .maj) }
             a.strings = kept.contains { !$0.notes(.pad).isEmpty }
-            var s = Song(title: title.isEmpty ? name : title, vibe: "Live jam in \(key.longName)", folder: folder.path,
+            let s = Song(title: title.isEmpty ? name : title, vibe: "Live jam in \(key.longName)", folder: folder.path,
                          sessionName: name, arrangement: a, vocal: VocalSound.preset(setup.genre == .lofi ? "Lo-fi intimate" : "Clean"))
             self.song = s
             self.steps = []
