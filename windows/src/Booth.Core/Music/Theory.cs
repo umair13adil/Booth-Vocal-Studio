@@ -17,10 +17,10 @@ public enum DrumStyle { Lazy, Straight, Busy, Halftime, Afro }
 public enum DrumKit { Dusty = 0, EightOhEight = 1, Tight = 2, Brushed = 3 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum Quality { Maj, Min, Maj7, Min7, Dom7, Sus2 }
+public enum Quality { Maj, Min, Maj7, Min7, Dom7, Sus2, Sus4, Dim }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum SectionKind { Intro, Verse, Chorus, Outro }
+public enum SectionKind { Intro, Verse, Chorus, Outro, Bridge }
 
 public static class GenreInfo
 {
@@ -87,12 +87,14 @@ public static class GenreInfo
         Quality.Maj7 => [0, 4, 7, 11],
         Quality.Min7 => [0, 3, 7, 10],
         Quality.Dom7 => [0, 4, 7, 10],
+        Quality.Sus4 => [0, 5, 7],
+        Quality.Dim => [0, 3, 6],
         _ => [0, 2, 7],
     };
 
     public static string Suffix(this Quality q) => q switch
     {
-        Quality.Maj => "", Quality.Min => "m", Quality.Maj7 => "maj7", Quality.Min7 => "m7", Quality.Dom7 => "7", _ => "sus2",
+        Quality.Maj => "", Quality.Min => "m", Quality.Maj7 => "maj7", Quality.Min7 => "m7", Quality.Dom7 => "7", Quality.Sus4 => "sus4", Quality.Dim => "dim", _ => "sus2",
     };
 }
 
@@ -164,9 +166,70 @@ public static class Progressions
     ];
 }
 
-public sealed record Section(string Name, int StartBar, int Bars, SectionKind Kind)
+public sealed record Section(string Name, int StartBar, int Bars, SectionKind Kind, SectionCues? Cues = null)
 {
     [JsonIgnore] public int EndBar => StartBar + Bars;   // exclusive
+    /// Chorus and bridge play with full energy.
+    [JsonIgnore] public bool IsBig => Kind is SectionKind.Chorus or SectionKind.Bridge;
+}
+
+/// A line the singer sings, placed at a bar of its section (1-based).
+public sealed record LyricCue(int Bar, string Text, string? Hint = null);
+
+/// What a song sheet asks of one section, in bars of that section (1-based).
+public sealed record SectionCues
+{
+    public int? BassFromBar { get; init; }
+    public int? DrumsFromBar { get; init; }
+    /// The first N bars keep only kick and snare (no hats or percussion).
+    public int SparseDrumBars { get; init; }
+    /// In the last bar the band stops on this beat (the singer holds the note).
+    public double? DropOutBeat { get; init; }
+    /// The last bar is one held chord.
+    public bool SustainEnd { get; init; }
+    public bool Lift { get; init; }
+    public List<LyricCue> Lines { get; init; } = [];
+    public List<string> Notes { get; init; } = [];
+
+    public bool Equals(SectionCues? o) =>
+        o is not null && BassFromBar == o.BassFromBar && DrumsFromBar == o.DrumsFromBar && SparseDrumBars == o.SparseDrumBars &&
+        DropOutBeat == o.DropOutBeat && SustainEnd == o.SustainEnd && Lift == o.Lift &&
+        Lines.SequenceEqual(o.Lines) && Notes.SequenceEqual(o.Notes);
+
+    public override int GetHashCode() => HashCode.Combine(BassFromBar, DrumsFromBar, SparseDrumBars, DropOutBeat, SustainEnd, Lift, Lines.Count);
+}
+
+[JsonConverter(typeof(JsonStringEnumConverter))]
+public enum Backbeat { Snare, Rim, RimInVerses }
+
+/// A drum pattern written out in a song sheet ("kick on 1 and the and of 3, snare on 2 and 4").
+public sealed record Groove
+{
+    /// Beats in the bar, 1-based.
+    public List<double> Kicks { get; init; } = [1, 3];
+    public List<double> Backbeats { get; init; } = [2, 4];
+    public Backbeat Backbeat { get; init; } = Backbeat.Snare;
+    /// Quiet ghost notes on the 16ths (tabla or shaker feel).
+    public bool Ghost16 { get; init; }
+    public string? Percussion { get; init; }
+
+    [JsonIgnore]
+    public string Summary
+    {
+        get
+        {
+            static string B(IEnumerable<double> b) => string.Join(" ", b.Select(x => x == Math.Round(x) ? $"{(int)x}" : $"{(int)x}&"));
+            var s = $"Kick {B(Kicks)} · {(Backbeat == Backbeat.Snare ? "snare" : Backbeat == Backbeat.Rim ? "rimshot" : "rim/snare")} {B(Backbeats)}";
+            if (Ghost16) s += $" · {Percussion ?? "ghost"} 16ths";
+            return s;
+        }
+    }
+
+    public bool Equals(Groove? o) =>
+        o is not null && Kicks.SequenceEqual(o.Kicks) && Backbeats.SequenceEqual(o.Backbeats) && Backbeat == o.Backbeat &&
+        Ghost16 == o.Ghost16 && Percussion == o.Percussion;
+
+    public override int GetHashCode() => HashCode.Combine(Kicks.Count, Backbeats.Count, Backbeat, Ghost16);
 }
 
 public static class SongForm
@@ -206,6 +269,8 @@ public sealed record Arrangement
     public bool Stripped { get; init; }
     public double? Tempo { get; init; }
     public List<Chord>? CustomChords { get; init; }
+    /// A drum pattern from a song sheet; replaces the drum style when set.
+    public Groove? Groove { get; init; }
 
     public static Arrangement For(Genre genre, MusicalKey key, int bpm) => new()
     {
@@ -246,7 +311,7 @@ public sealed record Arrangement
         Sections.SequenceEqual(other.Sections) && ProgressionVariant == other.ProgressionVariant &&
         ChorusLift == other.ChorusLift && DrumStyle == other.DrumStyle && Kit == other.Kit &&
         Swing == other.Swing && Feel == other.Feel && Fills == other.Fills && Strings == other.Strings &&
-        Stripped == other.Stripped && Tempo == other.Tempo &&
+        Stripped == other.Stripped && Tempo == other.Tempo && Equals(Groove, other.Groove) &&
         (CustomChords ?? []).SequenceEqual(other.CustomChords ?? []);
 
     public override int GetHashCode() => HashCode.Combine(Key, Bpm, Genre, ProgressionVariant, Kit, DrumStyle);
@@ -312,7 +377,7 @@ public static class Arranger
             var chord = chords[i];
             var bar = i + 1;
             var sec = SectionAt(bar, a);
-            var energy = sec.Kind == SectionKind.Chorus ? 1.0 : sec.Kind == SectionKind.Verse ? 0.75 : 0.6;
+            var energy = sec.IsBig ? 1.0 : sec.Kind == SectionKind.Verse ? 0.75 : 0.6;
             var vel = (int)(70 * energy + 20);
             var notes = Voicing(chord, a.Key);
             var human = a.Feel * 0.03;
@@ -347,7 +412,7 @@ public static class Arranger
                     break;
             }
         }
-        return ev;
+        return Shape(ev, a, Part.Keys);
     }
 
     public static List<NoteEvent> Bass(Arrangement a)
@@ -358,11 +423,13 @@ public static class Arranger
         {
             var bar = i + 1;
             var sec = SectionAt(bar, a);
-            if (sec.Kind == SectionKind.Intro) continue;
+            var inSection = bar - sec.StartBar + 1;
+            if (sec.Cues?.BassFromBar is { } from) { if (inSection < from) continue; }
+            else if (sec.Kind == SectionKind.Intro) continue;
             var root = 36 + chords[i].RootIn(a.Key);
             if (root > 43) root -= 12;
             var fifth = root + 7;
-            var vel = sec.Kind == SectionKind.Chorus ? 100 : 88;
+            var vel = sec.IsBig ? 100 : 88;
             switch (a.Genre)
             {
                 case Genre.Lofi:
@@ -386,7 +453,7 @@ public static class Arranger
                     break;
             }
         }
-        return a.Stripped ? ev.Where(e => e.Beat == 1).ToList() : ev;
+        return Shape(a.Stripped ? ev.Where(e => e.Beat == 1).ToList() : ev, a, Part.Bass);
     }
 
     public const int Kick = 36, Rim = 37, Snare = 38, Clap = 39, ClosedHat = 42, OpenHat = 46, Crash = 49;
@@ -406,13 +473,21 @@ public static class Arranger
         {
             var sec = SectionAt(bar, a);
             var lastOfSection = bar == sec.EndBar - 1;
-            var chorus = sec.Kind == SectionKind.Chorus;
-            if (sec.Kind == SectionKind.Intro)
+            var chorus = sec.IsBig;
+            var inSection = bar - sec.StartBar + 1;
+            var drumsFrom = sec.Cues?.DrumsFromBar;
+            var waiting = drumsFrom is { } f && inSection < f;
+            if (waiting || (sec.Kind == SectionKind.Intro && drumsFrom is null))
             {
-                for (var k = 0; k < 4; k++) Hit(bar, 1 + k, ClosedHat, 55);
-                if (bar == sec.EndBar - 1) { Hit(bar, 4, Snare, 70); Hit(bar, 4.5, Snare, 80); }
+                // soft hats so the singer hears the time
+                if (sec.Kind == SectionKind.Intro || !waiting)
+                {
+                    for (var k = 0; k < 4; k++) Hit(bar, 1 + k, ClosedHat, 55);
+                    if (bar == sec.EndBar - 1) { Hit(bar, 4, Snare, 70); Hit(bar, 4.5, Snare, 80); }
+                }
                 continue;
             }
+            var barStart = ev.Count;
             if (a.Stripped && !chorus)
             {
                 Hit(bar, 1, Kick, 80); Hit(bar, 3, Rim, 60);
@@ -420,6 +495,24 @@ public static class Arranger
             }
             if (bar == sec.StartBar && chorus) Hit(bar, 1, Crash, 100);
             var swingOffset = 0.5 + 0.17 * a.Swing;
+            if (a.Groove is { } g)
+            {
+                for (var i = 0; i < g.Kicks.Count; i++) Hit(bar, g.Kicks[i], Kick, i == 0 ? 104 : 90);
+                var useRim = g.Backbeat == Backbeat.Rim || (g.Backbeat == Backbeat.RimInVerses && !chorus);
+                foreach (var b in g.Backbeats) Hit(bar, b, useRim ? Rim : Snare, useRim ? 90 : 100);
+                for (var k = 0; k < 8; k++)
+                    Hit(bar, 1 + k * 0.5 + (k % 2 == 1 ? swingOffset - 0.5 : 0), ClosedHat, k % 2 == 0 ? 70 : 52);
+                if (g.Ghost16)
+                {
+                    // tabla / shaker ghost notes on the "e" and "a" of each beat
+                    for (var k = 0; k < 4; k++)
+                    {
+                        Hit(bar, 1.25 + k, k % 2 == 0 ? ClosedHat : Rim, 34);
+                        Hit(bar, 1.75 + k + (swingOffset - 0.5) * 0.5, Rim, 38);
+                    }
+                }
+            }
+            else
             switch (a.DrumStyle)
             {
                 case DrumStyle.Lazy:
@@ -455,8 +548,15 @@ public static class Arranger
                 var n = a.Fills > 0.6 ? 4 : 2;
                 for (var k = 0; k < n; k++) Hit(bar, 4 + k * (1.0 / n), Toms[k % Toms.Length], 90);
             }
+            // "strip back the hats": only kick and snare in the first bars of the section
+            if (inSection <= (sec.Cues?.SparseDrumBars ?? 0))
+            {
+                var kept = ev.Skip(barStart).Where(e => e.Note is not (ClosedHat or 44 or OpenHat) && !(e.Note == Rim && e.Velocity < 50)).ToList();
+                ev.RemoveRange(barStart, ev.Count - barStart);
+                ev.AddRange(kept);
+            }
         }
-        return ev;
+        return Shape(ev, a, Part.Drums);
     }
 
     public static List<NoteEvent> Pad(Arrangement a)
@@ -467,11 +567,62 @@ public static class Arranger
         for (var i = 0; i < chords.Length; i++)
         {
             var bar = i + 1;
-            if (SectionAt(bar, a).Kind != SectionKind.Chorus) continue;
+            if (!SectionAt(bar, a).IsBig) continue;
             var v = Voicing(chords[i], a.Key, 60);
             for (var j = 0; j < v.Length; j++) ev.Add(new NoteEvent(bar, 1, v[j], 62 - j * 3, 3.95));
         }
-        return ev;
+        return Shape(ev, a, Part.Pad);
+    }
+
+    public enum Part { Keys, Bass, Drums, Pad }
+
+    /// Applies song-sheet cues that touch every part: the band dropping out under a held note,
+    /// and a last bar that is one sustained chord.
+    public static List<NoteEvent> Shape(List<NoteEvent> ev, Arrangement a, Part part)
+    {
+        if (!a.Sections.Any(s => s.Cues is not null)) return ev;
+        var output = new List<NoteEvent>();
+        foreach (var e in ev)
+        {
+            var sec = SectionAt(e.Bar, a);
+            if (sec.Cues is not { } c || e.Bar != sec.EndBar - 1) { output.Add(e); continue; }
+            if (c.SustainEnd) continue;
+            if (c.DropOutBeat is { } b)
+            {
+                if (e.Beat >= b - 0.01) continue;
+                output.Add(new NoteEvent(e.Bar, e.Beat, e.Note, e.Velocity, Math.Min(e.Length, b - e.Beat)));
+                continue;
+            }
+            output.Add(e);
+        }
+        var chords = a.ChordPerBar;
+        foreach (var sec in a.Sections.Where(s => s.Cues?.SustainEnd == true))
+        {
+            var bar = sec.EndBar - 1;
+            if (bar < 1 || bar > chords.Length) continue;
+            var chord = chords[bar - 1];
+            switch (part)
+            {
+                case Part.Keys:
+                    var v = Voicing(chord, a.Key);
+                    for (var j = 0; j < v.Length; j++) output.Add(new NoteEvent(bar, 1 + j * 0.03, v[j], 84 - j * 4, 3.9));
+                    break;
+                case Part.Pad when a.Strings:
+                    var p = Voicing(chord, a.Key, 60);
+                    for (var j = 0; j < p.Length; j++) output.Add(new NoteEvent(bar, 1, p[j], 60 - j * 3, 3.95));
+                    break;
+                case Part.Bass:
+                    var root = 36 + chord.RootIn(a.Key);
+                    if (root > 43) root -= 12;
+                    output.Add(new NoteEvent(bar, 1, root, 92, 3.9));
+                    break;
+                case Part.Drums:
+                    output.Add(new NoteEvent(bar, 1, Kick, 100, 0.1));
+                    output.Add(new NoteEvent(bar, 1, Crash, 92, 0.1));
+                    break;
+            }
+        }
+        return output;
     }
 
     /// Guide click: rim on every beat, accent (clap) on beat 1.
