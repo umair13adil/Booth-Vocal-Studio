@@ -64,6 +64,39 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
         return song;
     }
 
+    /// Start screen, song sheet → a song with the whole band already playing the sheet. The guide the singer
+    /// hears while recording is the full band (plus the click).
+    public async Task<Song> StartFromSheetAsync(SheetPlan plan, TempoOption tempo, string title, string sheetText, CancellationToken ct = default)
+    {
+        Directory.CreateDirectory(LibraryRoot);
+        var songTitle = string.IsNullOrWhiteSpace(title) ? plan.SuggestedTitle : title.Trim();
+        var name = Library.Slug(songTitle, LibraryRoot);
+        var a = plan.ArrangementFor(tempo);
+        var song = new Song
+        {
+            Title = songTitle,
+            Vibe = "From a song sheet" + (tempo.Label.Length > 0 ? $" · {tempo.Label}" : ""),
+            Lyrics = plan.LyricsText,
+            Sheet = sheetText,
+            Folder = Path.Combine(LibraryRoot, name),
+            SessionName = name,
+            Engine = Engine.Id,
+            Arrangement = a,
+            Vocal = VocalSound.Preset(tempo.Genre == Genre.Lofi ? "Lo-fi intimate" : "Clean"),
+        };
+        song.Lanes.Add(new Lane { Role = LaneRole.Vocal, Sound = "Mic take" });
+        song.Lanes.Add(new Lane { Role = LaneRole.Click, Sound = "Click", LevelDb = -14 });
+        song.Lanes.Add(new Lane { Role = LaneRole.Keys, Sound = plan.KeysSound, LevelDb = -6 });
+        song.Lanes.Add(new Lane { Role = LaneRole.Bass, Sound = "Warm sub", LevelDb = -7 });
+        song.Lanes.Add(new Lane { Role = LaneRole.Drums, Sound = a.Kit.Name(), LevelDb = -5 });
+        Directory.CreateDirectory(song.Folder);
+        Library.Save(song);
+        Log.Step("song_sheet", $"{plan.Key.LongName} · {tempo.Bpm} BPM · {plan.Sections.Count} sections · {plan.TotalBars} bars");
+        await RenderGuideAsync(song, ct);
+        Library.Save(song);
+        return song;
+    }
+
     public static string GuideFile(Song s) => Path.Combine(BoothFolder(s), "guide.wav");
 
     /// The backing the singer hears while recording: the click and guide chords (plus the band, once built).

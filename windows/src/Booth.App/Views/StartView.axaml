@@ -61,6 +61,7 @@
         <TextBox Text="{Binding NewTitle}" FontSize="24" FontFamily="{StaticResource Display}" FontWeight="SemiBold" Height="64" Padding="16,0"
                  VerticalContentAlignment="Center" Watermark="Name your song"/>
 
+        <StackPanel IsVisible="{Binding NotSheetMode}">
         <TextBlock Classes="eyebrow" Text="THE VIBE" Margin="0,26,0,10"/>
         <TextBox Text="{Binding NewVibe}" FontSize="17" Height="116" Padding="18,14" TextWrapping="Wrap" AcceptsReturn="True"
                  Watermark="e.g. Mellow lo-fi for a rainy night. Soft piano, lazy drums."/>
@@ -101,6 +102,7 @@
             </Border>
           </StackPanel>
         </Grid>
+        </StackPanel>
 
         <TextBlock Classes="eyebrow" Text="HOW DO YOU WANT TO START?" Margin="0,30,0,12"/>
         <ItemsControl ItemsSource="{Binding StartModes}">
@@ -121,6 +123,56 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+
+        <!-- From a song sheet: paste, and see what Booth read before it builds anything -->
+        <StackPanel IsVisible="{Binding SheetMode}" Spacing="12" Margin="0,0,16,18">
+          <TextBlock Classes="eyebrow" Text="YOUR SONG SHEET"/>
+          <TextBox Text="{Binding SheetText}" AcceptsReturn="True" TextWrapping="Wrap" Height="220" Padding="16,12" FontSize="13"
+                   FontFamily="{StaticResource Mono}" VerticalContentAlignment="Top"
+                   Watermark="Paste the whole sheet: Key, Tempo, Rhythm Feel, then sections like [Intro — 8 Bars] with chord rows | Dm | Bb | Gm | A7 |"/>
+          <TextBlock Classes="coral" FontSize="14" Text="{Binding SheetError}" TextWrapping="Wrap" IsVisible="{Binding HasSheetError}"/>
+          <Border Classes="card" Padding="20" IsVisible="{Binding HasSheetPlan}">
+            <StackPanel Spacing="12">
+              <StackPanel Orientation="Horizontal" Spacing="12">
+                <TextBlock Classes="eyebrow lilac" Text="BOOTH READ" VerticalAlignment="Center"/>
+                <TextBlock Classes="mono" FontSize="14" Text="{Binding SheetHeadline}" VerticalAlignment="Center"/>
+              </StackPanel>
+              <ItemsControl ItemsSource="{Binding TempoChips}">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="app:TempoChoice">
+                    <Button Classes="md" Classes.on="{Binding IsSelected}" Margin="0,0,10,0" FontSize="14" Content="{Binding Title}"
+                            ToolTip.Tip="{Binding Value.Label}"
+                            Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickTempoCommand}" CommandParameter="{Binding}"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <TextBlock Classes="mist" FontSize="14" Text="{Binding SheetGroove}"/>
+              <TextBlock Classes="mist" FontSize="14" Text="{Binding SheetKeys}"/>
+              <ItemsControl ItemsSource="{Binding SheetRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="app:SheetRow">
+                    <Grid ColumnDefinitions="220,36,*,Auto" Margin="0,0,0,6">
+                      <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Medium" TextTrimming="CharacterEllipsis"
+                                 Foreground="{Binding Big, Converter={x:Static app:Converters.BigSection}}"/>
+                      <TextBlock Grid.Column="1" Classes="mono haze" FontSize="13" Text="{Binding Bars}"/>
+                      <TextBlock Grid.Column="2" Classes="mono" FontSize="13" Text="{Binding Chords}" TextTrimming="CharacterEllipsis"/>
+                      <TextBlock Grid.Column="3" Classes="haze" FontSize="12" Text="{Binding Cues}" Margin="12,0,0,0"/>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <ItemsControl ItemsSource="{Binding SheetNotes}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="x:String">
+                    <TextBlock Classes="haze" FontSize="13" Text="{Binding}" TextWrapping="Wrap" Margin="0,0,0,4"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <TextBlock Classes="haze" FontSize="13" Text="{Binding SheetBandLine}"/>
+        </StackPanel>
 
         <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,8,0,0">
           <Button Classes="primary" Height="52" Padding="28,0" Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}">

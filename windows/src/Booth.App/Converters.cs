@@ -16,5 +16,9 @@ public static class Converters
     public static readonly IValueConverter OnDot = new FuncValueConverter<bool, IBrush>(b => b ? Coral : Line);
     public static readonly IValueConverter Thick = new FuncValueConverter<bool, Avalonia.Thickness>(b => new(b ? 2 : 0));
     /// A take's "% in key", mint when it's good.
+    /// Chorus and bridge rows of a song sheet in lilac.
+    public static readonly IValueConverter BigSection = new FuncValueConverter<bool, IBrush>(b => b ? new SolidColorBrush(Color.Parse("#B9A8FF")) : new SolidColorBrush(Color.Parse("#F4F1EC")));
+    /// Done checks in mint.
+    public static readonly IValueConverter Done = new FuncValueConverter<bool, IBrush>(b => b ? Mint : new SolidColorBrush(Color.Parse("#25212A")));
     public static readonly IValueConverter GoodScore = new FuncValueConverter<bool, IBrush>(b => b ? Mint : Haze);
 }

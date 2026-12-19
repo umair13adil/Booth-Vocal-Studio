@@ -64,6 +64,7 @@ struct RootView: View {
             BoothColor.black.ignoresSafeArea()
             switch studio.screen {
             case .start: StartView()
+            case .soundcheck: SoundCheckView()
             case .record: RecordView()
             case .studio: StudioView()
             case .guide: GuideView()

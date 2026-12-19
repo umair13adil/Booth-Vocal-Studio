@@ -41,6 +41,24 @@ Booth is for people who can sing but don't want to learn a DAW. You describe the
 | **4. Shape it** | One-tap changes like *More upbeat*, *Chorus lift*, *Add strings* or *Warmer*, or just ask Booth in plain words. Every change is a new version you can compare and undo. |
 | **5. Master & export** | A glue compressor on the master bus, normalized to −1 dB, exported as WAV and M4A. |
 
+### Or start from a song sheet
+
+Ask Gemini, ChatGPT or Claude for a song sheet (key, tempo, rhythm feel, and sections with one chord per bar and where each lyric line goes), then pick **From a song sheet** and paste it. Booth shows what it read before it builds anything: the key, the tempo choices, the drum groove and every section with its chords. It understands sheets like this:
+
+```
+Key: D Minor (Aeolian)
+Tempo: 84 BPM (Chill Lo-Fi) or 92 BPM (Mid-Tempo Indie Groove)
+Rhythm Feel: Kick on Beat 1 & the "and" of Beat 3; Snare/Rimshot on Beats 2 & 4; ghost notes on 16ths.
+[Intro — 8 Bars]
+| Dm | Bb | Gm | A7 | (x2)
+Instrumentation: Soft electric piano. Bring in bass on bar 5.
+[Hook — 8 Bars]
+| Dm | Dm | Bb | Bb |
+Line 1 ("Dil-e-nadaan..." — start singing on Beat 1)
+```
+
+The band follows the sheet's cues: the kick and snare pattern, ghost notes, bass coming in on a given bar, hats stripped back for the first bars of a verse, the band dropping out under a held note, and a sustained last chord. Then a **sound check** (mic level, headphones, your first note) takes you straight into recording, with the lyric line to sing now and the next one shown bar by bar.
+
 ### Or sing it your way first
 
 Already hear the song in your head? Pick **Sing it raw**, **Use a vocal I have** or **Sing over a song**. You record (or bring in) an unmastered vocal with no click and no chords, and Booth takes it from there one step at a time. In each step one of Booth's five roles offers a few options. Every option has a **Preview** that renders your own song with that choice applied, and you **keep** it or **skip** the step. The checklist on the right shows what the finished track still needs.
