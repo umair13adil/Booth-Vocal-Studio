@@ -1,0 +1,357 @@
+using System.Text.Json;
+using Booth.Core.Audio;
+using Booth.Core.Engine;
+using Booth.Core.Model;
+using Booth.Core.Music;
+
+namespace Booth.Core.FLStudio;
+
+/// Where one Booth lane plays in FL Studio.
+public sealed record FlSource(string Template, string Channel);
+
+/// Which FL Studio stock templates and channels Booth uses for each genre, lane and drum kit.
+/// Every list is tried in order; the first template and channel that exist on this machine win.
+/// Users can pin their own in %APPDATA%\Booth\fl-kit.json, e.g. { "keys": "My Template/Rhodes" }.
+public sealed class FlKit
+{
+    public Dictionary<Genre, string[]> BaseTemplates { get; init; } = new()
+    {
+        [Genre.Lofi] = ["Chillout", "Chillout-Ambient", "Basic"],
+        [Genre.Acoustic] = ["Chillout", "Basic"],
+        [Genre.Rnb] = ["HipHop-Trap", "Chillout", "Basic"],
+        [Genre.Ballad] = ["Chillout", "Chillout-Ambient", "Basic"],
+        [Genre.Afrobeats] = ["HipHop-Trap", "EDM-House", "Basic"],
+    };
+
+    public Dictionary<LaneRole, string[]> ChannelNames { get; init; } = new()
+    {
+        [LaneRole.Keys] = ["Piano", "Grand Piano", "Keys", "E-Piano", "Electric Piano", "Rhodes", "FL Keys", "Pluck"],
+        [LaneRole.Bass] = ["Bass", "Bass 1", "Sub", "Sub 1", "Sub Bass", "808", "Moog Bass"],
+        [LaneRole.Pad] = ["Strings", "Pad", "Pad 1", "Choir", "Pad 2"],
+    };
+
+    /// Templates to borrow an instrument from when the song's own template lacks it.
+    public string[] DonorTemplates { get; init; } =
+        ["Chillout", "HipHop-Trap", "Chillout-Ambient", "EDM-House", "Funk", "Jazz", "Create a chord progression", "Basic"];
+
+    /// Drum kit -> templates whose drums give that sound (an FPC "Drums" channel, or single-hit samplers).
+    public Dictionary<DrumKit, string[]> KitTemplates { get; init; } = new()
+    {
+        [DrumKit.Dusty] = ["Chillout", "Chillout-Ambient", "Basic"],
+        [DrumKit.EightOhEight] = ["HipHop-Trap", "Trap", "Basic"],
+        [DrumKit.Tight] = ["EDM-House", "Funk", "Basic"],
+        [DrumKit.Brushed] = ["Jazz", "Funk", "Chillout", "Basic"],
+    };
+
+    /// Single-hit sampler names per General MIDI drum note, used when a kit has no FPC.
+    public Dictionary<int, string[]> DrumPieces { get; init; } = new()
+    {
+        [Arranger.Kick] = ["Kick", "808 Kick", "BD"],
+        [Arranger.Snare] = ["Snare", "808 Snare", "SD"],
+        [Arranger.Clap] = ["Clap", "808 Clap"],
+        [Arranger.Rim] = ["Rim", "Rimshot", "Snap", "Perc"],
+        [Arranger.ClosedHat] = ["Hi-Hats", "HiHat", "Hihat", "Hat", "808 HiHat", "Closed"],
+        [Arranger.OpenHat] = ["Open Hat", "OpenHat", "Open"],
+        [Arranger.Crash] = ["Crash", "Cymbal", "Ride"],
+        [50] = ["Tom", "Hi Tom"], [47] = ["Tom", "Mid Tom"], [45] = ["Tom", "Low Tom"], [43] = ["Tom", "Floor Tom"],
+    };
+
+    /// Where a missing drum piece falls back to.
+    public static readonly Dictionary<int, int[]> DrumFallback = new()
+    {
+        [Arranger.Rim] = [Arranger.Clap, Arranger.Snare],
+        [Arranger.Clap] = [Arranger.Snare],
+        [Arranger.Snare] = [Arranger.Clap],
+        [Arranger.OpenHat] = [Arranger.ClosedHat],
+        [Arranger.Crash] = [Arranger.OpenHat, Arranger.ClosedHat],
+        [50] = [Arranger.Snare], [47] = [Arranger.Snare], [45] = [Arranger.Snare], [43] = [Arranger.Kick],
+    };
+
+    /// User pins, role name -> "Template/Channel".
+    public Dictionary<string, string> Pins { get; init; } = [];
+
+    public static FlKit LoadOrDefault(string? file)
+    {
+        var kit = new FlKit();
+        if (file is null || !File.Exists(file)) return kit;
+        try
+        {
+            var pins = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file)) ?? [];
+            return new FlKit { Pins = new Dictionary<string, string>(pins, StringComparer.OrdinalIgnoreCase) };
+        }
+        catch (JsonException) { return kit; }
+    }
+}
+
+/// Booth's FL Studio engine. FL Studio's own scripting can't add instruments, place playlist clips or render,
+/// so Booth writes the .flp itself from FL's stock templates and renders it with FL64.exe /R.
+/// The result opens in FL Studio with every channel, pattern and playlist clip editable.
+public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudioEngine
+{
+    public string Id => "flstudio";
+    public string DisplayName => "FL Studio";
+
+    public EngineFeatures Features { get; } = new(
+        LiveTransport: false, LoadsPlugins: false, HeadlessRender: true,
+        Notes: "Booth writes the FL Studio project file and renders with FL Studio's command line. "
+             + "Booth records and shapes your vocal itself; FL Studio must be closed while Booth renders.");
+
+    public FlStudioInstall Install => install;
+
+    public Task<EngineCheck> CheckAsync(CancellationToken ct = default)
+    {
+        var details = new List<string>();
+        var exe = install.FindExe();
+        if (exe is null)
+            return Task.FromResult(new EngineCheck(false, "FL Studio not found", ["Install FL Studio 20.7 or newer, or set FL64.exe in Settings."]));
+        details.Add($"FL Studio: {exe}");
+        var templates = install.Templates();
+        details.Add($"{templates.Count} templates in {string.Join("; ", install.TemplateDirs())}");
+        if (templates.Count == 0)
+            return Task.FromResult(new EngineCheck(false, "No FL Studio templates found", details));
+        if (FlStudioInstall.IsRunning()) details.Add("FL Studio is open: close it before Booth renders.");
+        return Task.FromResult(new EngineCheck(true, "FL Studio ready", details));
+    }
+
+    public static string ProjectFolder(Song song) => Path.Combine(song.Folder, "FL Studio");
+    public static string ProjectFile(Song song) => Path.Combine(ProjectFolder(song), song.SessionName + ".flp");
+
+    public Task<string> SyncAsync(Song song, SongMix mix, IStepLog log, CancellationToken ct = default)
+    {
+        var project = Build(mix, log, out _);
+        Directory.CreateDirectory(ProjectFolder(song));
+        var file = ProjectFile(song);
+        project.Save(file);
+        log.Step("flp_write", $"{Path.GetFileName(file)} · {mix.Lanes.Count(l => !l.Muted)} parts · {mix.Arrangement.ExactBpm:0.##} BPM");
+        return Task.FromResult(file);
+    }
+
+    public async Task<string> RenderAsync(Song song, string outputWav, IStepLog log, CancellationToken ct = default)
+    {
+        var file = ProjectFile(song);
+        var wav = await install.RenderAsync(file, "wav", ct: ct);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputWav))!);
+        File.Copy(wav, outputWav, overwrite: true);
+        log.Step("fl_render", $"FL64 /R → {Path.GetFileName(outputWav)}");
+        return outputWav;
+    }
+
+    public Task OpenInDawAsync(Song song, CancellationToken ct = default)
+    {
+        var file = ProjectFile(song);
+        if (!File.Exists(file)) throw new FileNotFoundException("Build the song first", file);
+        install.Open(file);
+        return Task.CompletedTask;
+    }
+
+    // ---------- building the project ----------
+
+    readonly Dictionary<string, FlpProject> cache = new(StringComparer.OrdinalIgnoreCase);
+
+    FlpProject? LoadTemplate(string name)
+    {
+        if (cache.TryGetValue(name, out var p)) return p;
+        var t = install.FindTemplate(name);
+        if (t is null) return null;
+        try { p = FlpProject.Load(t.Path); }
+        catch (FlpException) { return null; }
+        cache[name] = p;
+        return p;
+    }
+
+    /// Resolved lane → channel wiring, for logging and tests.
+    public sealed record Wiring(string BaseTemplate, Dictionary<LaneRole, string> Lanes, Dictionary<int, (int Channel, int Key)> Drums, int? DrumFpc);
+
+    /// Builds the whole project from scratch from the genre's template.
+    public FlpProject Build(SongMix mix, IStepLog log, out Wiring wiring)
+    {
+        var a = mix.Arrangement;
+        var (baseName, proj) = PickBase(a.Genre);
+        proj = FlpProject.Parse(proj.ToBytes());   // work on a copy
+        proj.ClearPatterns();
+        proj.ClearPlaylist();
+        proj.ClearTrackNames();
+        proj.ClearMarkers();
+        proj.TempoBpm = Math.Clamp(a.ExactBpm, 10, 522);
+        proj.SetInfo(title: mix.Title, genre: a.Genre.Title(), comment: "Made with Booth");
+        proj.SetSongMode(true);
+        log.Step("flp_template", $"{baseName} · FL {proj.VersionString}");
+
+        var ppq = proj.Ppq;
+        int Ticks(double beats) => (int)Math.Round(beats * ppq);
+        var songTicks = Ticks(mix.TotalBars * 4);
+        var lanesWired = new Dictionary<LaneRole, string>();
+        var drumMap = new Dictionary<int, (int Channel, int Key)>();
+        int? fpc = null;
+        var clips = new List<FlpClip>();
+        var track = 1;
+
+        // Vocal first, on track 1: a Sampler channel playing Booth's processed take.
+        if (mix.VocalFile is { } vocal && File.Exists(vocal))
+        {
+            var donor = LoadTemplate("Basic");
+            var ch = proj.AddSampler("Booth Vocal", vocal, donor?.SamplerBlock() is null ? null : donor);
+            var seconds = WavFile.DurationSeconds(vocal);
+            var startBeats = mix.VocalOffsetSeconds / 60.0 * a.ExactBpm;
+            var lenBeats = Math.Max(1, seconds / 60.0 * a.ExactBpm);
+            if (!mix.VocalMuted)
+            {
+                var pid = proj.AddPattern([new FlpNote(Ticks(startBeats), 60, Ticks(lenBeats), ch, 100)], "Vocal");
+                clips.Add(new FlpClip(pid, track, 0, Math.Max(songTicks, Ticks(startBeats + lenBeats))));
+            }
+            proj.SetTrackName(track, "Vocal");
+            lanesWired[LaneRole.Vocal] = $"Sampler: {Path.GetFileName(vocal)}";
+            log.Step("flp_sampler", $"Vocal · {Path.GetFileName(vocal)} ({seconds:0.0} s)");
+        }
+        track++;
+
+        foreach (var lane in mix.Lanes)
+        {
+            if (lane.Role == LaneRole.Vocal) continue;
+            var gain = Math.Pow(10, (lane.LevelDb - DefaultLevel(lane.Role)) / 20.0);
+            var notes = new List<FlpNote>();
+            if (lane.Role.IsDrum())
+            {
+                if (drumMap.Count == 0 && fpc is null) (fpc, drumMap) = WireDrums(proj, a.Kit, log, lanesWired);
+                foreach (var e in lane.Notes)
+                {
+                    int ch, key;
+                    if (fpc is int f) { ch = f; key = e.Note; }
+                    else if (ResolvePiece(drumMap, e.Note) is { } piece) { ch = piece.Channel; key = piece.Key; }
+                    else continue;
+                    notes.Add(new FlpNote(Ticks(e.StartBeats), key, Math.Max(1, Ticks(e.Length)), ch, Scale(e.Velocity, gain)));
+                }
+            }
+            else
+            {
+                var ch = WireInstrument(proj, lane.Role, log, lanesWired);
+                if (ch is null) continue;
+                notes.AddRange(lane.Notes.Select(e =>
+                    new FlpNote(Ticks(e.StartBeats), e.Note, Math.Max(1, Ticks(e.Length)), ch.Value, Scale(e.Velocity, gain))));
+            }
+            if (!lane.Muted && notes.Count > 0)
+            {
+                var pid = proj.AddPattern(notes, lane.Role.TrackName());
+                clips.Add(new FlpClip(pid, track, 0, songTicks));
+                proj.SetTrackName(track, lane.Role.TrackName());
+                log.Step("flp_pattern", $"{lane.Role.TrackName()} · {notes.Count} notes");
+            }
+            track++;
+        }
+        proj.SetClips(clips);
+        wiring = new Wiring(baseName, lanesWired, drumMap, fpc);
+        return proj;
+    }
+
+    static int Scale(int velocity, double gain) => Math.Clamp((int)Math.Round(velocity * gain), 1, 127);
+
+    /// The level Booth starts each lane at. FL templates are already mixed, so Booth's level is applied
+    /// relative to this (as note velocity, since Booth can't move FL's mixer from a project file yet).
+    public static double DefaultLevel(LaneRole role) => role switch
+    {
+        LaneRole.Keys => -6, LaneRole.Bass => -7, LaneRole.Drums => -5, LaneRole.Pad => -12, LaneRole.Click => -8, _ => 0,
+    };
+
+    (string, FlpProject) PickBase(Genre genre)
+    {
+        if (kit.Pins.TryGetValue("base", out var pinned) && LoadTemplate(pinned) is { } pp) return (pinned, pp);
+        foreach (var name in kit.BaseTemplates[genre].Concat(kit.DonorTemplates))
+            if (LoadTemplate(name) is { } p && p.Channels().Count > 0) return (name, p);
+        var any = install.Templates().FirstOrDefault()
+                  ?? throw new InvalidOperationException("No FL Studio templates found. Check FL Studio's install folder in Settings.");
+        return (any.Name, FlpProject.Load(any.Path));
+    }
+
+    static bool NameMatches(FlpChannel c, string want) =>
+        c.Label.Equals(want, StringComparison.OrdinalIgnoreCase);
+
+    static FlpChannel? FindByNames(FlpProject p, IEnumerable<string> names)
+    {
+        var chans = p.Channels();
+        foreach (var n in names)
+            if (chans.FirstOrDefault(c => NameMatches(c, n)) is { } exact) return exact;
+        foreach (var n in names)
+            if (chans.FirstOrDefault(c => c.Label.Contains(n, StringComparison.OrdinalIgnoreCase)) is { } part) return part;
+        return null;
+    }
+
+    FlSource? Pin(LaneRole role) =>
+        kit.Pins.TryGetValue(role.ToString(), out var s) && s.Split('/', 2) is [var t, var c] ? new FlSource(t, c) : null;
+
+    int? WireInstrument(FlpProject proj, LaneRole role, IStepLog log, Dictionary<LaneRole, string> wired)
+    {
+        var names = kit.ChannelNames.GetValueOrDefault(role) ?? [role.TrackName()];
+        if (Pin(role) is { } pin && LoadTemplate(pin.Template) is { } pinT && FindByNames(pinT, [pin.Channel]) is { } pinC)
+        {
+            var id = proj.CopyChannelFrom(pinT, pinC, "Booth " + role.TrackName());
+            wired[role] = $"{pin.Template} / {pinC.Label}";
+            log.Step("flp_channel", $"{role.TrackName()} · {pin.Template} / {pinC}");
+            return id;
+        }
+        if (FindByNames(proj, names) is { } own)
+        {
+            wired[role] = $"template / {own.Label}";
+            log.Step("flp_channel", $"{role.TrackName()} · {own}");
+            return own.Id;
+        }
+        foreach (var t in kit.DonorTemplates)
+        {
+            if (LoadTemplate(t) is not { } donor || FindByNames(donor, names) is not { } c) continue;
+            var id = proj.CopyChannelFrom(donor, c, "Booth " + role.TrackName());
+            wired[role] = $"{t} / {c.Label}";
+            log.Step("flp_channel", $"{role.TrackName()} · {c} from {t}");
+            return id;
+        }
+        log.Step("flp_channel", $"{role.TrackName()} · no instrument found, skipped");
+        return null;
+    }
+
+    static bool IsFpc(FlpChannel c) =>
+        c.Plugin.Equals("FPC", StringComparison.OrdinalIgnoreCase) ||
+        (c.Plugin.Length > 0 && c.Label.Equals("Drums", StringComparison.OrdinalIgnoreCase));
+
+    (int?, Dictionary<int, (int, int)>) WireDrums(FlpProject proj, DrumKit drumKit, IStepLog log, Dictionary<LaneRole, string> wired)
+    {
+        var map = new Dictionary<int, (int, int)>();
+        var templates = kit.KitTemplates[drumKit];
+        if (kit.Pins.TryGetValue("drums", out var pinned)) templates = [pinned.Split('/')[0], .. templates];
+        foreach (var t in templates)
+        {
+            if (LoadTemplate(t) is not { } src) continue;
+            // An FPC plays General MIDI drum notes directly.
+            if (src.Channels().FirstOrDefault(IsFpc) is { } fpcChannel)
+            {
+                var id = proj.CopyChannelFrom(src, fpcChannel, "Booth Drums");
+                wired[LaneRole.Drums] = $"{t} / {fpcChannel.Label} (FPC)";
+                log.Step("flp_channel", $"Drums · {drumKit.Name()} = FPC from {t}");
+                return (id, map);
+            }
+            // Otherwise one Sampler per piece, each played at C5 (60).
+            var copied = new Dictionary<int, int>();   // source channel id -> new id
+            foreach (var (note, names) in kit.DrumPieces)
+            {
+                if (FindByNames(src, names) is not { } c || !string.IsNullOrEmpty(c.Plugin) && c.Sample.Length == 0) continue;
+                if (!copied.TryGetValue(c.Id, out var nid))
+                    copied[c.Id] = nid = proj.CopyChannelFrom(src, c, "Booth " + c.Label);
+                map[note] = (nid, 60);
+            }
+            if (map.ContainsKey(Arranger.Kick) && (map.ContainsKey(Arranger.Snare) || map.ContainsKey(Arranger.Clap)))
+            {
+                wired[LaneRole.Drums] = $"{t} / {string.Join(", ", copied.Keys.Select(k => src.Channels().First(c => c.Id == k).Label))}";
+                log.Step("flp_channel", $"Drums · {drumKit.Name()} = {map.Count} pieces from {t}");
+                return (null, map);
+            }
+            map.Clear();
+        }
+        log.Step("flp_channel", "Drums · no drum channels found, skipped");
+        return (null, map);
+    }
+
+    static (int Channel, int Key)? ResolvePiece(Dictionary<int, (int, int)> map, int note)
+    {
+        if (map.TryGetValue(note, out var hit)) return hit;
+        if (FlKit.DrumFallback.TryGetValue(note, out var fb))
+            foreach (var n in fb) if (map.TryGetValue(n, out var h)) return h;
+        return null;
+    }
+}

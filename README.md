@@ -86,6 +86,12 @@ All screenshots are of the real app driving a real Ardour engine.
 * **Vocal analyzer** (Swift + Accelerate) reads a take and finds where the singing is, the tempo and beat grid (onset autocorrelation, refined by fitting the grid), the key (Krumhansl key profiles over the sung pitch) and per-bar chords (a Viterbi pass that scores how well each chord matches the notes sung in each bar).
 * **Versions** are Ardour snapshots plus a rendered preview, so *Compare with v2* plays real audio and *Undo* restores the previous arrangement.
 
+## Windows and FL Studio
+
+Booth also runs on Windows, where it drives **FL Studio** (or Ardour). See [windows/README.md](windows/README.md) for how it works and exactly what FL Studio can and can't do from Booth.
+
+<p align="center"><img src="docs/screenshots/windows-studio.png" alt="Booth for Windows, Studio screen" width="900"></p>
+
 ## Requirements
 
 * macOS 14 or later, Xcode 16+ (Swift 6 toolchain)

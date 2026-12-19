@@ -1,0 +1,321 @@
+using Booth.Core.Audio;
+using Booth.Core.Engine;
+using Booth.Core.Model;
+using Booth.Core.Music;
+
+namespace Booth.Core;
+
+public enum OneTap { Upbeat, Warmer, Stripped, NewChords, Lift, Strings, Radio }
+
+public static class OneTapInfo
+{
+    public static string Title(this OneTap t) => t switch
+    {
+        OneTap.Upbeat => "More upbeat",
+        OneTap.Warmer => "Warmer",
+        OneTap.Stripped => "Stripped back",
+        OneTap.NewChords => "New chords",
+        OneTap.Lift => "Chorus lift",
+        OneTap.Strings => "Add strings",
+        _ => "Vocal: Radio",
+    };
+}
+
+/// The producer: turns singer-level intents into a song state, and has the engine (FL Studio or Ardour)
+/// make its project match. Engine-agnostic port of the Mac app's Studio.swift.
+public sealed class Producer(IStudioEngine engine, string libraryRoot)
+{
+    public IStudioEngine Engine { get; } = engine;
+    public string LibraryRoot { get; } = libraryRoot;
+    public StepLog Log { get; } = new();
+    public bool RenderPreviews { get; set; } = true;
+    public string? LastSummary { get; private set; }
+
+    public List<Song> LoadSongs() => Library.Load(LibraryRoot);
+
+    static string BoothFolder(Song s) => Path.Combine(s.Folder, "Booth");
+
+    // ---------- songs ----------
+
+    /// Start screen → a new song with keys and a click to sing to, synced to the engine and rendered as a guide.
+    public async Task<Song> StartSongAsync(string title, string vibe, Genre genre, MusicalKey key, int bpm, CancellationToken ct = default)
+    {
+        Directory.CreateDirectory(LibraryRoot);
+        var name = Library.Slug(title, LibraryRoot);
+        var v = vibe.ToLowerInvariant();
+        var arrangement = Arrangement.For(genre, key, bpm) with { ChorusLift = v.Contains("lift"), Strings = v.Contains("string") };
+        var song = new Song
+        {
+            Title = string.IsNullOrWhiteSpace(title) ? name : title.Trim(),
+            Vibe = vibe,
+            Folder = Path.Combine(LibraryRoot, name),
+            SessionName = name,
+            Engine = Engine.Id,
+            Arrangement = arrangement,
+            Vocal = VocalSound.Preset(genre == Genre.Lofi ? "Lo-fi intimate" : "Clean"),
+        };
+        song.Lanes.Add(new Lane { Role = LaneRole.Vocal, Sound = "Mic take" });
+        song.Lanes.Add(new Lane { Role = LaneRole.Click, Sound = "Click", LevelDb = -8 });
+        song.Lanes.Add(new Lane { Role = LaneRole.Keys, Sound = genre.KeysSound(), LevelDb = -6 });
+        Directory.CreateDirectory(song.Folder);
+        Library.Save(song);
+        await RenderGuideAsync(song, ct);
+        Library.Save(song);
+        return song;
+    }
+
+    public static string GuideFile(Song s) => Path.Combine(BoothFolder(s), "guide.wav");
+
+    /// The backing the singer hears while recording: the click and guide chords (plus the band, once built).
+    public async Task RenderGuideAsync(Song song, CancellationToken ct = default)
+    {
+        var mix = Mix(song, vocal: false, forGuide: true);
+        await Engine.SyncAsync(song, mix, Log, ct);
+        if (Engine.Features.HeadlessRender)
+            await Engine.RenderAsync(song, GuideFile(song), Log, ct);
+    }
+
+    // ---------- takes ----------
+
+    public string NextTakeFile(Song song)
+    {
+        var dir = Path.Combine(song.Folder, "Takes");
+        Directory.CreateDirectory(dir);
+        return Path.Combine(dir, $"Take {song.Takes.Count + 1}.wav");
+    }
+
+    public Take AddTake(Song song, string file, string note = "Recorded")
+    {
+        var take = new Take { Number = song.Takes.Count + 1, File = file, Note = note };
+        song.Takes.Add(take);
+        song.ChosenTake = take.Number;
+        Library.Save(song);
+        return take;
+    }
+
+    /// Booth's own vocal chain applied to the chosen take, at the vocal lane's level.
+    public string? ProcessedVocal(Song song)
+    {
+        var take = song.CurrentTake;
+        if (take?.File is not { } raw || !File.Exists(raw)) return null;
+        var lane = song.LaneFor(LaneRole.Vocal);
+        var v = song.Vocal;
+        var key = $"{take.Number}-{v.Tone:0.00}-{v.Smooth:0.00}-{v.Echo:0.00}-{v.Space:0.00}-{lane?.LevelDb ?? 0:0.0}-{song.Arrangement.ExactBpm:0.0}";
+        var output = Path.Combine(BoothFolder(song), "Vocal", $"vocal {key}.wav");
+        if (File.Exists(output) && File.GetLastWriteTimeUtc(output) >= File.GetLastWriteTimeUtc(raw)) return output;
+        var processed = VocalChain.Process(WavFile.Read(raw), v, new VocalChain.Options(song.Arrangement.ExactBpm, lane?.LevelDb ?? 0));
+        WavFile.Write(output, processed, 24);
+        Log.Step("vocal_chain", $"Take {take.Number} · {v.Name}");
+        return output;
+    }
+
+    // ---------- the mix the engine plays ----------
+
+    public SongMix Mix(Song song, bool vocal = true, bool forGuide = false)
+    {
+        var a = song.Arrangement;
+        var lanes = new List<MixLane>();
+        foreach (var lane in song.Lanes)
+        {
+            if (lane.Role is LaneRole.Vocal or LaneRole.Backing) continue;
+            var notes = lane.Role switch
+            {
+                LaneRole.Keys => Arranger.Keys(a),
+                LaneRole.Bass => Arranger.Bass(a),
+                LaneRole.Drums => Arranger.Drums(a),
+                LaneRole.Pad => Arranger.Pad(a),
+                LaneRole.Click => Arranger.Click(a),
+                _ => [],
+            };
+            // The guide always has the click, whatever the mix says.
+            var muted = lane.Muted && !(forGuide && lane.Role == LaneRole.Click);
+            lanes.Add(new MixLane(lane.Role, lane.Sound, notes, lane.LevelDb, muted));
+        }
+        var v = song.LaneFor(LaneRole.Vocal);
+        return new SongMix
+        {
+            Title = song.Title,
+            Arrangement = a,
+            Lanes = lanes,
+            VocalFile = vocal ? ProcessedVocal(song) : null,
+            VocalLevelDb = v?.LevelDb ?? 0,
+            VocalMuted = v?.Muted ?? false,
+        };
+    }
+
+    // ---------- build the band ----------
+
+    public async Task BuildBandAsync(Song song, CancellationToken ct = default)
+    {
+        var a = song.Arrangement;
+        Ensure(song, LaneRole.Bass, "Warm sub", -7);
+        Ensure(song, LaneRole.Drums, a.Kit.Name(), -5);
+        Ensure(song, LaneRole.Keys, a.Genre.KeysSound(), -6);
+        if (a.Strings) Ensure(song, LaneRole.Pad, "Soft strings", -12);
+        if (song.LaneFor(LaneRole.Click) is { } click) click.Muted = true;
+        song.BandBuilt = true;
+        LastSummary = $"Your band: {a.Genre.KeysSound().ToLowerInvariant()}, a warm bass and the {a.Kit.Name().ToLowerInvariant()}, around your vocal.";
+        await CommitVersionAsync(song, "first band", ct);
+    }
+
+    static void Ensure(Song song, LaneRole role, string sound, double level)
+    {
+        if (song.LaneFor(role) is { } l) { l.Muted = false; return; }
+        song.Lanes.Add(new Lane { Role = role, Sound = sound, LevelDb = level });
+    }
+
+    // ---------- changes ----------
+
+    public void SetLevel(Song song, LaneRole role, double db)
+    {
+        if (song.LaneFor(role) is { } lane) lane.LevelDb = Math.Clamp(db, -40, 6);
+    }
+
+    public void ToggleMute(Song song, LaneRole role)
+    {
+        if (song.LaneFor(role) is { } lane) lane.Muted = !lane.Muted;
+    }
+
+    public void SetVocal(Song song, VocalSound sound) => song.Vocal = sound;
+
+    public void SetDrums(Song song, DrumKit kit, DrumStyle style, double swing, double feel, double fills)
+    {
+        song.Arrangement = song.Arrangement with { Kit = kit, DrumStyle = style, Swing = swing, Feel = feel, Fills = fills };
+        if (song.LaneFor(LaneRole.Drums) is { } d) d.Sound = kit.Name();
+    }
+
+    /// Applies a one-tap change to the song state and returns what Booth says about it.
+    public string ApplyOneTap(Song song, OneTap change)
+    {
+        var a = song.Arrangement;
+        string summary;
+        switch (change)
+        {
+            case OneTap.Upbeat:
+                a = a with { DrumStyle = DrumStyle.Busy, Fills = Math.Max(a.Fills, 0.6) };
+                summary = "The drums play busier with more fills, and the bass pushes a little more.";
+                break;
+            case OneTap.Warmer:
+                song.Vocal = song.Vocal with
+                {
+                    Name = "Custom · warmer", Tone = Math.Max(0, song.Vocal.Tone - 0.2), Space = Math.Min(1, song.Vocal.Space + 0.1),
+                };
+                if (a.Kit == DrumKit.Tight) a = a with { Kit = DrumKit.Dusty };
+                summary = "Your voice is a touch darker with a little more room around it.";
+                break;
+            case OneTap.Stripped:
+                a = a with { Stripped = !a.Stripped };
+                summary = a.Stripped
+                    ? "The verses are stripped back to keys and a soft pulse; the chorus keeps the band."
+                    : "The full band is back in the verses.";
+                break;
+            case OneTap.NewChords:
+                a = a with { ProgressionVariant = (a.ProgressionVariant + 1) % Progressions.VariantCount };
+                summary = "New verse chords: " + string.Join(" ", a.ChordsFor(a.Sections[1]).Select(c => c.NameIn(a.Key))) + ".";
+                break;
+            case OneTap.Lift:
+                a = a with { ChorusLift = !a.ChorusLift };
+                summary = "The chorus now moves through " + string.Join(" ", a.ChordsFor(a.Sections[2]).Select(c => c.NameIn(a.Key))) + ".";
+                break;
+            case OneTap.Strings:
+                a = a with { Strings = !a.Strings };
+                if (a.Strings) Ensure(song, LaneRole.Pad, "Soft strings", -12);
+                else if (song.LaneFor(LaneRole.Pad) is { } pad) pad.Muted = true;
+                summary = a.Strings ? "A soft string pad comes in on the choruses." : "The string pad is out.";
+                break;
+            default:
+                song.Vocal = VocalSound.Preset("Radio");
+                summary = "Your voice has the bright, squeezed radio sound.";
+                break;
+        }
+        song.Arrangement = a;
+        if (song.LaneFor(LaneRole.Drums) is { } d) d.Sound = a.Kit.Name();
+        LastSummary = summary;
+        return summary;
+    }
+
+    public async Task<string> OneTapAsync(Song song, OneTap change, CancellationToken ct = default)
+    {
+        var summary = ApplyOneTap(song, change);
+        await CommitVersionAsync(song, change.Title().ToLowerInvariant(), ct);
+        LastSummary = summary;
+        return summary;
+    }
+
+    // ---------- versions ----------
+
+    /// Has the engine rebuild its project, renders a preview, and records a version to compare or go back to.
+    public async Task<SongVersion> CommitVersionAsync(Song song, string label, CancellationToken ct = default)
+    {
+        var n = (song.Versions.Count == 0 ? 0 : song.Versions.Max(v => v.Number)) + 1;
+        var project = await Engine.SyncAsync(song, Mix(song), Log, ct);
+        string? projectCopy = null;
+        if (File.Exists(project))
+        {
+            var dir = Path.Combine(BoothFolder(song), "Versions");
+            Directory.CreateDirectory(dir);
+            projectCopy = Path.Combine(dir, $"v{n}{Path.GetExtension(project)}");
+            File.Copy(project, projectCopy, overwrite: true);
+        }
+        string? preview = null;
+        if (RenderPreviews && Engine.Features.HeadlessRender)
+        {
+            preview = Path.Combine(song.Folder, "Booth previews", $"v{n}.wav");
+            await Engine.RenderAsync(song, preview, Log, ct);
+        }
+        var version = new SongVersion
+        {
+            Number = n, Label = label, Arrangement = song.Arrangement, Vocal = song.Vocal,
+            Levels = song.Lanes.ToDictionary(l => l.Role.ToString(), l => l.LevelDb),
+            Mutes = song.Lanes.ToDictionary(l => l.Role.ToString(), l => l.Muted),
+            Preview = preview, Project = projectCopy,
+        };
+        song.Versions.Add(version);
+        song.CurrentVersion = n;
+        Library.Save(song);
+        return version;
+    }
+
+    public async Task RestoreAsync(Song song, SongVersion v, CancellationToken ct = default)
+    {
+        song.Arrangement = v.Arrangement;
+        song.Vocal = v.Vocal;
+        foreach (var lane in song.Lanes)
+        {
+            if (v.Levels.TryGetValue(lane.Role.ToString(), out var db)) lane.LevelDb = db;
+            if (v.Mutes.TryGetValue(lane.Role.ToString(), out var m)) lane.Muted = m;
+        }
+        await Engine.SyncAsync(song, Mix(song), Log, ct);
+        song.CurrentVersion = v.Number;
+        LastSummary = $"Back to v{v.Number} ({v.Label}).";
+        Library.Save(song);
+    }
+
+    public async Task UndoAsync(Song song, CancellationToken ct = default)
+    {
+        var i = song.Versions.FindIndex(v => v.Number == song.CurrentVersion);
+        if (i > 0) await RestoreAsync(song, song.Versions[i - 1], ct);
+    }
+
+    // ---------- master & export ----------
+
+    /// Renders the whole song with the engine, then masters it in Booth (glue, tone, peaks at -1 dB).
+    public async Task<string> MasterAsync(Song song, string style, CancellationToken ct = default)
+    {
+        song.MasterStyle = style;
+        await Engine.SyncAsync(song, Mix(song), Log, ct);
+        var folder = Path.Combine(song.Folder, "Exports");
+        Directory.CreateDirectory(folder);
+        var name = $"{song.Title} v{song.CurrentVersion}";
+        var raw = Path.Combine(BoothFolder(song), "mixdown.wav");
+        await Engine.RenderAsync(song, raw, Log, ct);
+        var mastered = Mastering.Process(WavFile.Read(raw), style);
+        var output = Path.Combine(folder, name + ".wav");
+        WavFile.Write(output, mastered, 24);
+        Log.Step("master", $"{Mastering.Title(style)} → {Path.GetFileName(output)}");
+        song.Mastered = true;
+        Library.Save(song);
+        LastSummary = $"Mastered and exported {Path.GetFileName(output)}.";
+        return output;
+    }
+}

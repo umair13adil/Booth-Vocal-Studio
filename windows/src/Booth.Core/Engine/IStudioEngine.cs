@@ -1,0 +1,74 @@
+using Booth.Core.Model;
+using Booth.Core.Music;
+
+namespace Booth.Core.Engine;
+
+/// One DAW operation Booth made, shown to the singer as "Studio steps".
+public sealed record StudioStep(string Tool, string Detail);
+
+public interface IStepLog
+{
+    void Step(string tool, string detail);
+}
+
+public sealed class StepLog : IStepLog
+{
+    public event Action<StudioStep>? Added;
+    public List<StudioStep> Steps { get; } = [];
+
+    public void Step(string tool, string detail)
+    {
+        var s = new StudioStep(tool, detail);
+        Steps.Add(s);
+        Added?.Invoke(s);
+    }
+}
+
+/// One lane as the engine should play it.
+public sealed record MixLane(LaneRole Role, string Sound, IReadOnlyList<NoteEvent> Notes, double LevelDb, bool Muted);
+
+/// Everything an engine needs to make its project match the song. Booth computes it; engines don't arrange.
+public sealed record SongMix
+{
+    public required string Title { get; init; }
+    public required Arrangement Arrangement { get; init; }
+    public required IReadOnlyList<MixLane> Lanes { get; init; }
+    /// The vocal as Booth processed it (EQ, compression, echo, space already applied), or null.
+    public string? VocalFile { get; init; }
+    public double VocalLevelDb { get; init; }
+    public bool VocalMuted { get; init; }
+    /// Where the vocal starts in the song, seconds.
+    public double VocalOffsetSeconds { get; init; }
+    public int TotalBars => Arrangement.TotalBars;
+}
+
+public sealed record EngineCheck(bool Ready, string Message, IReadOnlyList<string> Details);
+
+public sealed record EngineFeatures(
+    /// The engine can play and record live while Booth controls it (Ardour). Otherwise Booth renders and plays.
+    bool LiveTransport,
+    /// The engine can load instruments and effects by id.
+    bool LoadsPlugins,
+    /// Booth can render audio without the singer touching the DAW.
+    bool HeadlessRender,
+    string Notes);
+
+/// A DAW that Booth drives. Booth keeps the song (arrangement, takes, versions) itself and tells
+/// the engine what the project must contain; the engine owns how that maps onto its own project.
+public interface IStudioEngine
+{
+    string Id { get; }
+    string DisplayName { get; }
+    EngineFeatures Features { get; }
+
+    Task<EngineCheck> CheckAsync(CancellationToken ct = default);
+
+    /// Makes the DAW project match the mix. Returns the project path (e.g. the .flp) or session name.
+    Task<string> SyncAsync(Song song, SongMix mix, IStepLog log, CancellationToken ct = default);
+
+    /// Renders the synced project to a WAV file (whole song) and returns its path.
+    Task<string> RenderAsync(Song song, string outputWav, IStepLog log, CancellationToken ct = default);
+
+    /// "Open in FL Studio" / "Open in Ardour".
+    Task OpenInDawAsync(Song song, CancellationToken ct = default);
+}
