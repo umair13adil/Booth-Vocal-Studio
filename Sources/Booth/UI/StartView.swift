@@ -139,10 +139,16 @@ struct StartView: View {
                               text: "Voice memo, WAV, M4A or MP3. Booth listens to it and walks you through the rest.",
                               selected: mode == "file").onTapGesture { mode = "file" }
                 }
+                StartCard(icon: "music.mic", title: "Jam live",
+                          text: "Just start singing. Booth's band finds your key and follows you live: chords, groove and energy. Keep the best part as a song.",
+                          selected: mode == "jam").onTapGesture { mode = "jam" }
             }
 
             HStack(spacing: 10) {
-                if mode == "band" {
+                if mode == "jam" {
+                    Text("Headphones on. The band plays inside Booth, so it can react to you bar by bar.")
+                        .font(BoothFont.body(13)).foregroundStyle(BoothColor.haze).fixedSize(horizontal: false, vertical: true)
+                } else if mode == "band" {
                     Text("Booth will add").font(BoothFont.body(13)).foregroundStyle(BoothColor.haze)
                     ForEach(["Chords", "Drums", "Bass", "Keys"], id: \.self) { t in
                         Text(t).font(BoothFont.body(13, .medium)).padding(.horizontal, 12).frame(height: 30)
@@ -156,17 +162,19 @@ struct StartView: View {
                 }
                 Spacer()
                 Button {
-                    if mode == "band" {
+                    if mode == "jam" {
+                        studio.screen = .jam
+                    } else if mode == "band" {
                         let v = strings && !vibe.lowercased().contains("string") ? vibe + " Add strings." : vibe
                         studio.startSong(title: title, vibe: v, genre: genre, key: key, bpm: bpm)
                     } else {
                         studio.startGuided(title: title, vibe: vibe, genre: genre, source: GuideSource(rawValue: mode) ?? .raw)
                     }
                 } label: {
-                    Label(mode == "file" ? "Bring in my vocal" : mode == "overSong" ? "Choose the song" : "Start singing", systemImage: "mic.fill")
+                    Label(mode == "jam" ? "Start jamming" : mode == "file" ? "Bring in my vocal" : mode == "overSong" ? "Choose the song" : "Start singing", systemImage: "mic.fill")
                 }
                 .buttonStyle(PrimaryButton())
-                .disabled(studio.busy != nil || !engine.ardourBuildFound)
+                .disabled(studio.busy != nil || (!engine.ardourBuildFound && mode != "jam"))
             }
             if !engine.ardourBuildFound {
                 Text("Booth can't find the Ardour build at \(engine.ardourRoot.path). Set its folder in Settings.")

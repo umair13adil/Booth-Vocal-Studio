@@ -295,24 +295,26 @@ enum ChordFinder {
     }
 
     /// Viterbi over bars: chords whose tones match what was sung, preferring home chords and smooth changes.
+    /// How well a chord fits the pitch-class weights `w` sung over it (higher is better), with a small bonus for home chords.
+    static func fit(_ w: [Double], _ c: Chord, key: MusicalKey) -> Double {
+        let home: Double
+        switch c.degree { case 0: home = 0.12; case 5, 7, 8, 9: home = 0.06; default: home = 0 }
+        let total = w.reduce(0, +)
+        guard total > 0 else { return home * 0.5 }
+        let iv = c.quality.intervals
+        var s = 0.0
+        for pc in 0..<12 where w[pc] > 0 {
+            let rel = ((pc - c.root(in: key)) % 12 + 12) % 12
+            if rel == 0 { s += w[pc] * 1.0 } else if rel == iv[1] { s += w[pc] * 0.9 } else if rel == 7 { s += w[pc] * 0.8 }
+            else if iv.count > 3, rel == iv[3] { s += w[pc] * 0.5 } else { s -= w[pc] * 0.35 }
+        }
+        return s / total + home
+    }
+
     static func chords(_ profiles: [[Double]], key: MusicalKey, style: Style) -> [Chord] {
         let pal = palette(key, style: style)
         guard !profiles.isEmpty, !pal.isEmpty else { return [] }
-        let homeBonus: (Chord) -> Double = { c in
-            switch c.degree { case 0: return 0.12; case 5, 7, 8, 9: return 0.06; default: return 0 }
-        }
-        func emit(_ w: [Double], _ c: Chord) -> Double {
-            let total = w.reduce(0, +)
-            guard total > 0 else { return homeBonus(c) * 0.5 }
-            let iv = c.quality.intervals
-            var s = 0.0
-            for pc in 0..<12 where w[pc] > 0 {
-                let rel = ((pc - c.root(in: key)) % 12 + 12) % 12
-                if rel == 0 { s += w[pc] * 1.0 } else if rel == iv[1] { s += w[pc] * 0.9 } else if rel == 7 { s += w[pc] * 0.8 }
-                else if iv.count > 3, rel == iv[3] { s += w[pc] * 0.5 } else { s -= w[pc] * 0.35 }
-            }
-            return s / total + homeBonus(c)
-        }
+        func emit(_ w: [Double], _ c: Chord) -> Double { fit(w, c, key: key) }
         let stay = style == .simple ? 0.08 : 0.03
         var score = pal.map { emit(profiles[0], $0) + ($0.degree == 0 ? 0.1 : 0) }
         var back: [[Int]] = []

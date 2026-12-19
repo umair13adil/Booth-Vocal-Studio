@@ -168,6 +168,7 @@ struct TakeRow: View {
 struct PitchLane: View {
     var pitches: [Double?]
     var key: MusicalKey
+    var capacity = PitchMonitor.capacity
     var body: some View {
         Canvas { ctx, size in
             let lo = 45.0, hi = 81.0
@@ -177,11 +178,11 @@ struct PitchLane: View {
                 var p = Path(); p.move(to: CGPoint(x: 0, y: y)); p.addLine(to: CGPoint(x: size.width, y: y))
                 ctx.stroke(p, with: .color(BoothColor.lilac.opacity(((n - key.root) % 12 + 12) % 12 == 0 ? 0.35 : 0.12)), lineWidth: 1)
             }
-            let w = size.width / Double(PitchMonitor.capacity)
+            let w = size.width / Double(capacity)
             for (i, pitch) in pitches.enumerated() {
                 guard let m = pitch, m > lo, m < hi else { continue }
                 let y = size.height * (1 - (m - lo) / (hi - lo))
-                let x = Double(PitchMonitor.capacity - pitches.count + i) * w
+                let x = Double(capacity - pitches.count + i) * w
                 ctx.fill(Path(roundedRect: CGRect(x: x, y: y - 3, width: max(2, w - 1.5), height: 6), cornerRadius: 3),
                          with: .color(BoothColor.coral))
             }

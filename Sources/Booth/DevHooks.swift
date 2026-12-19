@@ -26,7 +26,7 @@ enum DevHooks {
         switch verb {
         case "screen":
             studio.sheet = nil
-            studio.screen = arg == "record" ? .record : arg == "studio" ? .studio : arg == "guide" ? .guide : .start
+            studio.screen = arg == "record" ? .record : arg == "studio" ? .studio : arg == "guide" ? .guide : arg == "jam" ? .jam : .start
         case "sheet":
             if arg == "vocal" { studio.sheet = .vocal } else if let r = LaneRole(rawValue: arg) { studio.sheet = .sound(r) } else { studio.sheet = nil }
         case "open":
@@ -56,6 +56,16 @@ enum DevHooks {
         case "gaccept": studio.guideAccept(arg.isEmpty ? (studio.guideOptions(studio.guide?.step ?? .cleanup).first(where: \.pick)?.id ?? "") : arg)
         case "gskip": studio.guideSkip()
         case "mode": UserDefaults.standard.set(arg, forKey: "startMode")
+        case "jamkeep":   // jamkeep <bpm> <bars> <vocal path>|<title>: an offline jam from a vocal file, kept as a song
+            let f = arg.split(separator: "|", maxSplits: 1).map(String.init)
+            let head = f[0].split(separator: " ", maxSplits: 2).map(String.init)
+            guard head.count == 3, let bpm = Int(head[0]), let n = Int(head[1]) else { return }
+            var setup = JamSetup(); setup.bpm = bpm
+            do {
+                let take = try JamSimulator.take(vocal: URL(fileURLWithPath: head[2]), setup: setup)
+                let len = min(n, take.bars.count)
+                studio.keepJam(take, start: JamReview.bestWindow(take.bars, length: len), length: len, title: f.count > 1 ? f[1] : "Jam")
+            } catch { studio.error = error.localizedDescription }
         case "undo": studio.undo()
         case "state":   // state <json path>: what the app is doing, for scripts
             let info: [String: Any] = [
