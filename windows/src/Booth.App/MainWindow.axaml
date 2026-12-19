@@ -139,7 +139,7 @@
                       <StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="6">
                           <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
-                          <TextBlock Text="· in the song" Foreground="{StaticResource Coral}" IsVisible="{Binding Chosen}"/>
+                          <TextBlock Text="Â· in the song" Foreground="{StaticResource Coral}" IsVisible="{Binding Chosen}"/>
                         </StackPanel>
                         <TextBlock Classes="dim" FontSize="12" Text="{Binding Note}"/>
                       </StackPanel>
@@ -318,7 +318,7 @@
             <TextBox Text="{Binding SettingsLibrary}"/>
             <CheckBox IsChecked="{Binding SettingsPreviews}" Content="Render a preview for every version (FL Studio must be closed)"/>
             <TextBlock Classes="dim" Text="Anthropic API key for Ask Booth (stored encrypted for your Windows account; leave empty to keep the current one)"/>
-            <TextBox Text="{Binding SettingsApiKey}" PasswordChar="•"/>
+            <TextBox Text="{Binding SettingsApiKey}" PasswordChar="â€¢"/>
             <TextBlock Classes="mono dim" Text="{Binding EngineDetails}" TextWrapping="Wrap" Margin="0,8"/>
             <StackPanel Orientation="Horizontal" Spacing="10">
               <Button Classes="go" Content="Save" Command="{Binding SaveSettingsCommand}"/>
@@ -334,6 +334,8 @@
           <StackPanel Spacing="12" HorizontalAlignment="Center">
             <ProgressBar IsIndeterminate="True" Width="260" Foreground="{StaticResource Lilac}"/>
             <TextBlock Text="{Binding Busy}" HorizontalAlignment="Center" Foreground="{StaticResource Lilac}" FontSize="15"/>
+            <TextBlock Text="{Binding BusyNote}" IsVisible="{Binding HasBusyNote}" HorizontalAlignment="Center"
+                       TextAlignment="Center" TextWrapping="Wrap" MaxWidth="320" Opacity="0.7" FontSize="12"/>
           </StackPanel>
         </Border>
       </Border>

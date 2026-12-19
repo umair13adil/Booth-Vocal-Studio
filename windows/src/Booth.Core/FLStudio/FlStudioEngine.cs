@@ -140,6 +140,7 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudio
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputWav))!);
         File.Copy(wav, outputWav, overwrite: true);
         log.Step("fl_render", $"FL64 /R → {Path.GetFileName(outputWav)}");
+        if (install.LastRenderNote is { } note) log.Step("fl_reopen", note);
         return outputWav;
     }
 

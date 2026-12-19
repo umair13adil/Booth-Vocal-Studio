@@ -161,7 +161,16 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var n in new[] { nameof(IsStart), nameof(IsRecord), nameof(IsStudio), nameof(IsSettings) }) OnPropertyChanged(n);
     }
     partial void OnSongChanged(Song? value) { OnPropertyChanged(nameof(HasSong)); OnPropertyChanged(nameof(BandBuilt)); }
-    partial void OnBusyChanged(string? value) => OnPropertyChanged(nameof(IsBusy));
+    /// Under the busy label: with FL Studio, a render opens and closes FL's window by itself.
+    public string? BusyNote => Busy is not null && Producer.Engine is FlStudioEngine && !Busy.StartsWith("Opening")
+        ? FlStudioInstall.RenderNotice : null;
+    public bool HasBusyNote => BusyNote is not null;
+    partial void OnBusyChanged(string? value)
+    {
+        OnPropertyChanged(nameof(IsBusy));
+        OnPropertyChanged(nameof(BusyNote));
+        OnPropertyChanged(nameof(HasBusyNote));
+    }
     partial void OnErrorChanged(string? value) => OnPropertyChanged(nameof(HasError));
     partial void OnSummaryChanged(string? value) => OnPropertyChanged(nameof(HasSummary));
     [RelayCommand] void DismissError() => Error = null;
