@@ -200,7 +200,8 @@ async Task Jam(string root, string? vocal)
         mix[i] = 0.8f * audio[i] + (at >= 0 && at < vx.Length ? 0.6f * vx[at] : 0);
     }
     WavFile.Write(Path.Combine(root, "band.wav"), new AudioBuffer(48000, [mix]), 24);
-    Console.WriteLine("Live band: " + string.Join(" ", band.Bars.Select(b => b.Chord is { } c && b.Key is { } k ? $"{c.NameIn(k)}({b.Energy})" : "-")));
+    // the band plans one bar ahead, so it has decided one bar past the end
+    Console.WriteLine("Live band: " + string.Join(" ", band.Bars.Take(take.Bars.Count).Select(b => b.Chord is { } c && b.Key is { } k ? $"{c.NameIn(k)}({b.Energy})" : "-")));
     Console.WriteLine($"band.wav: peak {audio.Max(MathF.Abs):0.00}");
 
     var engine = new FlStudioEngine(install, new FlKit());
