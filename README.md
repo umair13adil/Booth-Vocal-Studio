@@ -2,14 +2,16 @@
   <img src="docs/brand/logo.png" alt="Booth: sing it, Booth builds the band" width="560">
 </p>
 
+<h3 align="center">The studio that starts with your voice.</h3>
+
 <p align="center">
-  <b>A simple studio for singers, on Mac and Windows.</b><br>
-  Sing your idea. Booth writes the chords, drums, bass and keys around it, mixes your voice, and hands you a finished track.
+  Sing an idea. Booth hears your key, your tempo and your melody, writes the band around you, mixes and masters it,<br>
+  and hands you a real studio project with your voice in it. No DAW skills, no music theory, no prompt engineering.
 </p>
 
 <p align="center">
-  <b>Works today with 2 DAWs on 2 platforms:</b> Ardour and FL Studio, on macOS and Windows.<br>
-  More DAWs and platforms are planned (see <a href="#where-booth-runs">Where Booth runs</a>).
+  <b>macOS</b> · <b>Windows</b> · drives <b>Ardour</b> and <b>FL Studio</b> · private AI that can run entirely on your computer<br>
+  <b>Coming soon to the Mac App Store.</b> An <b>iPhone and iPad app</b> is planned.
 </p>
 
 <p align="center">
@@ -18,186 +20,184 @@
 
 ---
 
-## Where Booth runs
+## The idea
 
-Booth doesn't replace your DAW. It drives a real one behind friendly screens, so every song stays an ordinary project you can open and keep working on.
+Millions of people can sing. Almost none of them can run a DAW. Today they have two choices: learn a professional
+studio (months of tutorials about buses, plugins and quantize grids), or type a prompt into an AI song generator and
+get back a song that isn't theirs, sung by a voice that isn't theirs, in a file they can't really change.
 
-| | macOS | Windows |
-|---|---|---|
-| **Ardour** | ✅ Mac app ([Ardour fork](https://github.com/umair13adil/ardour) over MCP) | ✅ Windows app, Ardour engine over MCP (less tested) |
-| **FL Studio** | planned | ✅ Windows app, writes and renders `.flp` projects ([details](windows/README.md)) |
+**Booth is the third choice.** Your voice is the input, and it stays the star. Booth puts a whole production team
+behind you, an audio specialist, a composer, a producer, a mix engineer and a mastering engineer, and they work the
+way a good session band does: they listen to you first, then play around you.
 
-**Coming next:** more DAWs (Reaper first, then Ableton Live and Bitwig), FL Studio on the Mac, and Linux. Booth talks to each DAW through one engine interface, so adding a DAW doesn't change the app.
+> **AI generators give you a file. Booth gives you a session with your voice in it.**
 
-## What it does
-
-Booth is for people who can sing but don't want to learn a DAW. You describe the feel in your own words, sing to a click and guide chords, and Booth's band plays around your take. Under the hood a full, professional DAW (an [Ardour](https://ardour.org) fork) does the real audio work, hidden behind five friendly screens.
+## What makes Booth different
 
 | | |
 |---|---|
-| **1. Describe the song** | Name it (or leave the name empty and Booth names it), say the vibe ("mellow lo-fi for a rainy night"), pick a genre, key and tempo. |
-| **2. Sing** | Booth sets up a session with section markers, a click and guide chords, then records your takes and shows your pitch against the key. |
-| **3. Build my band** | One tap writes bass, drums and keys that follow the song form (intro, verse, chorus, verse 2, chorus 2, outro) and mixes your vocal. |
-| **4. Shape it** | One-tap changes like *More upbeat*, *Chorus lift*, *Add strings* or *Warmer*, or just ask Booth in plain words. Every change is a new version you can compare and undo. |
-| **5. Master & export** | A glue compressor on the master bus, normalized to −1 dB, exported as WAV and M4A. |
+| 🎤 **Your voice leads, the band follows** | Booth doesn't invent a song from a text prompt. It analyses what *you* sang (where the singing is, the tempo, the key, the notes in every bar) and builds chords, bass, drums and keys that fit your melody. |
+| 🥁 **A band that jams with you, live** | Pick **Jam live**, put on headphones and just start singing. Booth finds your key from your pitch, picks a chord each bar from the notes you sing, builds up when you get louder, strips back when you get quiet and vamps when you stop. Keep the bars you love and they become a real song. |
+| 🎛️ **A real DAW underneath, nothing locked in** | Every song is an ordinary [Ardour](https://ardour.org) session or **FL Studio** `.flp` project. **Open in Ardour** or **Open in FL Studio** shows the exact same project, every track and part editable, ready for you or a producer to take further. |
+| 🧑‍🎤 **A production team, in singer words** | Five roles guide you one step at a time and talk like musicians, not manuals: "a bit warmer", "lift the chorus", "vocal up front". Every option has a **Preview** rendered with *your own take*, so you choose with your ears. |
+| 🔒 **Private by design** | **Ask Booth** can run on a free AI model on your own computer. Booth reads your machine, recommends a model that fits, downloads and starts it for you, and shows a 🔒 line proving every ask stays on `127.0.0.1`. Prefer the cloud? Switch to Claude (and on Windows, OpenAI, Gemini and more) any time. |
+| 📝 **From idea to song, any way it arrives** | Hum it, sing it raw, sing over a backing track, bring a vocal you already have, paste a song sheet from Gemini, ChatGPT or Claude, or jam it live. Six ways in, one finished track out. |
+| 🕰️ **Fearless experimenting** | Every change is a new version with real audio. Compare v3 with v1, undo anything, and never lose the take you loved. |
 
-### Or start from a song sheet
+## Six ways to start
 
-Ask Gemini, ChatGPT or Claude for a song sheet (key, tempo, rhythm feel, and sections with one chord per bar and where each lyric line goes), then pick **From a song sheet** and paste it. Booth shows what it read before it builds anything: the key, the tempo choices, the drum groove and every section with its chords. It understands sheets like this:
+<p align="center"><img src="docs/screenshots/start-modes.png" alt="Ways to start a song in Booth" width="820"></p>
 
-```
-Key: D Minor (Aeolian)
-Tempo: 84 BPM (Chill Lo-Fi) or 92 BPM (Mid-Tempo Indie Groove)
-Rhythm Feel: Kick on Beat 1 & the "and" of Beat 3; Snare/Rimshot on Beats 2 & 4; ghost notes on 16ths.
-[Intro — 8 Bars]
-| Dm | Bb | Gm | A7 | (x2)
-Instrumentation: Soft electric piano. Bring in bass on bar 5.
-[Hook — 8 Bars]
-| Dm | Dm | Bb | Bb |
-Line 1 ("Dil-e-nadaan..." — start singing on Beat 1)
-```
-
-The band follows the sheet's cues: the kick and snare pattern, ghost notes, bass coming in on a given bar, hats stripped back for the first bars of a verse, the band dropping out under a held note, and a sustained last chord. Then a **sound check** (mic level, headphones, your first note) takes you straight into recording, with the lyric line to sing now and the next one shown bar by bar.
-
-### Or sing it your way first
-
-Already hear the song in your head? Pick **Sing it raw**, **Use a vocal I have** or **Sing over a song**. You record (or bring in) an unmastered vocal with no click and no chords, and Booth takes it from there one step at a time. In each step one of Booth's five roles offers a few options. Every option has a **Preview** that renders your own song with that choice applied, and you **keep** it or **skip** the step. The checklist on the right shows what the finished track still needs.
-
-| Step | Booth's role | What it does |
-|---|---|---|
-| Clean up the take | Audio specialist | Keep it raw, even out the level, or also filter out rumble below 90 Hz. |
-| Your vocal sound | Mix engineer | Six vocal sounds (or none), heard on your own take. |
-| Find the tempo | Music producer | Listens to your phrasing (or the backing track), offers the likely tempos, sets the song's tempo and slides your take onto the beat. |
-| Chords for your melody | Music composer | Detects the key and picks chords bar by bar from the notes you sang: *Follows your melody*, *Simple and open*, *Richer, with 7ths*, or the second most likely key. |
-| Build the band | Music producer | Just keys, a band in any of the five genres, or a full band with strings. |
-| Balance the mix | Mix engineer | Vocal up front, balanced, or tucked in. |
-| Master the track | Master engineer | Gentle polish, loud and punchy, or soft and warm, then WAV and M4A export. |
-
-Skipping the tempo keeps the song free-time and vocal-only, so a raw a cappella take can be finished too.
-
-### Song names
-
-You never have to name a song before you start. Leave **Song name** empty and Booth picks one, then improves it while it still owns the name:
-
-| How you start | Booth's name |
+| Start with | What happens |
 |---|---|
-| **Use a vocal I have** | The vocal file's name, tidied: `dil_e_nadaan-vocal_take3_FINAL.m4a` becomes **Dil e Nadaan**. Recording words (vocal, vox, take 3, final, dry, acapella, v2, dates) are dropped. A file with no song in its name, like a phone's `New Recording 12.m4a`, keeps **New vocal**. |
-| **Sing over a song** | The backing track's name: `midnight_rain_instrumental.mp3` becomes **Midnight Rain (my version)**. |
-| **Record my voice** | From the vibe ("lo-fi for a rainy night" becomes **Rainy Night**), or the genre and key (**Lo-fi in A minor**). |
-| **Sing it raw** | **Voice sketch**, then **Voice sketch in D minor** once Booth hears your key. |
-| **From a song sheet** | The sheet's title, or its first lyric line. |
-| **Jam live** | **Jam in** the key Booth found, e.g. **Jam in E minor**. |
+| **Record my voice** | Describe the vibe ("mellow lo-fi for a rainy night"), pick a genre, key and tempo. Booth sets up sections, a click and guide chords, then records your takes with a live pitch lane. **Build my band** writes the rest. |
+| **Sing it raw** | No click, no chords. Just sing. Booth's team then finds the tempo and key in your take and builds the song around it, step by step. |
+| **Sing over a song** | Bring a backing track and test your vocals against it. Booth lines everything up and mixes you in. |
+| **Use a vocal I have** | Drop in a vocal you recorded anywhere, even on your phone. Booth cleans it up and produces it. |
+| **From a song sheet** | Paste a sheet with key, tempo, groove, sections and one chord per bar. Booth shows what it read, builds a band that follows every cue, runs a sound check and takes you straight into recording, with the lyric to sing now and the next one shown bar by bar. |
+| **Jam live** | Sing freely and Booth's band follows you in real time. Tap **Hold**, **Build** or **Drop** to steer it, then **Keep this jam** to turn your best bars into a song. |
 
-Two songs never share a name: Booth adds 2, 3 and so on.
+## Your production team
 
-**Rename a song any time.** Click its name at the top of any song screen (the pencil), or right-click it in **Your songs** and pick **Rename…**. A name you give is yours: Booth never changes it again. Renaming changes only the name Booth shows and exports with; the song's folder in `~/Music/Booth` and its Ardour session (or FL Studio project) keep the name they were made with, so nothing that points at them breaks.
+When you start from your own voice, Booth walks you through the song one step at a time. In each step one role offers
+a few choices, you **Preview** each on your song, then **keep** it or **skip** it. A checklist shows what the
+finished track still needs.
 
-When you outgrow it, **Open in Ardour** (or **Open in FL Studio** on Windows) shows the exact same project in the full DAW. Nothing is locked in.
+| Step | Role | What it does |
+|---|---|---|
+| Clean up the take | Audio specialist | Keep it raw, even out the level, or filter out rumble. |
+| Your vocal sound | Mix engineer | Six vocal sounds, or shape it yourself: tone, smoothness, echo and space. |
+| Find the tempo | Music producer | Listens to your phrasing, offers the likely tempos and slides your take onto the beat. Or keep it free-time. |
+| Chords for your melody | Music composer | Detects your key and picks chords bar by bar from the notes you sang: *follows your melody*, *simple and open*, *richer with 7ths*. |
+| Build the band | Music producer | Just keys, a band in one of five genres (lo-fi, acoustic, R&B, pop ballad, Afrobeats), or a full band with strings. |
+| Balance the mix | Mix engineer | Vocal up front, balanced, or tucked in. |
+| Master the track | Mastering engineer | Gentle polish, loud and punchy, or soft and warm, then WAV and M4A export. |
+
+## The Studio
+
+Once there's a band, the Studio is where the song gets finished:
+
+* **One-tap changes:** *More upbeat*, *Chorus lift*, *Add strings*, *Warmer*, and more. Each makes a new version.
+* **Pick your sounds:** drum kits, patterns, swing and fills; instruments for every lane; a vocal effects chain with
+  an *Advanced* drawer one click deeper when you want it.
+* **Ask Booth:** say what you want in plain words ("make the drums lighter in the verse") and Booth does it, then
+  tells you what it changed like a session musician would.
+* **A player built for singers:** play, loop a part, jump between verse and chorus, and a clickable map of the song.
+* **Master & export:** one tap to a finished, normalized WAV and M4A.
+
+## Ask Booth: on your computer or in the cloud
+
+| | On this computer (free, private) | Cloud |
+|---|---|---|
+| **Mac** | ✅ Ollama, LM Studio, llama.cpp, or a model Booth downloads for you | ✅ Anthropic Claude |
+| **Windows** | ✅ the same | ✅ Claude, OpenAI, Gemini, OpenRouter, Groq, Mistral, DeepSeek, xAI, or any OpenAI-compatible server |
+
+Booth finds local AI servers and model files already on your computer, reads your memory and chip, and recommends
+models that will run well (Qwen3, Llama 3.2, Gemma 3), with one-click download and test. In local mode no ask ever
+leaves your machine, and Booth checks that on every call. Everything else in Booth works with no AI account at all.
+
+Ask Booth is careful with cloud spending too: simple asks are handled locally for free, there's a monthly token
+budget, and Booth asks before anything expensive.
+
+## Where Booth runs, and where it's going
+
+| | macOS | Windows |
+|---|---|---|
+| **Ardour** | ✅ Mac app, driving an [Ardour fork](https://github.com/umair13adil/ardour) over MCP | ✅ Ardour engine over MCP |
+| **FL Studio** | planned | ✅ writes and renders real `.flp` projects ([details](windows/README.md)) |
+
+**Coming up**
+
+* 🍎 **Mac App Store**: Booth is coming to the Mac App Store soon, for a one-click install.
+* 📱 **iPhone and iPad**: a Booth app for iOS is planned, so you can catch an idea the moment you hear it.
+* 🎚️ **More DAWs**: Reaper first, then Ableton Live and Bitwig. Booth talks to each DAW through one engine
+  interface, so a new DAW doesn't change the app.
+* FL Studio on the Mac, and Linux.
 
 ## Screens
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/start.png" alt="Start screen"><br><b>Start.</b> Name the song, describe the vibe, pick genre, key and tempo.</td>
-    <td width="50%"><img src="docs/screenshots/record.png" alt="Record screen"><br><b>Record.</b> Bar counter, song sections, live pitch lane, lyrics and takes.</td>
+    <td width="50%"><img src="docs/screenshots/start.png" alt="Start screen"><br><b>Start.</b> Describe the vibe, pick genre, key and tempo, or leave the name empty and Booth names the song for you.</td>
+    <td width="50%"><img src="docs/screenshots/record.png" alt="Record screen"><br><b>Record.</b> Bar counter, song sections, live pitch lane, lyrics and scored takes.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/drums.png" alt="Drum sound picker"><br><b>Drum sound.</b> Four kits from Booth's built-in drum instrument, plus pattern, swing, feel and fills.</td>
-    <td><img src="docs/screenshots/vocal.png" alt="Vocal sound"><br><b>Your vocal sound.</b> Presets and a four-stage chain (tone, smoothness, echo, space) in singer words.</td>
-  </tr>
-  <tr>
-    <td><img src="docs/screenshots/start-modes.png" alt="Four ways to start"><br><b>Four ways to start.</b> Sing to Booth's chords, or sing raw, over a song, or from a vocal you have.</td>
     <td><img src="docs/screenshots/guide-cleanup.png" alt="Clean up the take"><br><b>Audio specialist.</b> Booth reports what it heard and offers clean-up options, each with a preview.</td>
+    <td><img src="docs/screenshots/guide-tempo.png" alt="Find the tempo"><br><b>Music producer.</b> Tempos found in your phrasing, previewed with a click.</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/guide-tempo.png" alt="Find the tempo"><br><b>Music producer.</b> Tempos found in your phrasing, previewed with a click.</td>
     <td><img src="docs/screenshots/guide-chords.png" alt="Chords for your melody"><br><b>Music composer.</b> Chords picked bar by bar from the notes you sang.</td>
+    <td><img src="docs/screenshots/vocal.png" alt="Vocal sound"><br><b>Your vocal sound.</b> Presets and a four-stage chain in singer words.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/drums.png" alt="Drum sound picker"><br><b>Drum sound.</b> Four kits plus pattern, swing, feel and fills.</td>
+    <td><img src="docs/screenshots/windows-studio.png" alt="Booth for Windows"><br><b>Booth for Windows.</b> The same app, driving FL Studio.</td>
   </tr>
 </table>
 
-All screenshots are of the real app driving a real Ardour engine.
+All screenshots are of the real app driving a real DAW engine.
+
+## Song names
+
+You never have to name a song first. Booth picks a good name from what it has (the vocal file's name, the backing
+track, the vibe, the key Booth heard, or the song sheet's title) and keeps improving it until you choose one
+yourself. Rename any song at any time from its title or from **Your songs**. A name you give is yours: Booth never
+changes it again.
 
 ## How it works
 
 ```
- Booth (SwiftUI)  ──►  Ask Booth (AI agent with tool use; Claude on the Mac)
-        │                        │
-        └────────────┬───────────┘
-                     ▼
-      Ardour MCP server  (http://127.0.0.1:4820/mcp)
-                     │
-                     ▼
-      Ardour, running hidden as the audio engine
+ Booth app (SwiftUI on Mac, Avalonia on Windows)
+   │  your voice: recording, pitch, tempo, key and chord analysis, live jam band
+   │  Arranger: chords, bass, drums, keys and strings that follow the song form
+   │  Ask Booth: local LLM or cloud AI, using Booth's own tools
+   ▼
+ DAW engine interface
+   ├── Ardour, running hidden, driven over its MCP server (127.0.0.1:4820/mcp)
+   └── FL Studio, via generated .flp projects and headless renders
 ```
 
-* **Booth app** is a native SwiftUI Mac app (Swift package, macOS 14+). It turns singer-level intents ("lift the chorus") into exact Ardour operations: tracks, plugins, MIDI parts, mutes, levels, snapshots and exports.
-* **Arranger** generates the parts in Swift: chord progressions per genre and section, bass lines, drum grooves with humanized timing, keys voicings and a string pad.
-* **Booth Drums** is a small synthesized drum instrument written as an Ardour Lua DSP script (kick, snare, clap, hats, toms, crash, ride, with four kits). Booth installs it into Ardour's scripts folder.
-* **Ask Booth** is a Claude agent with Booth's own tools (`booth_change`, `booth_set_level`, `booth_set_vocal_sound`, `booth_set_drums`) plus Ardour's MCP tools. It answers like a session musician: "I made the drums lighter in the verse."
-* **Vocal analyzer** (Swift + Accelerate) reads a take and finds where the singing is, the tempo and beat grid (onset autocorrelation, refined by fitting the grid), the key (Krumhansl key profiles over the sung pitch) and per-bar chords (a Viterbi pass that scores how well each chord matches the notes sung in each bar).
-* **Versions** are Ardour snapshots plus a rendered preview, so *Compare with v2* plays real audio and *Undo* restores the previous arrangement.
+* **Vocal analyzer** finds where the singing is, the tempo and beat grid, the key (Krumhansl profiles over the sung
+  pitch) and per-bar chords (a Viterbi pass scoring each chord against the notes sung in each bar).
+* **Arranger** writes parts per genre and section with humanized timing, and follows song-sheet cues: groove, ghost
+  notes, entries, drop-outs and a held last chord.
+* **Jam band** runs inside Booth for low latency (AVAudioEngine on Mac, WASAPI on Windows) and hands kept bars to the
+  DAW as MIDI plus your vocal.
+* **Booth Drums** is a small synthesized drum instrument (Ardour Lua DSP) with four kits.
+* **Versions** are DAW snapshots plus a rendered preview, so *Compare* plays real audio and *Undo* is real.
 
-## Windows and FL Studio
+## Build from source
 
-Booth also runs on Windows, with the same screens, the same guided *sing it your way* flow and the same look as the Mac app. There it drives **FL Studio** (or Ardour). See [windows/README.md](windows/README.md) for how it works and exactly what FL Studio can and can't do from Booth.
-
-<p align="center"><img src="docs/screenshots/windows-studio.png" alt="Booth for Windows, Studio screen" width="900"></p>
-
-## Ask Booth: which AI it uses
-
-Ask Booth is the "tell Booth what to change" box. It needs an API key from an AI provider; everything else in Booth works without one.
-
-| Provider | Mac app | Windows app |
-|---|---|---|
-| Anthropic Claude | ✅ (the default, and what Booth is tested with) | ✅ (default) |
-| OpenAI | planned | ✅ |
-| Google Gemini | planned | ✅ (through Gemini's OpenAI-compatible endpoint) |
-| OpenRouter, Groq, Mistral, DeepSeek, xAI | planned | ✅ |
-| Ollama (local models, no key) and any other OpenAI-compatible server | planned | ✅ |
-
-Ask Booth works by calling Booth's own tools (change the drums, set a level, change the vocal sound...), so the model you pick **must support tool (function) calling**. Bigger models follow the song and your words better; small local models may ignore tools or make odd changes. On Windows, pick the provider, key and model in **Settings**; keys are encrypted with Windows DPAPI. The Mac app is **Claude only for now**; other providers there are planned.
-
-## Requirements
-
-* macOS 14 or later, Xcode 16+ (Swift 6 toolchain)
-* An Ardour build that includes the MCP HTTP control surface (the fork this project uses), including the `track_import_audio`, `session_set_tempo` and `region_remove` tools from [umair13adil/ardour#2](https://github.com/umair13adil/ardour/pull/2), at `~/Documents/Apps/ardour` by default. Change the folder in **Booth → Settings**.
-* For Ask Booth on the Mac: a Claude API key, entered in **Booth → Settings** (stored in your Keychain) or set as `ANTHROPIC_API_KEY`. The Mac app only supports Claude for now. Everything else works without it.
-
-## Build and run
+**Mac** (macOS 14+, Xcode 16+ / Swift 6). Needs an Ardour build with the MCP control surface, i.e.
+[umair13adil/ardour](https://github.com/umair13adil/ardour), at `~/Documents/Apps/ardour` by default (change it in
+**Booth → Settings**).
 
 ```bash
-swift build
-swift test
-```
-
-Make a proper app bundle (with icon and microphone permission):
-
-```bash
-./scripts/build-app.sh
-```
-
-```bash
+swift build && swift test
+./scripts/build-app.sh      # makes build/Booth.app with icon and microphone permission
 open build/Booth.app
 ```
 
-Songs live in `~/Music/Booth/<song>/`, each one a normal Ardour session plus a `booth.json` with the arrangement and version history.
-
-### Options
+Songs live in `~/Music/Booth/<song>/`: a normal Ardour session plus a `booth.json` with the arrangement and versions.
 
 | Launch flag | What it does |
 |---|---|
-| `-mcpPort 4821` | Talk to (and launch) Ardour on another port, e.g. to run Booth beside your own Ardour. |
+| `-mcpPort 4821` | Talk to (and launch) Ardour on another port, e.g. beside your own Ardour. |
 | `-libraryRoot <folder>` | Keep songs somewhere other than `~/Music/Booth`. |
 | `-ardourHome <folder>` | Give the engine its own Ardour preferences folder. |
 | `-showArdour YES` | Don't hide the engine's window. |
 
-## Limits
+**Windows** (.NET 8): see [windows/README.md](windows/README.md). `.\build.ps1` runs the tests and publishes a
+self-contained `Booth.exe`.
 
-* Pitch correction needs the free x42 Autotune plugin; Booth shows pitch but doesn't correct it yet.
-* The tempo finder assumes a steady tempo and 4/4. Rubato singing gets the closest steady tempo, or you skip the step and keep it free-time.
-* Chords are diatonic to the detected key (no borrowed or secondary chords yet).
-* Previews render about 20 seconds around where your singing starts; the final export renders the whole song.
+## Current limits
+
+* Pitch correction needs the free x42 Autotune plugin; Booth shows your pitch but doesn't correct it yet.
+* The tempo finder assumes a steady tempo in 4/4. Rubato takes get the closest steady tempo, or stay free-time.
+* Chords stay in the detected key (no borrowed or secondary chords yet).
+* On FL Studio, Booth sets levels through note velocity; mixer and effect control are on the way.
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Ardour itself is GPL-2.0 and runs as a separate program.
+MIT, see [LICENSE](LICENSE). Ardour is GPL-2.0 and runs as a separate program. FL Studio is a product of Image-Line
+and is not bundled.
