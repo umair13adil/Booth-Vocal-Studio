@@ -9,6 +9,13 @@ public static class Converters
     static readonly IBrush Coral = new SolidColorBrush(BoothColors.Coral), Haze = new SolidColorBrush(BoothColors.Haze),
         Mint = new SolidColorBrush(BoothColors.Mint), Line = new SolidColorBrush(Color.Parse("#3A3440"));
 
+    // Jam screen: the bar playing now and the bars being kept are lilac (what Booth's band is doing).
+    static readonly IBrush Lilac = new SolidColorBrush(BoothColors.Lilac), LilacDeep = new SolidColorBrush(Color.Parse("#2A2436")),
+        Stage = new SolidColorBrush(Color.Parse("#1E1B22")), Line1 = new SolidColorBrush(Color.Parse("#2E2934"));
+    public static readonly IValueConverter JamNowFill = new FuncValueConverter<bool, IBrush>(b => b ? LilacDeep : Stage);
+    public static readonly IValueConverter JamNowLine = new FuncValueConverter<bool, IBrush>(b => b ? Lilac : Line1);
+    public static readonly IValueConverter JamKeptFill = new FuncValueConverter<bool, IBrush>(b => b ? Lilac : Line);
+
     public static readonly IValueConverter OneTapTitle = new FuncValueConverter<OneTap, string>(t => t.Title());
     /// Coral when the card is picked, haze when not.
     public static readonly IValueConverter SelectedIcon = new FuncValueConverter<bool, IBrush>(b => b ? Coral : Haze);

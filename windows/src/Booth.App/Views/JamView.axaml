@@ -1,0 +1,182 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             x:Class="Booth.App.Views.JamView"
+             x:DataType="app:JamViewModel">
+  <!-- Live jamming: sing, and Booth's band follows you. Coral = go; lilac = what the band (Booth) is doing. -->
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Height="76" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="20,0,28,0">
+      <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" VerticalAlignment="Center">
+        <Button Classes="plain" Width="40" Height="40" Command="{Binding BackCommand}" ToolTip.Tip="Your songs" IsEnabled="{Binding !Running}">
+          <PathIcon Data="{StaticResource IconChevronLeft}" Width="18" Height="18" Foreground="{StaticResource Paper}"/>
+        </Button>
+        <TextBlock Grid.Column="1" Classes="display" FontSize="26" Text="Jam" Margin="16,0,0,0" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="2" Classes="haze" FontSize="15" Text="Sing. Booth's band follows you." Margin="16,4,0,0" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="4" Classes="mist" FontSize="14" Text="Headphones on: the band plays inside Booth" VerticalAlignment="Center"/>
+      </Grid>
+    </Border>
+
+    <Grid ColumnDefinitions="*,420">
+      <ScrollViewer>
+        <StackPanel Margin="40,32,40,32" Spacing="0">
+
+          <!-- Before you start -->
+          <StackPanel IsVisible="{Binding Setup}" Spacing="12" Margin="0,0,0,26">
+            <TextBlock Classes="eyebrow" Text="BEFORE YOU START"/>
+            <ItemsControl ItemsSource="{Binding Genres}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="app:GenreChoice">
+                  <Button Classes="lg" Classes.on="{Binding IsSelected}" Margin="0,0,10,8" FontSize="15" Content="{Binding Title}"
+                          Command="{Binding $parent[UserControl].((app:JamViewModel)DataContext).PickGenreCommand}" CommandParameter="{Binding}"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <ComboBox ItemsSource="{Binding KeyChoices}" SelectedItem="{Binding KeyChoice}" Height="44" MinWidth="190" CornerRadius="999"
+                        Foreground="{StaticResource Lilac}" FontFamily="{StaticResource Mono}" FontSize="15">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="app:KeyChoice">
+                    <TextBlock Text="{Binding Title}" FontFamily="{StaticResource Mono}" Foreground="{StaticResource Lilac}"/>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <Border Background="{StaticResource Stage}" BorderBrush="{StaticResource Line2}" BorderThickness="1" CornerRadius="999" Height="44" Padding="4,0">
+                <StackPanel Orientation="Horizontal" Spacing="4">
+                  <Button Classes="plain" Width="36" Height="36" Command="{Binding BpmDownCommand}">
+                    <PathIcon Data="{StaticResource IconMinus}" Foreground="{StaticResource Paper}"/>
+                  </Button>
+                  <TextBlock Classes="mono" FontSize="15" Text="{Binding BpmText}" VerticalAlignment="Center" MinWidth="70" TextAlignment="Center"/>
+                  <Button Classes="plain" Width="36" Height="36" Command="{Binding BpmUpCommand}">
+                    <PathIcon Data="{StaticResource IconPlus}" Foreground="{StaticResource Paper}"/>
+                  </Button>
+                </StackPanel>
+              </Border>
+              <Button Classes="lg" Height="44" Content="Tap tempo" Command="{Binding TapTempoCommand}"/>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- What the band is playing now -->
+          <Grid ColumnDefinitions="Auto,*">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="eyebrow lilac" FontSize="13" Text="{Binding Eyebrow}"/>
+              <TextBlock Classes="display" FontSize="72" Text="{Binding ChordText}" Foreground="{StaticResource Lilac}"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Spacing="8" Margin="28,26,0,0" VerticalAlignment="Center">
+              <Border Classes="chip" HorizontalAlignment="Left"><TextBlock Classes="mono" Text="{Binding KeyText}"/></Border>
+              <TextBlock Classes="mono haze" FontSize="15" Text="{Binding BarText}"/>
+            </StackPanel>
+          </Grid>
+
+          <!-- Chord strip: the last bars the band played -->
+          <ItemsControl ItemsSource="{Binding Strip}" Margin="0,18,0,0" IsVisible="{Binding NotReviewing}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1" Columns="12"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="app:JamBarItem">
+                <Border Classes="stage" Margin="0,0,6,0" Padding="4,8" Height="58"
+                        Background="{Binding IsNow, Converter={x:Static app:Converters.JamNowFill}}"
+                        BorderBrush="{Binding IsNow, Converter={x:Static app:Converters.JamNowLine}}" BorderThickness="1">
+                  <StackPanel Spacing="2" HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding Chord}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Classes="mono haze" FontSize="11" Text="{Binding Number}" HorizontalAlignment="Center"/>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+
+          <Border Classes="card" Margin="0,22,0,0" Padding="20,16">
+            <DockPanel>
+              <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,10">
+                <TextBlock Text="Your voice" FontSize="16" FontWeight="Medium"/>
+                <TextBlock Grid.Column="1" Classes="mist" FontSize="14" Text="{Binding PitchCaption}"/>
+              </Grid>
+              <app:PitchLane Height="170" Buffer="{Binding Pitch}"/>
+            </DockPanel>
+          </Border>
+
+          <!-- Live controls -->
+          <StackPanel Orientation="Horizontal" Spacing="12" Margin="0,26,0,0" IsVisible="{Binding NotReviewing}">
+            <Button Classes="primary" Height="58" Padding="34,0" Command="{Binding ToggleJamCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <PathIcon Data="{StaticResource IconMic}" Foreground="{StaticResource Ground}" Width="18" Height="18" IsVisible="{Binding !Running}"/>
+                <PathIcon Data="{StaticResource IconStop}" Foreground="{StaticResource Ground}" Width="18" Height="18" IsVisible="{Binding Running}"/>
+                <TextBlock Text="{Binding JamLabel}" FontSize="18" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+              </StackPanel>
+            </Button>
+            <Button Classes="lg" Classes.on="{Binding Hold}" Height="58" Padding="22,0" Content="{Binding HoldLabel}" Command="{Binding ToggleHoldCommand}" IsVisible="{Binding Running}"/>
+            <Button Classes="lg" Height="58" Padding="22,0" Content="Build" Command="{Binding BuildCommand}" IsVisible="{Binding Running}"/>
+            <Button Classes="lg" Height="58" Padding="22,0" Content="Drop" Command="{Binding DropCommand}" IsVisible="{Binding Running}"/>
+            <Button Classes="lg lilacline" Height="58" Padding="22,0" Content="Lock key" Command="{Binding LockKeyCommand}" IsVisible="{Binding CanLockKey}"/>
+            <TextBlock Classes="haze" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="420" IsVisible="{Binding Setup}"
+                       Text="Start singing whenever you like. The band comes in once it hears your key."/>
+          </StackPanel>
+
+          <!-- After the jam: pick the part to keep -->
+          <StackPanel IsVisible="{Binding Reviewing}" Spacing="14" Margin="0,26,0,0">
+            <TextBlock Classes="eyebrow" Text="PICK THE PART TO KEEP"/>
+            <Border Classes="stage" Padding="10" Height="96">
+              <ItemsControl ItemsSource="{Binding Timeline}" VerticalAlignment="Bottom">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="app:JamBarItem">
+                    <Button Classes="plain" Padding="0" Width="12" Height="74" VerticalContentAlignment="Bottom" ToolTip.Tip="{Binding Chord}"
+                            Command="{Binding $parent[UserControl].((app:JamViewModel)DataContext).PickBarCommand}" CommandParameter="{Binding}">
+                      <Border Width="10" Height="{Binding Height}" CornerRadius="2" VerticalAlignment="Bottom"
+                              Background="{Binding IsKept, Converter={x:Static app:Converters.JamKeptFill}}"/>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Button Classes="md" Content="8 bars" Command="{Binding Length8Command}"/>
+              <Button Classes="md" Content="16 bars" Command="{Binding Length16Command}"/>
+              <Button Classes="md" Content="32 bars" Command="{Binding Length32Command}"/>
+              <TextBlock Classes="lilac" FontSize="14" Text="{Binding KeepRangeText}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" Spacing="12">
+              <TextBox Text="{Binding Title}" Width="300" Height="52" FontSize="16" Padding="16,0" VerticalContentAlignment="Center" Watermark="Song name"/>
+              <Button Classes="primary" Height="52" Padding="28,0" Command="{Binding KeepCommand}" IsEnabled="{Binding CanKeep}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <PathIcon Data="{StaticResource IconCheck}" Foreground="{StaticResource Ground}" Width="16" Height="16"/>
+                  <TextBlock Text="Keep this jam" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+                </StackPanel>
+              </Button>
+              <Button Classes="lg" Height="52" Content="Jam again" Command="{Binding JamAgainCommand}"/>
+            </StackPanel>
+            <TextBlock Classes="haze" FontSize="13" Text="{Binding KeepNote}" TextWrapping="Wrap"/>
+          </StackPanel>
+
+          <TextBlock Classes="coral" FontSize="14" Margin="0,16,0,0" Text="{Binding Error}" TextWrapping="Wrap" IsVisible="{Binding HasError}"/>
+        </StackPanel>
+      </ScrollViewer>
+
+      <!-- The band -->
+      <Border Grid.Column="1" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Padding="28,32,28,28" Background="{StaticResource Panel}">
+        <StackPanel Spacing="12">
+          <TextBlock Classes="eyebrow" Text="THE BAND"/>
+          <ItemsControl ItemsSource="{Binding Parts}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="app:JamPartRow">
+                <Border Classes="stage" Padding="14,0" Height="58" Margin="0,0,0,10">
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto" VerticalAlignment="Center">
+                    <Ellipse Width="10" Height="10" Fill="{Binding Color}" Opacity="{Binding Opacity}" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="15" FontWeight="Medium" Margin="12,0" VerticalAlignment="Center"/>
+                    <app:ActivityMeter Grid.Column="2" Width="40" Height="16" Level="{Binding Activity}" Fill="{Binding Color}" Margin="0,0,12,0"/>
+                    <Button Grid.Column="3" Classes="sm" Content="{Binding MuteLabel}" Command="{Binding ToggleMuteCommand}"/>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="eyebrow lilac" Text="HOW THE BAND FOLLOWS YOU" Margin="0,14,0,0"/>
+          <TextBlock Classes="mist" FontSize="14" TextWrapping="Wrap" Text="• Finds your key in the first few bars you sing"/>
+          <TextBlock Classes="mist" FontSize="14" TextWrapping="Wrap" Text="• Picks each next chord to fit what you just sang"/>
+          <TextBlock Classes="mist" FontSize="14" TextWrapping="Wrap" Text="• Sing louder or busier and it builds; softer and it strips back"/>
+          <TextBlock Classes="mist" FontSize="14" TextWrapping="Wrap" Text="• Stop singing and it vamps until you come back in"/>
+        </StackPanel>
+      </Border>
+    </Grid>
+  </DockPanel>
+</UserControl>
