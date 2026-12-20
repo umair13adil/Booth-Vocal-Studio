@@ -310,6 +310,18 @@ enum LocalCatalog {
         }
     }
 
+    /// The newest uploaded llama.cpp build for this Mac among `releases` (GitHub's list, newest first).
+    static func pickLlamaAsset(_ releases: [[String: Any]], arm: Bool) -> [String: Any]? {
+        releases.filter { ($0["draft"] as? Bool) != true }
+            .flatMap { ($0["assets"] as? [[String: Any]]) ?? [] }
+            .first { isLlamaAsset($0["name"] as? String ?? "", arm: arm) && (($0["state"] as? String) ?? "uploaded") == "uploaded" }
+    }
+
+    /// "1.23 GB" for models, "28 MB" for the llama.cpp download.
+    static func size(_ bytes: Int64) -> String {
+        bytes >= 1_000_000_000 ? String(format: "%.2f GB", Double(bytes) / 1e9) : String(format: "%.0f MB", Double(bytes) / 1e6)
+    }
+
     /// llama.cpp's release asset for this Mac, e.g. "llama-b7352-bin-macos-arm64.zip".
     static func isLlamaAsset(_ name: String, arm: Bool) -> Bool {
         let n = name.lowercased()
@@ -398,8 +410,8 @@ extension LocalCatalog {
         if LocalAI.isGguf(final) { return final }
         let dl = FileDownload(destination: final) { done, total in
             Task { @MainActor in
-                progress(total > 0 ? String(format: "Downloading %@ · %.2f of %.1f GB", c.name, Double(done) / 1e9, Double(total) / 1e9)
-                                   : String(format: "Downloading %@ · %.2f GB", c.name, Double(done) / 1e9), total > 0 ? Double(done) / Double(total) : -1)
+                progress(total > 0 ? "Downloading \(c.name) · \(size(done)) of \(size(total))" : "Downloading \(c.name) · \(size(done))",
+                         total > 0 ? Double(done) / Double(total) : -1)
             }
         }
         _ = try await dl.run(URL(string: c.ggufURL)!)
@@ -414,7 +426,9 @@ extension LocalCatalog {
     static func ensureLlamaServer(progress: @escaping Progress) async throws -> String {
         if let have = LocalAI.findProgram("llama-server") { return have }
         await progress("Finding llama.cpp, the engine that runs the model", -1)
-        var req = URLRequest(url: URL(string: "https://api.github.com/repos/ggml-org/llama.cpp/releases/latest")!)
+        // llama.cpp publishes its builds (b1234) as prereleases, and "latest" can be a release with no builds in it,
+        // so look through the recent releases for the newest fully uploaded build for this Mac.
+        var req = URLRequest(url: URL(string: "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=20")!)
         req.setValue("Booth", forHTTPHeaderField: "User-Agent")
         let (data, _) = try await URLSession.shared.data(for: req)
         #if arch(arm64)
@@ -422,14 +436,14 @@ extension LocalCatalog {
         #else
         let arm = false
         #endif
-        guard let rel = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let asset = (rel["assets"] as? [[String: Any]])?.first(where: { isLlamaAsset($0["name"] as? String ?? "", arm: arm) }),
+        guard let releases = try JSONSerialization.jsonObject(with: data) as? [[String: Any]],
+              let asset = pickLlamaAsset(releases, arm: arm),
               let name = asset["name"] as? String, let urlText = asset["browser_download_url"] as? String, let url = URL(string: urlText)
         else { throw MCPError(message: "Couldn't find a llama.cpp build for this Mac. Install Ollama (ollama.com) instead.") }
         try FileManager.default.createDirectory(at: runtimeDir, withIntermediateDirectories: true)
         let archive = runtimeDir.appendingPathComponent(name)
         let dl = FileDownload(destination: archive) { done, total in
-            Task { @MainActor in progress(String(format: "Downloading llama.cpp · %.0f MB", Double(done) / 1e6), total > 0 ? Double(done) / Double(total) : -1) }
+            Task { @MainActor in progress("Downloading llama.cpp · \(size(done))\(total > 0 ? " of \(size(total))" : "")", total > 0 ? Double(done) / Double(total) : -1) }
         }
         _ = try await dl.run(url)
         await progress("Unpacking llama.cpp", -1)
@@ -474,6 +488,10 @@ final class LocalRuntime {
         }
         if let p = llama, p.isRunning, llamaModel == path, let ep = llamaEndpoint { return (ep, "booth-local") }
         stopLlama()
+        // A model Booth downloaded itself comes with its engine: fetch llama.cpp if that part didn't finish.
+        if LocalAI.findProgram("llama-server") == nil && m.source == "Booth" {
+            _ = try await LocalCatalog.ensureLlamaServer { text, _ in status?(text) }
+        }
         guard let server = LocalAI.findProgram("llama-server") else {
             throw MCPError(message: "Booth found \(m.name) (\(m.source)) but nothing to run it with. Open \(m.source == "LM Studio" ? "LM Studio and start its server" : "LM Studio or Ollama"), or download a model under Recommended for this Mac.")
         }

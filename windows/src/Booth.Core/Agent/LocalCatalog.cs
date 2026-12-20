@@ -165,12 +165,15 @@ public static class LocalCatalog
                 if ((DateTime.UtcNow - last).TotalMilliseconds > 250)
                 {
                     last = DateTime.UtcNow;
-                    progress.Report(total > 0 ? ($"{label} · {done / 1e9:0.00} of {total / 1e9:0.0} GB", (double)done / total) : ($"{label} · {done / 1e9:0.00} GB", -1));
+                    progress.Report(total > 0 ? ($"{label} · {Size(done)} of {Size(total)}", (double)done / total) : ($"{label} · {Size(done)}", -1));
                 }
             }
         }
         File.Move(part, final, true);
     }
+
+    /// "1.23 GB" for models, "28 MB" for the llama.cpp download.
+    public static string Size(long bytes) => bytes >= 1_000_000_000 ? $"{bytes / 1e9:0.00} GB" : $"{bytes / 1e6:0} MB";
 
     /// llama.cpp's release asset for this computer, e.g. "llama-b7352-bin-win-cpu-x64.zip".
     public static bool IsLlamaAsset(string name, bool windows, bool mac, Architecture arch)
@@ -182,14 +185,22 @@ public static class LocalCatalog
         return n.Contains(arch == Architecture.Arm64 ? "-bin-ubuntu-arm64" : "-bin-ubuntu-x64") && !n.Contains("vulkan");
     }
 
+    /// The newest uploaded llama.cpp build for this computer among `releases` (GitHub's list, newest first).
+    public static JsonNode? PickLlamaAsset(JsonArray releases, bool windows, bool mac, Architecture arch) =>
+        releases.Where(r => r?["draft"]?.GetValue<bool>() != true)
+            .SelectMany(r => r?["assets"] as JsonArray ?? [])
+            .FirstOrDefault(a => IsLlamaAsset(a?["name"]?.ToString() ?? "", windows, mac, arch)
+                                 && (a?["state"]?.ToString() ?? "uploaded") == "uploaded");
+
     /// Fetch llama.cpp's llama-server from its GitHub releases into Booth's folder, when no runner is installed.
     public static async Task<string> EnsureLlamaServerAsync(IProgress<(string Text, double Fraction)> progress, CancellationToken ct)
     {
         if (LocalAI.FindProgram("llama-server") is { } have) return have;
         progress.Report(("Finding llama.cpp, the engine that runs the model", -1));
-        var rel = JsonNode.Parse(await Http.GetStringAsync("https://api.github.com/repos/ggml-org/llama.cpp/releases/latest", ct));
-        var asset = (rel?["assets"] as JsonArray ?? []).FirstOrDefault(a =>
-            IsLlamaAsset(a?["name"]?.ToString() ?? "", OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), RuntimeInformation.OSArchitecture))
+        // llama.cpp publishes its builds (b1234) as prereleases, and "latest" can be a release with no builds in it,
+        // so look through the recent releases for the newest fully uploaded build for this computer.
+        var releases = JsonNode.Parse(await Http.GetStringAsync("https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=20", ct)) as JsonArray ?? [];
+        var asset = PickLlamaAsset(releases, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), RuntimeInformation.OSArchitecture)
             ?? throw new InvalidOperationException("Couldn't find a llama.cpp build for this computer. Install Ollama (ollama.com) instead.");
         var name = asset["name"]!.ToString();
         Directory.CreateDirectory(RuntimeDir);
