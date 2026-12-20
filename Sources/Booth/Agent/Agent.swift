@@ -6,7 +6,26 @@ import Security
 @MainActor
 final class BoothAgent: ObservableObject {
     @Published var thinking = false
-    @Published var transcript: [(role: String, text: String)] = []
+    /// One line of the Ask Booth conversation. `meta` sits under Booth's replies: what the reply cost.
+    struct Line: Equatable {
+        var role: String
+        var text: String
+        var meta: String? = nil
+    }
+    @Published var transcript: [Line] = []
+
+    /// What one ask did: the reply, the tokens it used over `calls` model calls.
+    struct Result {
+        var reply: String
+        var usage: TokenUse
+        var calls: Int
+    }
+
+    /// How many model calls one ask may make. Booth's tools are coarse, so a normal change needs 2-3.
+    static let maxCalls = 8
+    /// Ardour's own tools add a lot of text to every call; they're only sent when the singer turns on deep edits.
+    static var deepEdits: Bool { UserDefaults.standard.bool(forKey: "askDeepEdits") }
+    static var effort: String { UserDefaults.standard.string(forKey: "askEffort") ?? "medium" }
 
     static let model = "claude-opus-5-5"
     private let endpoint = URL(string: "https://api.anthropic.com/v1/messages")!
@@ -34,7 +53,7 @@ final class BoothAgent: ObservableObject {
         }
         return [
             ["name": "booth_song_state",
-             "description": "Read the song as Booth sees it: key, tempo, sections with bar numbers, chords per section, lanes with Ardour track ids, MIDI region ids, levels and the vocal sound. Call this first.",
+             "description": "Re-read the song as Booth sees it after changes: key, tempo, sections with bar numbers, chords per section, lanes with Ardour track ids, MIDI region ids, levels and the vocal sound. The state at the start of the ask is already in the first message.",
              "input_schema": obj([:])],
             ["name": "booth_change",
              "description": "Apply one of Booth's arrangement changes. upbeat = busier drums and bass; warmer = darker, roomier vocal; stripped = toggle stripped-back verses; new_chords = next chord progression; lift = toggle the chorus lift progression; strings = toggle a string pad on choruses; radio = radio vocal sound.",
@@ -65,19 +84,36 @@ final class BoothAgent: ObservableObject {
 
     // MARK: - Loop
 
-    func ask(_ prompt: String, studio: Studio) async throws -> String {
+    /// The first message: the singer's ask plus the song as Booth sees it, so Claude needn't spend a call reading it.
+    func firstMessage(_ prompt: String, studio: Studio) -> String {
+        "\(prompt)\n\n<song_state>\n\(studio.stateJSON(pretty: false))\n</song_state>"
+    }
+
+    /// Rough token range for an ask, before sending it.
+    func estimate(_ prompt: String, studio: Studio) -> (low: Int, high: Int) {
+        let tools = boothTools()
+        let toolChars = ((try? JSONSerialization.data(withJSONObject: tools))?.count ?? 3000) + (BoothAgent.deepEdits ? 60_000 : 0)
+        return AskGuard.estimate(systemChars: systemPrompt(studio).count, toolChars: toolChars,
+                                 stateChars: studio.stateJSON(pretty: false).count, promptChars: prompt.count)
+    }
+
+    func ask(_ prompt: String, studio: Studio) async throws -> Result {
         guard let key = BoothAgent.apiKey else {
             throw MCPError(message: "Add your Anthropic API key in Booth › Settings to use Ask Booth.")
         }
         thinking = true
         defer { thinking = false }
-        transcript.append(("user", prompt))
-        let tools = boothTools() + (await ardourTools(studio.engine.mcp))
+        transcript.append(Line(role: "user", text: prompt))
+        let tools = boothTools() + (BoothAgent.deepEdits ? await ardourTools(studio.engine.mcp) : [])
         let system = systemPrompt(studio)
-        var messages: [[String: Any]] = [["role": "user", "content": prompt]]
+        var messages: [[String: Any]] = [["role": "user", "content": firstMessage(prompt, studio: studio)]]
+        var usage = TokenUse.zero
+        var calls = 0
 
-        for _ in 0..<30 {
+        for _ in 0..<BoothAgent.maxCalls {
             let response = try await send(key: key, system: system, tools: tools, messages: messages)
+            calls += 1
+            usage = usage + TokenUse(usage: response["usage"] as? [String: Any])
             let content = (response["content"] as? [[String: Any]]) ?? []
             let stop = response["stop_reason"] as? String
             messages.append(["role": "assistant", "content": content])
@@ -88,8 +124,9 @@ final class BoothAgent: ObservableObject {
             if stop != "tool_use" || uses.isEmpty {
                 let text = content.compactMap { ($0["type"] as? String) == "text" ? $0["text"] as? String : nil }
                     .joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
-                transcript.append(("booth", text))
-                return text
+                let reply = text.isEmpty ? "Done." : text
+                transcript.append(Line(role: "booth", text: reply, meta: BoothAgent.meta(usage, calls: calls)))
+                return Result(reply: reply, usage: usage, calls: calls)
             }
             var results: [[String: Any]] = []
             for use in uses {
@@ -101,7 +138,13 @@ final class BoothAgent: ObservableObject {
             }
             messages.append(["role": "user", "content": results])
         }
-        throw MCPError(message: "Booth took too many steps on that one. Try asking for something smaller.")
+        transcript.append(Line(role: "booth", text: "I made the changes I could in \(calls) steps.", meta: BoothAgent.meta(usage, calls: calls)))
+        return Result(reply: "I made the changes I could.", usage: usage, calls: calls)
+    }
+
+    static func meta(_ u: TokenUse, calls: Int) -> String {
+        let money = Pricing.money(Pricing.cost(u, Pricing.price(model)))
+        return "\(TokenUse.short(u.total)) tokens · \(calls) call\(calls == 1 ? "" : "s")\(money.isEmpty ? "" : " · \(money)")"
     }
 
     private func send(key: String, system: String, tools: [[String: Any]], messages: [[String: Any]]) async throws -> [String: Any] {
@@ -116,7 +159,9 @@ final class BoothAgent: ObservableObject {
             "model": BoothAgent.model,
             "max_tokens": 16000,
             "thinking": ["type": "adaptive"],
-            "output_config": ["effort": "medium"],
+            "output_config": ["effort": BoothAgent.effort],
+            // Cache the stable prefix (tools, system, the song state) so later calls of an ask read it cheaply.
+            "cache_control": ["type": "ephemeral"],
             "fallbacks": "default",
             "system": system,
             "tools": tools,
@@ -200,11 +245,13 @@ final class BoothAgent: ObservableObject {
         Underneath, the song is a real Ardour session you control through tools. Ardour runs hidden.
 
         How to work:
-        - Call booth_song_state first. It tells you the key, tempo, sections (with bar numbers), chords, \
-        and each lane's Ardour track id and MIDI region id.
-        - Prefer the booth_* tools; they keep Booth's own model of the song in step. Use the Ardour tools \
-        for anything finer, for example editing notes in one section with midi_note_list and midi_note_edit, \
-        or adding an effect with plugin_list_available and plugin_add_by_plugin_id.
+        - The song as Booth sees it (key, tempo, sections with bar numbers, chords, each lane's Ardour track id \
+        and MIDI region id) is in <song_state> after the singer's ask. Don't call booth_song_state unless you \
+        need to re-read it after making changes.
+        - Be economical: make all the changes you need in as few steps as you can (several tools in one turn is fine), then reply.
+        - Prefer the booth_* tools; they keep Booth's own model of the song in step. When Ardour tools are \
+        available, use them for anything finer, for example editing notes in one section with midi_note_list \
+        and midi_note_edit, or adding an effect with plugin_list_available and plugin_add_by_plugin_id.
         - Each MIDI lane has one region spanning the whole song. Never delete or move the vocal take regions         or a backing track region.
         - session_set_tempo changes the tempo; the vocal is audio and will not follow, so only change it if asked.
         - Keep the singer's voice the star. Make the smallest set of changes that does what they asked.
@@ -217,7 +264,7 @@ final class BoothAgent: ObservableObject {
 }
 
 extension Studio {
-    func stateJSON() -> String {
+    func stateJSON(pretty: Bool = true) -> String {
         guard let s = song else { return "{}" }
         let a = s.arrangement
         let sections: [[String: Any]] = a.sections.map { sec in
@@ -236,16 +283,21 @@ extension Studio {
             "strings": a.strings, "chorusLift": a.chorusLift, "strippedVerses": a.stripped,
             "lyrics": s.lyrics,
         ]
-        let data = (try? JSONSerialization.data(withJSONObject: obj, options: [.prettyPrinted, .sortedKeys])) ?? Data()
+        let data = (try? JSONSerialization.data(withJSONObject: obj, options: pretty ? [.prettyPrinted, .sortedKeys] : [.sortedKeys])) ?? Data()
         return String(decoding: data, as: UTF8.self)
     }
 
-    /// Ask Booth: runs the agent, then records the result as a new version.
+    /// Ask Booth: runs Claude, then records the result as a new version and logs the tokens it used.
     func ask(_ prompt: String, agent: BoothAgent) {
+        guard let s = song else { return }
+        let versionBefore = s.currentVersion
         perform("Booth is on it") {
             let before = self.steps.count
-            let reply = try await agent.ask(prompt, studio: self)
-            self.lastSummary = reply
+            let result = try await agent.ask(prompt, studio: self)
+            self.lastSummary = result.reply
+            self.recordUsage(UsageEntry(songId: s.id, song: s.title, model: BoothAgent.model, prompt: prompt, use: result.usage,
+                                        calls: result.calls, cost: Pricing.cost(result.usage, Pricing.price(BoothAgent.model)),
+                                        songVersion: versionBefore))
             if self.steps.count > before {
                 try await self.commitVersion(label: String(prompt.prefix(40)).lowercased())
             }

@@ -75,27 +75,32 @@ public static class OpenAiCompatible
         return req;
     }
 
-    public static async Task<string> AskAsync(AgentSettings s, string system, string prompt, List<AgentTool> tools, CancellationToken ct)
+    public static async Task<(string Reply, TokenUse Usage, int Calls)> AskAsync(AgentSettings s, string system, string prompt, List<AgentTool> tools,
+                                                                             int maxCalls, CancellationToken ct)
     {
+        var use = TokenUse.Zero;
+        var made = 0;
         var messages = new JsonArray
         {
             new JsonObject { ["role"] = "system", ["content"] = system },
             new JsonObject { ["role"] = "user", ["content"] = prompt },
         };
         var byName = tools.ToDictionary(t => t.Name);
-        for (var turn = 0; turn < 30; turn++)
+        for (var turn = 0; turn < maxCalls; turn++)
         {
             using var res = await Http.SendAsync(Post(s, "/chat/completions", Request(s.Model, messages, tools)), ct);
             var body = await res.Content.ReadAsStringAsync(ct);
             if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"{s.Provider.Name}: {Error(body, (int)res.StatusCode)}");
             var json = JsonNode.Parse(body)!;
+            made++;
+            use += Usage(json["usage"]);
             var msg = json["choices"]?[0]?["message"] as JsonObject
                       ?? throw new InvalidOperationException($"{s.Provider.Name} sent no reply.");
             var calls = msg["tool_calls"] as JsonArray;
             if (calls is null || calls.Count == 0)
             {
                 var text = Text(msg["content"]).Trim();
-                return text.Length == 0 ? "Done." : text;
+                return (text.Length == 0 ? "Done." : text, use, made);
             }
             // Keep the assistant turn as sent (some providers need their own fields back), then answer each call.
             messages.Add(msg.DeepClone());
@@ -115,7 +120,17 @@ public static class OpenAiCompatible
                 messages.Add(new JsonObject { ["role"] = "tool", ["tool_call_id"] = id, ["content"] = result });
             }
         }
-        return "I made the changes I could.";
+        return ("I made the changes I could.", use, made);
+    }
+
+    /// OpenAI-style usage: prompt_tokens (with cached ones inside), completion_tokens.
+    public static TokenUse Usage(JsonNode? u)
+    {
+        if (u is null) return TokenUse.Zero;
+        long N(JsonNode? n) => n is JsonValue v && v.TryGetValue<long>(out var x) ? x : 0;
+        var prompt = N(u["prompt_tokens"]);
+        var cached = N(u["prompt_tokens_details"]?["cached_tokens"]);
+        return new TokenUse(Math.Max(0, prompt - cached), N(u["completion_tokens"]), cached);
     }
 
     public static IReadOnlyDictionary<string, JsonElement> ParseArgs(string args)

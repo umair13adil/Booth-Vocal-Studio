@@ -26,6 +26,22 @@ public sealed class AudioIO : IDisposable
     /// Live sung pitches land here while the mic is open.
     public PitchBuffer Pitch { get; } = new();
 
+    float volume = 1f;
+    /// Playback volume 0..1 (Booth's own output, not the Windows mixer).
+    public float Volume
+    {
+        get => volume;
+        set { volume = Math.Clamp(value, 0f, 1f); if (reader is not null) reader.Volume = volume; }
+    }
+
+    /// Moves the playhead of what's playing now, without restarting it.
+    public void Seek(TimeSpan to)
+    {
+        if (reader is null) return;
+        var max = reader.TotalTime - TimeSpan.FromMilliseconds(50);
+        reader.CurrentTime = to < TimeSpan.Zero ? TimeSpan.Zero : to > max ? max : to;
+    }
+
     public TimeSpan Position => reader?.CurrentTime ?? TimeSpan.Zero;
     public TimeSpan Length => reader?.TotalTime ?? TimeSpan.Zero;
 
@@ -44,6 +60,7 @@ public sealed class AudioIO : IDisposable
         if (!IsWindows || !File.Exists(file)) return;
         reader = new AudioFileReader(file);
         if (from is { } f && f < reader.TotalTime) reader.CurrentTime = f;
+        reader.Volume = volume;
         output = new WaveOutEvent { DesiredLatency = 120 };
         output.Init(reader);
         output.PlaybackStopped += (_, _) => Stopped?.Invoke();

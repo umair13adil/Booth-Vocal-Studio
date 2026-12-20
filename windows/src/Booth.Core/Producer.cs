@@ -89,6 +89,7 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
         song.Lanes.Add(new Lane { Role = LaneRole.Keys, Sound = plan.KeysSound, LevelDb = -6 });
         song.Lanes.Add(new Lane { Role = LaneRole.Bass, Sound = "Warm sub", LevelDb = -7 });
         song.Lanes.Add(new Lane { Role = LaneRole.Drums, Sound = a.Kit.Name(), LevelDb = -5 });
+        song.BandBuilt = true;   // the band comes first here; reopening the song must not build it again
         Directory.CreateDirectory(song.Folder);
         Library.Save(song);
         Log.Step("song_sheet", $"{plan.Key.LongName} · {tempo.Bpm} BPM · {plan.Sections.Count} sections · {plan.TotalBars} bars");
@@ -185,6 +186,16 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
     }
 
     // ---------- build the band ----------
+
+    /// The song already has its band (a song sheet, or built before): get it ready for the studio without
+    /// building it again. Mutes the guide click. Returns false when there is no band yet.
+    public bool UseExistingBand(Song song)
+    {
+        if (!song.BandReady) return false;
+        if (song.LaneFor(LaneRole.Click) is { } click) click.Muted = true;
+        song.BandBuilt = true;
+        return true;
+    }
 
     public async Task BuildBandAsync(Song song, CancellationToken ct = default)
     {
@@ -317,7 +328,7 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
             Number = n, Label = label, Arrangement = song.Arrangement, Vocal = song.Vocal,
             Levels = song.Lanes.ToDictionary(l => l.Role.ToString(), l => l.LevelDb),
             Mutes = song.Lanes.ToDictionary(l => l.Role.ToString(), l => l.Muted),
-            Preview = preview, Project = projectCopy,
+            Preview = preview, Project = projectCopy, Take = song.CurrentTake?.Number,
         };
         song.Versions.Add(version);
         song.CurrentVersion = n;

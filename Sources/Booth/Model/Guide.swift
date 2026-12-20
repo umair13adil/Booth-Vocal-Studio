@@ -213,10 +213,10 @@ extension Studio {
                 vocalURL = URL(fileURLWithPath: f)
             } else {
                 if let b = self.song?.lane(.backing) { _ = try await self.mcp.call("track_set_mute", ["id": b.trackId, "value": true]) }
-                let r = try await self.mcp.dict("session_export", [
+                let r = try await self.atUnityMaster { try await self.mcp.dict("session_export", [
                     "format": "wav", "sampleFormat": "int16", "folder": folder.path, "name": "take",
                     "startSample": region.start, "endSample": region.end, "normalize": false,
-                ])
+                ]) }
                 if let b = self.song?.lane(.backing) { _ = try await self.mcp.call("track_set_mute", ["id": b.trackId, "value": false]) }
                 vocalURL = URL(fileURLWithPath: (r["path"] as? String) ?? folder.appendingPathComponent("take.wav").path)
                 g.vocalFile = vocalURL.path
@@ -577,10 +577,10 @@ extension Studio {
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             let (s, e) = self.previewRange()
             let name = "\(st.rawValue)-\(option)".replacingOccurrences(of: "[^A-Za-z0-9.-]", with: "_", options: .regularExpression)
-            let r = try await self.mcp.dict("session_export", [
+            let r = try await self.atUnityMaster { try await self.mcp.dict("session_export", [
                 "format": "wav", "sampleFormat": "int16", "folder": folder.path, "name": name,
                 "startSample": s, "endSample": e, "normalize": st != .master, "normalizeTargetDb": -1,
-            ])
+            ]) }
             let path = (r["path"] as? String) ?? folder.appendingPathComponent("\(name).wav").path
             let title = self.guideOptions(st).first { $0.id == option }?.title ?? option
             self.step("session_export", "preview · \(title)")

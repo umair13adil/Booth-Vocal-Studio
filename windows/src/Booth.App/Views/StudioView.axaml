@@ -8,22 +8,12 @@
   <Grid ColumnDefinitions="*,440">
     <ScrollViewer>
       <StackPanel Margin="30,28,30,30">
-        <!-- Transport -->
-        <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto">
-          <Button Classes="plain" Width="66" Height="66" Command="{Binding TogglePlayCommand}" ToolTip.Tip="Play / pause">
-            <Panel>
-              <Ellipse Width="66" Height="66" Fill="{StaticResource Paper}"/>
-              <PathIcon Data="{StaticResource IconPlay}" Width="24" Height="24" Foreground="{StaticResource Ground}" Margin="4,0,0,0" IsVisible="{Binding !Rolling}"/>
-              <PathIcon Data="{StaticResource IconPause}" Width="24" Height="24" Foreground="{StaticResource Ground}" IsVisible="{Binding Rolling}"/>
-            </Panel>
-          </Button>
-          <Button Grid.Column="1" Classes="plain" Width="40" Height="40" Margin="16,0,0,0" Command="{Binding PlayFromTopCommand}" ToolTip.Tip="From the top">
-            <PathIcon Data="{StaticResource IconBackEnd}" Width="18" Height="18" Foreground="{StaticResource Paper}"/>
-          </Button>
-          <TextBlock Grid.Column="2" Classes="mono" FontSize="20" Text="{Binding TransportText}" VerticalAlignment="Center" Margin="12,0,0,0"/>
-          <TextBlock Grid.Column="3" Classes="mist" FontSize="17" Text="{Binding GenreText}" VerticalAlignment="Center" Margin="22,0,0,0"/>
-          <TextBlock Grid.Column="5" Classes="mist" FontSize="16" Text="Compare with" VerticalAlignment="Center" Margin="0,0,14,0" IsVisible="{Binding HasCompare}"/>
-          <ItemsControl Grid.Column="6" ItemsSource="{Binding Compare}" VerticalAlignment="Center">
+        <!-- Song info and version compare (play, seek and parts live in the player at the bottom) -->
+        <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto">
+          <TextBlock Classes="mist" FontSize="17" Text="{Binding GenreText}" VerticalAlignment="Center"/>
+          <TextBlock Grid.Column="1" Classes="haze" FontSize="14" Text="Space plays and pauses · ← → skip · L loops a part" VerticalAlignment="Center" Margin="18,0,0,0"/>
+          <TextBlock Grid.Column="3" Classes="mist" FontSize="16" Text="Compare with" VerticalAlignment="Center" Margin="0,0,14,0" IsVisible="{Binding HasCompare}"/>
+          <ItemsControl Grid.Column="4" ItemsSource="{Binding Compare}" VerticalAlignment="Center">
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="12"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="app:CompareItem">
@@ -110,9 +100,22 @@
     <!-- Ask Booth -->
     <Border Grid.Column="1" BorderBrush="{StaticResource Line}" BorderThickness="1,0,0,0" Padding="26,28,26,24">
       <DockPanel>
-        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="0,0,0,16">
-          <PathIcon Data="{StaticResource IconSparkle}" Foreground="{StaticResource Lilac}" Width="18" Height="18"/>
-          <TextBlock Classes="lilac" FontSize="18" FontWeight="SemiBold" Text="Ask Booth"/>
+        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,16">
+          <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+            <PathIcon Data="{StaticResource IconSparkle}" Foreground="{StaticResource Lilac}" Width="18" Height="18"/>
+            <TextBlock Grid.Column="1" Classes="lilac" FontSize="18" FontWeight="SemiBold" Text="Ask Booth" Margin="10,0,0,0"/>
+            <!-- Token meter: this month's AI use against the budget -->
+            <Button Grid.Column="3" Classes="plain" Padding="10,4" CornerRadius="999" Background="{StaticResource Stage}" Command="{Binding OpenSettingsCommand}"
+                    ToolTip.Tip="{Binding TokenMonthText}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <TextBlock Classes="mono" FontSize="12" Text="{Binding TokenChip}" VerticalAlignment="Center"/>
+                <ProgressBar Width="54" MinWidth="54" Height="5" Minimum="0" Maximum="1" Value="{Binding TokenFraction}" Foreground="{Binding TokenBrush}"
+                             Background="{StaticResource Line}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </Grid>
+          <TextBlock Classes="haze" FontSize="12" Text="{Binding TokenMonthText}" TextWrapping="Wrap"/>
+          <TextBlock Classes="haze" FontSize="12" Text="{Binding SongTokenText}" TextWrapping="Wrap"/>
         </StackPanel>
 
         <StackPanel DockPanel.Dock="Bottom" Spacing="12">
@@ -148,7 +151,10 @@
               </Button>
             </Grid>
           </Border>
+          <TextBlock FontSize="12" Text="{Binding AskHint}" TextWrapping="Wrap" IsVisible="{Binding AskHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                     Foreground="{Binding AskHintFree, Converter={x:Static app:Converters.FreeHint}}"/>
           <TextBlock Classes="haze" FontSize="12" Text="{Binding AgentLine}" TextWrapping="Wrap"/>
+          <TextBlock Classes="haze" FontSize="12" Text="{Binding BudgetTip}" TextWrapping="Wrap"/>
         </StackPanel>
 
         <ScrollViewer>
@@ -164,9 +170,12 @@
                     <Border CornerRadius="16" Padding="16,12" Background="{StaticResource Raised}" HorizontalAlignment="Right" MaxWidth="320" IsVisible="{Binding Mine}">
                       <TextBlock FontSize="15" Text="{Binding Text}" TextWrapping="Wrap"/>
                     </Border>
-                    <Border CornerRadius="16" Padding="16,12" Background="{StaticResource LilacDeep}" HorizontalAlignment="Left" MaxWidth="360" IsVisible="{Binding !Mine}">
-                      <TextBlock FontSize="15" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="22"/>
-                    </Border>
+                    <StackPanel HorizontalAlignment="Left" MaxWidth="360" IsVisible="{Binding !Mine}" Spacing="4">
+                      <Border CornerRadius="16" Padding="16,12" Background="{StaticResource LilacDeep}">
+                        <TextBlock FontSize="15" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="22"/>
+                      </Border>
+                      <TextBlock Classes="mono haze" FontSize="11" Text="{Binding Meta}" IsVisible="{Binding HasMeta}" Margin="8,0,0,0"/>
+                    </StackPanel>
                   </Panel>
                 </DataTemplate>
               </ItemsControl.ItemTemplate>

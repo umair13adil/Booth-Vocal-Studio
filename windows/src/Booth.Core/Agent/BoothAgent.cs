@@ -54,7 +54,7 @@ public sealed class BoothAgent
     public static List<AgentTool> Tools(Producer producer, Song song, Action<string, string> onStep) =>
     [
         Tool("booth_song_state",
-            "Read the song as Booth sees it: key, tempo, sections with bar numbers, chords per section, lanes with levels and mutes, drums and the vocal sound. Call this first.",
+            "Re-read the song as Booth sees it after changes: key, tempo, sections with bar numbers, chords, lanes with levels and mutes, drums and the vocal sound. The state at the start of the ask is already in the first message.",
             Schema(new { }), _ => StateJson(song), onStep),
         Tool("booth_change",
             "Apply one of Booth's arrangement changes. upbeat = busier drums and bass; warmer = darker, roomier vocal; stripped = toggle stripped-back verses; new_chords = next chord progression; lift = toggle the chorus lift progression; strings = toggle a string pad on choruses; radio = radio vocal sound.",
@@ -111,7 +111,7 @@ public sealed class BoothAgent
             }, onStep),
     ];
 
-    public static string StateJson(Song s)
+    public static string StateJson(Song s, bool indented = true)
     {
         var a = s.Arrangement;
         return JsonSerializer.Serialize(new
@@ -126,7 +126,7 @@ public sealed class BoothAgent
             drums = new { kit = a.Kit.Name(), style = a.DrumStyle.Title(), swing = a.Swing, feel = a.Feel, fills = a.Fills },
             vocal = new { name = s.Vocal.Name, tone = s.Vocal.Tone, smooth = s.Vocal.Smooth, echo = s.Vocal.Echo, space = s.Vocal.Space },
             strings = a.Strings, chorusLift = a.ChorusLift, strippedVerses = a.Stripped, lyrics = s.Lyrics,
-        }, new JsonSerializerOptions { WriteIndented = true });
+        }, new JsonSerializerOptions { WriteIndented = indented });
     }
 
     public static string SystemPrompt(string engine) => $"""
@@ -134,7 +134,8 @@ public sealed class BoothAgent
         Underneath, the song is a real {engine} project that Booth rebuilds from its own song model after you finish.
 
         How to work:
-        - Call booth_song_state first. It tells you the key, tempo, sections (with bar numbers), chords, lanes and levels.
+        - The song as Booth sees it (key, tempo, sections with bar numbers, chords, lanes and levels) is in <song_state> after the singer's ask. Don't call booth_song_state unless you need to re-read it after making changes.
+        - Be economical: make all the changes you need in as few steps as you can (several tools in one turn is fine), then reply.
         - Use the booth_* tools; they are the only way to change the song. Make the smallest set of changes that does what was asked.
         - Keep the singer's voice the star.
         - If they ask for something these tools can't do, say so plainly and suggest the closest thing you can do.
@@ -142,9 +143,25 @@ public sealed class BoothAgent
         When you are done, reply in one or two short sentences, the way a friendly session musician would: warm, musical, never technical unless asked. Say "I made the drums lighter", not "Applied -4 dB gain to bus 3". Do not list tool calls; Booth shows them separately.
         """;
 
-    /// Runs the agent loop with the chosen provider and returns Booth's reply. Tool calls change `song` in memory only.
-    public static async Task<(string Reply, int Changes)> AskAsync(AgentSettings settings, Producer producer, Song song, string prompt,
-                                                                   Action<string, string> onStep, CancellationToken ct = default)
+    /// How many model calls one ask may make. Booth's tools are coarse, so a normal change needs 2-3.
+    public const int MaxCalls = 8;
+
+    /// The first message: the singer's ask plus the song as Booth sees it, so the model needn't spend a call reading it.
+    public static string FirstMessage(Song song, string prompt) =>
+        $"{prompt}\n\n<song_state>\n{StateJson(song, indented: false)}\n</song_state>";
+
+    /// Rough token range for an ask, before sending it (see AskGuard.Estimate).
+    public static (long Low, long High) Estimate(Producer producer, Song song, string prompt)
+    {
+        var tools = Tools(producer, song, (_, _) => { });
+        var toolChars = tools.Sum(t => t.Name.Length + t.Description.Length + t.Schema.GetRawText().Length);
+        return AskGuard.Estimate(SystemPrompt(producer.Engine.DisplayName).Length, toolChars, StateJson(song, indented: false).Length, prompt.Length, 4);
+    }
+
+    /// Runs the agent loop with the chosen provider and returns Booth's reply and the tokens it used.
+    /// Tool calls change `song` in memory only.
+    public static async Task<AgentResult> AskAsync(AgentSettings settings, Producer producer, Song song, string prompt,
+                                                   Action<string, string> onStep, string effort = "medium", CancellationToken ct = default)
     {
         var changes = 0;
         void Step(string tool, string detail)
@@ -154,13 +171,17 @@ public sealed class BoothAgent
         }
         var tools = Tools(producer, song, Step);
         var system = SystemPrompt(producer.Engine.DisplayName);
-        var reply = settings.Provider.Kind == ProviderKind.Anthropic
-            ? await AskClaudeAsync(settings, system, prompt, tools, ct)
-            : await OpenAiCompatible.AskAsync(settings, system, prompt, tools, ct);
-        return (reply, changes);
+        var first = FirstMessage(song, prompt);
+        var (reply, use, calls) = settings.Provider.Kind == ProviderKind.Anthropic
+            ? await AskClaudeAsync(settings, system, first, tools, effort, ct)
+            : await OpenAiCompatible.AskAsync(settings, system, first, tools, MaxCalls, ct);
+        return new AgentResult(reply, changes, use, calls);
     }
 
-    static async Task<string> AskClaudeAsync(AgentSettings settings, string system, string prompt, List<AgentTool> tools, CancellationToken ct)
+    static Effort EffortFor(string e) => e switch { "low" => Effort.Low, "high" => Effort.High, _ => Effort.Medium };
+
+    static async Task<(string, TokenUse, int)> AskClaudeAsync(AgentSettings settings, string system, string first, List<AgentTool> tools,
+                                                              string effort, CancellationToken ct)
     {
         AnthropicClient client = new() { ApiKey = settings.ApiKey };
         var runner = client.Beta.Messages.ToolRunner(new MessageCreateParams
@@ -168,16 +189,31 @@ public sealed class BoothAgent
             Model = string.IsNullOrWhiteSpace(settings.Model) ? Model : settings.Model,
             MaxTokens = 16000,
             Thinking = new BetaThinkingConfigAdaptive(),
-            OutputConfig = new BetaOutputConfig { Effort = Effort.Medium },
+            OutputConfig = new BetaOutputConfig { Effort = EffortFor(effort) },
             Betas = ["server-side-fallback-2026-07-01"],
             Fallbacks = new Default(),
+            // Cache the stable prefix (tools, system, the song state) so the 2nd and later calls of an ask read it cheaply.
+            CacheControl = new BetaCacheControlEphemeral(),
             System = system,
-            Messages = [new BetaUserMessageParam { Content = prompt }],
-        }, tools.Select(ToAnthropic).ToList(), maxIterations: 30);
+            Messages = [new BetaUserMessageParam { Content = first }],
+        }, tools.Select(ToAnthropic).ToList(), maxIterations: MaxCalls);
 
-        BetaMessage final = await runner.RunUntilDoneAsync(ct);
-        if (final.StopReason?.Raw() == "refusal") return "Booth can't help with that one.";
+        var use = TokenUse.Zero;
+        var calls = 0;
+        BetaMessage? final = null;
+        await foreach (BetaMessage message in runner.WithCancellation(ct))
+        {
+            calls++;
+            final = message;
+            var u = message.Usage;
+            use += new TokenUse(u.InputTokens, u.OutputTokens, u.CacheReadInputTokens ?? 0, u.CacheCreationInputTokens ?? 0);
+        }
+        if (final is null) return ("Done.", use, calls);
+        if (final.StopReason?.Raw() == "refusal") return ("Booth can't help with that one.", use, calls);
         var text = string.Join("\n", final.Content.Select(b => b.TryPickText(out var t) ? t.Text : null).OfType<string>()).Trim();
-        return text.Length == 0 ? "Done." : text;
+        return (text.Length == 0 ? "Done." : text, use, calls);
     }
 }
+
+/// What one Ask Booth request did: the reply, how many changes it made, and the tokens it used over `Calls` model calls.
+public sealed record AgentResult(string Reply, int Changes, TokenUse Usage, int Calls);

@@ -17,7 +17,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Booth.App;
 
 public enum Screen { Start, Record, Studio, Guide, SoundCheck, Jam }
-public enum Sheet { None, Sound, Vocal, Settings }
+public enum Sheet { None, Sound, Vocal, Settings, Confirm }
 
 public static class BoothColors
 {
@@ -159,10 +159,13 @@ public sealed class GenreChoice(Genre v, string t) : Choice<Genre>(v, t);
 public sealed class StyleChoice(DrumStyle v, string t) : Choice<DrumStyle>(v, t);
 public sealed class TextChoice(string v, string t) : Choice<string>(v, t);
 
-public sealed class Bubble(string text, bool mine)
+public sealed class Bubble(string text, bool mine, string? meta = null)
 {
     public string Text { get; } = text;
     public bool Mine { get; } = mine;
+    /// Under Booth's replies: what the reply cost ("8.2k tokens · 2 calls · $0.04", or "free").
+    public string? Meta { get; } = meta;
+    public bool HasMeta => Meta is not null;
 }
 
 public sealed partial class GuideOptionItem(GuideOption o, bool inSong) : ObservableObject
@@ -324,6 +327,8 @@ public sealed partial class MainViewModel : ObservableObject
         clock = new DispatcherTimer(TimeSpan.FromMilliseconds(60), DispatcherPriority.Background, (_, _) => Tick());
         clock.Start();
         LoadSettingsForm();
+        volume = Settings.Volume;
+        Audio.Volume = (float)(Settings.Volume / 100);
         _ = CheckEngineAsync();
     }
 
@@ -338,6 +343,8 @@ public sealed partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(SectionName));
             OnPropertyChanged(nameof(TransportText));
             OnPropertyChanged(nameof(LiveTake));
+            KeepLooping();
+            RaisePlayer();
         }
     }
 
@@ -352,7 +359,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsSongScreen => !IsStart && !IsJam;
     /// Live jamming (its own screen and audio).
     public JamViewModel Jam { get; }
-    public bool HasSheet => Sheet != Sheet.None;
+    public bool HasSheet => Sheet is not (Sheet.None or Sheet.Confirm);
     public bool IsSoundSheet => Sheet == Sheet.Sound;
     public bool IsVocalSheet => Sheet == Sheet.Vocal;
     public bool IsSettingsSheet => Sheet == Sheet.Settings;
@@ -453,26 +460,36 @@ public sealed partial class MainViewModel : ObservableObject
         if (value == Screen.SoundCheck) ResetSoundCheck();
         if (value is Screen.Record or Screen.Guide or Screen.SoundCheck) { Pitch.Key = Song?.Arrangement.Key ?? Pitch.Key; Audio.StartListening(); }
         else Audio.StopListening();
+        RaisePlayer();
     }
     partial void OnSheetChanged(Sheet value)
     {
-        foreach (var n in new[] { nameof(HasSheet), nameof(IsSoundSheet), nameof(IsVocalSheet), nameof(IsSettingsSheet) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(HasSheet), nameof(IsSoundSheet), nameof(IsVocalSheet), nameof(IsSettingsSheet), nameof(IsConfirmSheet) }) OnPropertyChanged(n);
     }
-    partial void OnSongChanged(Song? value) => RefreshSong();
+    partial void OnSongChanged(Song? value)
+    {
+        LoopPart = null;
+        PositionSeconds = 0;
+        NowPlaying = "";
+        RefreshSong();
+        RaiseTokens();
+        UpdateAskHint();
+    }
     partial void OnBusyChanged(string? value)
     {
-        foreach (var n in new[] { nameof(IsBusy), nameof(BusyNote), nameof(HasBusyNote), nameof(ShowToast), nameof(CanStart), nameof(CanUndo), nameof(CanKeep) })
+        foreach (var n in new[] { nameof(IsBusy), nameof(BusyNote), nameof(HasBusyNote), nameof(ShowToast), nameof(CanStart), nameof(CanUndo), nameof(CanKeep), nameof(CanUsePlayer) })
             OnPropertyChanged(n);
         Jam.EngineChanged();
     }
     partial void OnErrorChanged(string? value) { OnPropertyChanged(nameof(HasError)); OnPropertyChanged(nameof(ShowToast)); }
     partial void OnEngineReadyChanged(bool value) { OnPropertyChanged(nameof(EngineDot)); OnPropertyChanged(nameof(CanStart)); Jam.EngineChanged(); }
     partial void OnEngineOfflineChanged(bool value) => OnPropertyChanged(nameof(EngineDot));
-    partial void OnRollingChanged(bool value) { OnPropertyChanged(nameof(PlayBandLabel)); OnPropertyChanged(nameof(RecordEyebrow)); OnPropertyChanged(nameof(RecordHint)); OnPropertyChanged(nameof(GuideRecordHint)); }
+    partial void OnRollingChanged(bool value) { RaisePlayer(); OnPropertyChanged(nameof(PlayBandLabel)); OnPropertyChanged(nameof(RecordEyebrow)); OnPropertyChanged(nameof(RecordHint)); OnPropertyChanged(nameof(GuideRecordHint)); }
     partial void OnRecordingChanged(bool value)
     {
         foreach (var n in new[] { nameof(RecordEyebrow), nameof(RecordHint), nameof(GuideRecordHint), nameof(GuideRecordState), nameof(HasLiveTake), nameof(NoTakes), nameof(LiveTake) })
             OnPropertyChanged(n);
+        RaisePlayer();
     }
     partial void OnPositionSecondsChanged(double value)
     {
@@ -585,9 +602,10 @@ public sealed partial class MainViewModel : ObservableObject
                      nameof(SongTitle), nameof(SongMeta), nameof(GenreText), nameof(Arrangement), nameof(Sections), nameof(SongSeconds),
                      nameof(HasTakes), nameof(NoTakes), nameof(Mastered), nameof(MasterLine), nameof(CanUndo), nameof(HasCompare),
                      nameof(PitchCaption), nameof(BarText), nameof(TransportText), nameof(Fraction), nameof(VocalFileLabel), nameof(BackingLabel),
-                     nameof(CanRecordGuide), nameof(AgentLine),
+                     nameof(CanRecordGuide), nameof(AgentLine), nameof(BandButtonLabel), nameof(BandButtonHint),
                  })
             OnPropertyChanged(n);
+        RaisePlayer();
     }
 
     void RefreshGuide()
@@ -728,8 +746,14 @@ public sealed partial class MainViewModel : ObservableObject
         Steps.Clear();
         Transcript.Clear();
         LastSummary = null;
-        Song = item.Song;
-        Screen = item.Song.Guide is { Finished: false } ? Screen.Guide : item.Song.BandBuilt ? Screen.Studio : Screen.Record;
+        var s = item.Song;
+        Song = s;
+        // A song with its band and a take opens in the studio, as you left it: no rebuilding, no AI.
+        Screen = s.Guide is { Finished: false } ? Screen.Guide : s.BandReady && s.Takes.Count > 0 ? Screen.Studio : Screen.Record;
+        Dirty = Screen == Screen.Studio && (s.Versions.Count == 0 || s.TakeChangedSinceVersion);
+        if (Screen == Screen.Studio)
+            LastSummary = s.Versions.Count == 0 ? "Your band and take are here. Press play to hear them together."
+                : $"Back on v{s.CurrentVersion}. Press play or space to listen.";
         RefreshCue();
     }
 
@@ -784,6 +808,7 @@ public sealed partial class MainViewModel : ObservableObject
             var guide = Producer.GuideFile(s);
             if (s.Guide is null && File.Exists(guide)) Audio.Play(guide);
             else if (s.BackingFile is { } b && File.Exists(b)) Audio.Play(b);
+            NowPlaying = $"Recording take {s.Takes.Count + 1}";
         }
         catch (Exception e) { Error = e.Message; recordingFile = null; Recording = false; Rolling = false; }
     }
@@ -795,9 +820,7 @@ public sealed partial class MainViewModel : ObservableObject
         string? file = null;
         await Run("Lining up your take", ct => Task.Run(() => file = Producer.ListenBack(s), ct));
         if (file is null) return;
-        playOffset = 0;
-        Audio.Play(file);
-        Rolling = true;
+        PlayFile(file, $"Take {s.CurrentTake?.Number} with the {(s.BandReady ? "band" : "guide")}");
     }
 
     [RelayCommand]
@@ -808,7 +831,7 @@ public sealed partial class MainViewModel : ObservableObject
         Library.Save(s);
         RefreshSong();
         MarkDirty();
-        if (t.Take.File is { } f) { playOffset = 0; Audio.Play(f); Rolling = true; }
+        if (t.Take.File is { } f) PlayFile(f, $"Take {t.Take.Number} on its own", 0);
     }
 
     /// A file the singer picked: their vocal (any format Windows reads), or the song to sing over.
@@ -836,11 +859,24 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception e) { Error = e.Message; }
     }
 
+    public string BandButtonLabel => Song?.BandReady == true ? "Mix it in the studio" : "Build my band";
+    public string BandButtonHint => Song?.BandReady == true ? "Your band is already here. Booth won't build it again." : "Booth adds keys, bass and drums around your take.";
+
     [RelayCommand]
     async Task BuildBand()
     {
         if (Song is not { } s) return;
         StopAll();
+        if (s.BandReady)
+        {
+            // The band is already built (or came from a song sheet): just go to the studio. Nothing is rebuilt and no AI is used.
+            Producer.UseExistingBand(s);
+            Library.Save(s);
+            Dirty = s.Versions.Count == 0 || s.TakeChangedSinceVersion;
+            LastSummary = Dirty ? "Your band and your take are together now. Press play to hear them." : "Back in the studio.";
+            Screen = Screen.Studio;
+            return;
+        }
         await Run("Booth is building your band", ct => Producer.BuildBandAsync(s, ct));
         if (s.BandBuilt) { Screen = Screen.Studio; Dirty = false; }
     }
@@ -915,9 +951,7 @@ public sealed partial class MainViewModel : ObservableObject
             v = s.Versions.FirstOrDefault(x => x.Number == s.CurrentVersion);
             if (v?.Preview is not { } p2 || !File.Exists(p2)) { Error ??= "Turn on previews in Settings to play the song here."; return; }
         }
-        playOffset = 0;
-        Audio.Play(v!.Preview!, TimeSpan.FromSeconds(PositionSeconds >= SongSeconds - 0.5 ? 0 : PositionSeconds));
-        Rolling = true;
+        PlayFile(v!.Preview!, $"v{v.Number} · {v.Label}");
     }
 
     [RelayCommand]
@@ -937,9 +971,8 @@ public sealed partial class MainViewModel : ObservableObject
         var at = PositionSeconds;
         StopAll();
         if (c.Version.Preview is not { } p || !File.Exists(p)) return;
-        Audio.Play(p, TimeSpan.FromSeconds(at));
+        PlayFile(p, $"Comparing v{c.Version.Number} · {c.Version.Label}", at);
         c.Playing = true;
-        Rolling = true;
     }
 
     [RelayCommand]
@@ -977,36 +1010,59 @@ public sealed partial class MainViewModel : ObservableObject
         await Run("Undoing", ct => Producer.UndoAsync(s, ct));
     }
 
+    /// Ask Booth. Before anything goes to the AI, Booth checks: can it do or answer this itself (free)?
+    /// Is the monthly budget used up? Is it a redo, a repeat, or unusually big? Then it asks first.
     [RelayCommand]
     async Task Ask()
     {
-        if (Song is not { } s || string.IsNullOrWhiteSpace(AskText)) return;
+        if (Song is not { } s || string.IsNullOrWhiteSpace(AskText) || IsBusy) return;
+        var prompt = AskText.Trim();
         var agent = Settings.Agent();
+        var check = AskGuard.Check(prompt, s, Usage, Budget, BoothAgent.Estimate(Producer, s, prompt), AgentPrice, DateTime.Now);
+        switch (check.Verdict)
+        {
+            case AskVerdict.Local:
+                AskText = "";
+                Transcript.Add(new Bubble(prompt, true));
+                await RunLocal(check.Local!);
+                Transcript.Add(new Bubble(check.Local!.Say, false, "Free · Booth did this itself, no AI used"));
+                LastSummary = null;
+                return;
+            case AskVerdict.Block:
+                Transcript.Add(new Bubble($"{check.Title}. {check.Message}", false, "Not sent · 0 tokens"));
+                return;
+        }
         if (!agent.Ready)
         {
             Error = agent.Provider.NeedsKey ? $"Add your {agent.Provider.Name} API key in Settings to use Ask Booth." : "Pick a model in Settings to use Ask Booth.";
             return;
         }
-        var prompt = AskText.Trim();
-        AskText = "";
-        Transcript.Add(new Bubble(prompt, true));
-        Thinking = true;
-        string? reply = null;
-        StopAll();
-        await Run("Booth is on it", async ct =>
+        if (check.Verdict == AskVerdict.Confirm)
         {
-            var (text, changes) = await BoothAgent.AskAsync(agent, Producer, s, prompt, (_, _) => { }, ct);
-            reply = text;
-            if (changes > 0) await Producer.CommitVersionAsync(s, prompt.Length > 40 ? prompt[..40].ToLowerInvariant() : prompt.ToLowerInvariant(), ct);
-        });
-        Thinking = false;
-        if (reply is not null) { Transcript.Add(new Bubble(reply, false)); LastSummary = null; }
+            Confirm(check.Title, check.Message, check.ConfirmLabel, async () => { AskText = ""; await SendAsk(s, prompt, agent); }, "Don't send");
+            return;
+        }
+        AskText = "";
+        await SendAsk(s, prompt, agent);
     }
 
     [RelayCommand] void PickMaster(TextChoice m) { foreach (var x in MasterStyles) x.IsSelected = x == m; }
 
     [RelayCommand]
     async Task Master()
+    {
+        if (Song is not { } s) return;
+        if (s.Mastered)
+        {
+            Confirm("Master the song again?",
+                $"This song is already mastered ({Mastering.Title(s.MasterStyle ?? "gentle")}). Mastering again renders the whole song and replaces the exported file. It doesn't use any AI.",
+                "Master again", DoMaster);
+            return;
+        }
+        await DoMaster();
+    }
+
+    async Task DoMaster()
     {
         if (Song is not { } s) return;
         StopAll();
@@ -1097,7 +1153,7 @@ public sealed partial class MainViewModel : ObservableObject
         ApplyDrumChoice(s);
         string? file = null;
         await Run("Rendering your chorus with this kit", async ct => file = await Producer.PreviewChorusAsync(s, ct));
-        if (file is not null) { playOffset = 0; Audio.Play(file); Rolling = true; }
+        if (file is not null) PlayFile(file, $"Preview: your chorus with the {s.Arrangement.Kit.Name().ToLowerInvariant()}", 0);
     }
 
     [RelayCommand]
@@ -1238,7 +1294,14 @@ public sealed partial class MainViewModel : ObservableObject
         Dirty = false;
     }
 
-    [RelayCommand] void CloseSheet() { StopAll(); if (Sheet == Sheet.Sound) CancelSound(); Sheet = Sheet.None; }
+    [RelayCommand]
+    void CloseSheet()
+    {
+        if (Sheet == Sheet.Confirm) { ConfirmNo(); return; }
+        StopAll();
+        if (Sheet == Sheet.Sound) CancelSound();
+        Sheet = Sheet.None;
+    }
 
     // ---------- settings sheet ----------
 
@@ -1253,6 +1316,37 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] string settingsModel = "";
     [ObservableProperty] string settingsBaseUrl = "";
     [ObservableProperty] string? modelsNote;
+    [ObservableProperty] decimal? settingsBudgetK = 300;
+    [ObservableProperty] decimal? settingsConfirmK = 40;
+    [ObservableProperty] bool settingsStopAtBudget = true;
+    [ObservableProperty] string settingsEffort = "medium";
+    public bool EffortLow => SettingsEffort == "low";
+    public bool EffortMedium => SettingsEffort == "medium";
+    public bool EffortHigh => SettingsEffort == "high";
+    public string EffortNote => SettingsEffort switch
+    {
+        "low" => "Light: quickest and cheapest. Good for mix moves and simple changes.",
+        "high" => "Deep: thinks harder about arrangement ideas. Uses noticeably more tokens.",
+        _ => "Normal: a good balance for most asks.",
+    };
+    partial void OnSettingsEffortChanged(string value)
+    {
+        foreach (var n in new[] { nameof(EffortLow), nameof(EffortMedium), nameof(EffortHigh), nameof(EffortNote) }) OnPropertyChanged(n);
+    }
+    [RelayCommand] void PickEffort(string e) => SettingsEffort = e;
+    public string SettingsUsageText => TokenMonthText;
+    public string SettingsPriceNote
+    {
+        get
+        {
+            var price = Pricing.For(SettingsProvider.Id, SettingsModel);
+            return price is null
+                ? "Booth counts tokens for this provider but doesn't know its prices, so it shows tokens only."
+                : $"{(string.IsNullOrWhiteSpace(SettingsModel) ? BoothAgent.Model : SettingsModel)}: ${price.Input:0.##} per million tokens in, ${price.Output:0.##} out. Booth's estimate, check your provider's bill for the real amount.";
+        }
+    }
+    void RaiseSettingsUsage() { OnPropertyChanged(nameof(SettingsUsageText)); OnPropertyChanged(nameof(SettingsPriceNote)); }
+    partial void OnSettingsModelChanged(string value) => OnPropertyChanged(nameof(SettingsPriceNote));
     public ObservableCollection<string> ModelChoices { get; } = [];
     public LlmProvider[] Providers { get; } = LlmProvider.All;
     public bool SettingsFl => SettingsEngine == "flstudio";
@@ -1294,6 +1388,11 @@ public sealed partial class MainViewModel : ObservableObject
         SettingsBaseUrl = Settings.BaseUrl ?? "";
         SettingsProvider = LlmProvider.Find(Settings.Provider);
         OnSettingsProviderChanged(SettingsProvider);
+        SettingsBudgetK = Settings.MonthlyTokens / 1000;
+        SettingsConfirmK = Settings.ConfirmAboveTokens / 1000;
+        SettingsStopAtBudget = Settings.StopAtBudget;
+        SettingsEffort = Settings.AskEffort;
+        RaiseSettingsUsage();
     }
 
     [RelayCommand] void UseFl() => SettingsEngine = "flstudio";
@@ -1337,7 +1436,12 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.Models[SettingsProvider.Id] = SettingsModel.Trim();
         Settings.BaseUrl = string.IsNullOrWhiteSpace(SettingsBaseUrl) ? null : SettingsBaseUrl.Trim();
         if (!string.IsNullOrWhiteSpace(SettingsApiKey)) Settings.SetKey(SettingsProvider, SettingsApiKey);
+        Settings.MonthlyTokens = (long)Math.Max(0, SettingsBudgetK ?? 0) * 1000;
+        Settings.ConfirmAboveTokens = (long)Math.Max(0, SettingsConfirmK ?? 0) * 1000;
+        Settings.StopAtBudget = SettingsStopAtBudget;
+        Settings.AskEffort = SettingsEffort;
         Settings.Save();
+        RaiseTokens();
         SettingsApiKey = "";
         ConfigureEngine();
         RefreshSongs();

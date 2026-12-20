@@ -27,5 +27,7 @@ public static class Converters
     public static readonly IValueConverter BigSection = new FuncValueConverter<bool, IBrush>(b => b ? new SolidColorBrush(Color.Parse("#B9A8FF")) : new SolidColorBrush(Color.Parse("#F4F1EC")));
     /// Done checks in mint.
     public static readonly IValueConverter Done = new FuncValueConverter<bool, IBrush>(b => b ? Mint : new SolidColorBrush(Color.Parse("#25212A")));
+    /// The Ask hint: mint when Booth can do it for free, lilac when it will use tokens.
+    public static readonly IValueConverter FreeHint = new FuncValueConverter<bool, IBrush>(b => b ? Mint : new SolidColorBrush(Color.Parse("#B9A8FF")));
     public static readonly IValueConverter GoodScore = new FuncValueConverter<bool, IBrush>(b => b ? Mint : Haze);
 }
