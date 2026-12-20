@@ -15,14 +15,17 @@ public sealed partial class Producer
     public Song StartGuided(string title, string vibe, Genre genre, GuideSource source)
     {
         Directory.CreateDirectory(LibraryRoot);
-        var name = Library.Slug(title, LibraryRoot);
+        var mode = source switch { GuideSource.File => "file", GuideSource.OverSong => "overSong", _ => "raw" };
+        var (songTitle, auto) = NameFor(title, () => SongNamer.Provisional(mode, vibe, genre, null));
+        var name = Library.Slug(songTitle, LibraryRoot);
         var arrangement = Arrangement.For(genre, new MusicalKey(9, true), 120) with
         {
             Sections = [new Section("Take", 1, 64, SectionKind.Verse)],
         };
         var song = new Song
         {
-            Title = string.IsNullOrWhiteSpace(title) ? name : title.Trim(),
+            Title = songTitle,
+            AutoNamed = auto,
             Vibe = vibe,
             Folder = Path.Combine(LibraryRoot, name),
             SessionName = name,
@@ -42,7 +45,7 @@ public sealed partial class Producer
     }
 
     /// Copies the song to sing over into the song folder (as WAV).
-    public void SetBacking(Song song, string wav)
+    public void SetBacking(Song song, string wav, string? original = null)
     {
         var dir = Path.Combine(song.Folder, "Backing");
         Directory.CreateDirectory(dir);
@@ -51,6 +54,7 @@ public sealed partial class Producer
         song.BackingFile = dst;
         if (song.Guide is { } g) g.BackingFile = dst;
         Log.Step("track_import_audio", $"Backing · {Path.GetFileName(dst)}");
+        ImproveName(song, SongNamer.FromBacking(original ?? wav));
         Library.Save(song);
     }
 
@@ -77,6 +81,9 @@ public sealed partial class Producer
         g.Marks[GuideStep.Capture] = GuideMark.Accepted;
         g.Step = GuideStep.Cleanup;
         if (a.Keys.Count > 0) song.Arrangement = song.Arrangement with { Key = a.Keys[0].Key };
+        // Sung raw with no name: "Voice sketch" becomes "Voice sketch in D minor" once Booth knows the key.
+        if (g.Source == GuideSource.Raw && song.Title.StartsWith("Voice sketch") && a.Keys.Count > 0)
+            ImproveName(song, $"Voice sketch in {a.Keys[0].Key.LongName}");
         foreach (var t in song.Takes) t.InKey ??= a.InTune;
         Log.Step("analyse", a.Summary);
         Library.Save(song);

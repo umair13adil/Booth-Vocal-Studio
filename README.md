@@ -35,7 +35,7 @@ Booth is for people who can sing but don't want to learn a DAW. You describe the
 
 | | |
 |---|---|
-| **1. Describe the song** | Name it, say the vibe ("mellow lo-fi for a rainy night"), pick a genre, key and tempo. |
+| **1. Describe the song** | Name it (or leave the name empty and Booth names it), say the vibe ("mellow lo-fi for a rainy night"), pick a genre, key and tempo. |
 | **2. Sing** | Booth sets up a session with section markers, a click and guide chords, then records your takes and shows your pitch against the key. |
 | **3. Build my band** | One tap writes bass, drums and keys that follow the song form (intro, verse, chorus, verse 2, chorus 2, outro) and mixes your vocal. |
 | **4. Shape it** | One-tap changes like *More upbeat*, *Chorus lift*, *Add strings* or *Warmer*, or just ask Booth in plain words. Every change is a new version you can compare and undo. |
@@ -74,6 +74,23 @@ Already hear the song in your head? Pick **Sing it raw**, **Use a vocal I have**
 | Master the track | Master engineer | Gentle polish, loud and punchy, or soft and warm, then WAV and M4A export. |
 
 Skipping the tempo keeps the song free-time and vocal-only, so a raw a cappella take can be finished too.
+
+### Song names
+
+You never have to name a song before you start. Leave **Song name** empty and Booth picks one, then improves it while it still owns the name:
+
+| How you start | Booth's name |
+|---|---|
+| **Use a vocal I have** | The vocal file's name, tidied: `dil_e_nadaan-vocal_take3_FINAL.m4a` becomes **Dil e Nadaan**. Recording words (vocal, vox, take 3, final, dry, acapella, v2, dates) are dropped. A file with no song in its name, like a phone's `New Recording 12.m4a`, keeps **New vocal**. |
+| **Sing over a song** | The backing track's name: `midnight_rain_instrumental.mp3` becomes **Midnight Rain (my version)**. |
+| **Record my voice** | From the vibe ("lo-fi for a rainy night" becomes **Rainy Night**), or the genre and key (**Lo-fi in A minor**). |
+| **Sing it raw** | **Voice sketch**, then **Voice sketch in D minor** once Booth hears your key. |
+| **From a song sheet** | The sheet's title, or its first lyric line. |
+| **Jam live** | **Jam in** the key Booth found, e.g. **Jam in E minor**. |
+
+Two songs never share a name: Booth adds 2, 3 and so on.
+
+**Rename a song any time.** Click its name at the top of any song screen (the pencil), or right-click it in **Your songs** and pick **Rename…**. A name you give is yours: Booth never changes it again. Renaming changes only the name Booth shows and exports with; the song's folder in `~/Music/Booth` and its Ardour session (or FL Studio project) keep the name they were made with, so nothing that points at them breaks.
 
 When you outgrow it, **Open in Ardour** (or **Open in FL Studio** on Windows) shows the exact same project in the full DAW. Nothing is locked in.
 

@@ -21,7 +21,25 @@
           <Button Classes="plain" Width="40" Height="40" Command="{Binding GoHomeCommand}" ToolTip.Tip="Your songs">
             <PathIcon Data="{StaticResource IconChevronLeft}" Width="18" Height="18" Foreground="{StaticResource Paper}"/>
           </Button>
-          <TextBlock Grid.Column="1" Classes="display" FontSize="26" Text="{Binding SongTitle}" Margin="16,0,0,0" VerticalAlignment="Center"/>
+          <!-- The song name: click to rename it, any time -->
+          <Button Grid.Column="1" Classes="plain" Margin="8,0,0,0" Padding="8,4" VerticalAlignment="Center" IsVisible="{Binding NotRenaming}"
+                  Command="{Binding BeginRenameCommand}" ToolTip.Tip="Rename this song">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <TextBlock Classes="display" FontSize="26" Text="{Binding SongTitle}" VerticalAlignment="Center"/>
+              <PathIcon Data="{StaticResource IconPencil}" Width="14" Height="14" Foreground="{StaticResource Haze}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="16,0,0,0" VerticalAlignment="Center" IsVisible="{Binding Renaming}">
+            <TextBox Text="{Binding RenameText}" Width="340" Height="44" FontSize="20" FontFamily="{StaticResource Display}" Padding="12,0"
+                     VerticalContentAlignment="Center" Watermark="Song name" Classes="rename" IsVisible="{Binding Renaming}">
+              <TextBox.KeyBindings>
+                <KeyBinding Gesture="Enter" Command="{Binding CommitRenameCommand}"/>
+                <KeyBinding Gesture="Escape" Command="{Binding CancelRenameCommand}"/>
+              </TextBox.KeyBindings>
+            </TextBox>
+            <Button Classes="md" Content="Save" Command="{Binding CommitRenameCommand}"/>
+            <Button Classes="plain md" Content="Cancel" Command="{Binding CancelRenameCommand}"/>
+          </StackPanel>
           <TextBlock Grid.Column="2" Classes="mono haze" FontSize="14" Text="{Binding SongMeta}" Margin="16,4,0,0" VerticalAlignment="Center"/>
 
           <!-- Record: which mic -->

@@ -64,12 +64,16 @@ public sealed partial class StartModeItem(StartMode mode) : ObservableObject
     [ObservableProperty] bool isSelected;
 }
 
-public sealed partial class SongItem(Song song) : ObservableObject
+public sealed partial class SongItem(Song song, Action<SongItem>? rename = null) : ObservableObject
 {
+    [RelayCommand] void Rename() => rename?.Invoke(this);
     public Song Song { get; } = song;
     public string Title => Song.Title;
     public string Subtitle => Song.Subtitle;
     [ObservableProperty] bool isSelected;
+    /// Renaming this song in place, in the Start screen's list.
+    [ObservableProperty] bool isRenaming;
+    [ObservableProperty] string renameText = "";
 }
 
 public sealed partial class LaneRow(MainViewModel owner, Lane lane) : ObservableObject
@@ -260,7 +264,8 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] bool dirty;
 
     // start form
-    [ObservableProperty] string newTitle = "Midnight in A minor";
+    /// Empty means Booth names the song (from the vibe, the vocal file, the key...).
+    [ObservableProperty] string newTitle = "";
     [ObservableProperty] string newVibe = "Mellow lo-fi for a rainy night. Soft piano, lazy drums. Keep my voice close and intimate.";
     [ObservableProperty] Genre newGenre = Genre.Lofi;
     [ObservableProperty] MusicalKey newKey = new(9, true);
@@ -567,7 +572,7 @@ public sealed partial class MainViewModel : ObservableObject
     void RefreshSongs()
     {
         Songs.Clear();
-        foreach (var s in Producer.LoadSongs()) Songs.Add(new SongItem(s) { IsSelected = s.Id == Song?.Id });
+        foreach (var s in Producer.LoadSongs()) Songs.Add(new SongItem(s, BeginRenameItem) { IsSelected = s.Id == Song?.Id });
         OnPropertyChanged(nameof(HasSongs));
     }
 
@@ -760,7 +765,57 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshCue();
     }
 
-    [RelayCommand] void GoHome() { StopAll(); Sheet = Sheet.None; Screen = Screen.Start; RefreshSongs(); }
+    // ---------- naming ----------
+
+    /// The song header's title turns into a text box: Enter keeps the new name, Escape keeps the old one.
+    [ObservableProperty] bool renaming;
+    [ObservableProperty] string renameText = "";
+    public bool NotRenaming => !Renaming;
+    partial void OnRenamingChanged(bool value) => OnPropertyChanged(nameof(NotRenaming));
+
+    [RelayCommand] void BeginRename() { if (Song is { } s) { RenameText = s.Title; Renaming = true; } }
+    [RelayCommand] void CancelRename() => Renaming = false;
+    [RelayCommand]
+    void CommitRename()
+    {
+        if (Song is { } s) Rename(s, RenameText);
+        Renaming = false;
+    }
+
+    [RelayCommand]
+    void BeginRenameItem(SongItem item)
+    {
+        foreach (var i in Songs) i.IsRenaming = false;
+        item.RenameText = item.Song.Title;
+        item.IsRenaming = true;
+    }
+    [RelayCommand] void CancelRenameItem(SongItem item) => item.IsRenaming = false;
+    [RelayCommand]
+    void CommitRenameItem(SongItem item)
+    {
+        item.IsRenaming = false;
+        Rename(Song?.Id == item.Song.Id ? Song : item.Song, item.RenameText);
+    }
+
+    /// Renames a song any time: just its name in Booth. The song folder and the DAW project keep theirs.
+    void Rename(Song s, string text)
+    {
+        if (text.Trim() == s.Title) return;
+        if (!Library.Rename(s, text)) { Error = "A song needs a name. Booth kept the old one."; return; }
+        if (Song is { } open && open.Id == s.Id && !ReferenceEquals(open, s)) { open.Title = s.Title; open.AutoNamed = false; }
+        RefreshSongs();
+        OnPropertyChanged(nameof(SongTitle));
+    }
+
+    /// After a file comes in, a song Booth named gets the file's name, if it has a song-like one.
+    void ImproveNameFrom(Song s, string? better)
+    {
+        if (!Producer.ImproveName(s, better)) return;
+        RefreshSongs();
+        OnPropertyChanged(nameof(SongTitle));
+    }
+
+    [RelayCommand] void GoHome() { Renaming = false; StopAll(); Sheet = Sheet.None; Screen = Screen.Start; RefreshSongs(); }
 
     void StopAll()
     {
@@ -847,7 +902,9 @@ public sealed partial class MainViewModel : ObservableObject
             WavFile.Read(wav);   // check it's readable before keeping it
             if (backing)
             {
-                Producer.SetBacking(s, wav);
+                Producer.SetBacking(s, wav, path);
+                RefreshSongs();
+                OnPropertyChanged(nameof(SongTitle));
                 LastSummary = $"Backing track: {Path.GetFileName(path)}. Record your vocal on top.";
             }
             else
@@ -856,6 +913,7 @@ public sealed partial class MainViewModel : ObservableObject
                 File.Copy(wav, dst, overwrite: true);
                 Producer.AddTake(s, dst, Path.GetFileName(path));
                 LastSummary = $"Brought in {Path.GetFileName(path)}.";
+                ImproveNameFrom(s, SongNamer.FromFile(path));
             }
             RefreshSong();
         }
@@ -892,6 +950,8 @@ public sealed partial class MainViewModel : ObservableObject
         if (Song is not { } s) return;
         StopAll();
         await Run("Booth is listening to your take", ct => Producer.FinishCaptureAsync(s, ct));
+        RefreshSongs();
+        OnPropertyChanged(nameof(SongTitle));   // "Voice sketch" may now be "Voice sketch in D minor"
     }
 
     [RelayCommand]

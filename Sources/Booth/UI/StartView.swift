@@ -4,7 +4,8 @@ import SwiftUI
 struct StartView: View {
     @EnvironmentObject var studio: Studio
     @EnvironmentObject var engine: Engine
-    @State var title = "Midnight in A minor"
+    @State var title = ""   // empty: Booth names the song (from the vocal file, the vibe, the key...)
+    @State private var renaming: UUID?
     @State var vibe = "Mellow lo-fi for a rainy night. Soft piano, lazy drums. Keep my voice close and intimate."
     @State var genre: Genre = .lofi
     @State var key = MusicalKey(root: 9, minor: true)
@@ -58,9 +59,13 @@ struct StartView: View {
                             .background(RoundedRectangle(cornerRadius: 12).fill(studio.song?.id == s.id ? BoothColor.lilacDeep : Color.clear))
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Rename…") { renaming = s.id }
+                        }
                     }
                 }
             }
+            .renameSong($renaming)
             Spacer(minLength: 0)
             EngineBadge()
         }
@@ -81,7 +86,7 @@ struct StartView: View {
 
             VStack(alignment: .leading, spacing: 10) {
                 Eyebrow(text: "Song name")
-                TextField("Untitled song", text: $title)
+                TextField("Leave empty and Booth names it for you", text: $title)
                     .textFieldStyle(.plain)
                     .font(BoothFont.display(22, .semibold))
                     .padding(14)

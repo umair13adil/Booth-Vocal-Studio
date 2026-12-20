@@ -35,8 +35,22 @@
           <ItemsControl ItemsSource="{Binding Songs}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="app:SongItem">
-                <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                <Panel>
+                <!-- Rename in place: right-click a song, then Enter to keep the name -->
+                  <TextBox Classes="rename" Text="{Binding RenameText}" FontSize="15" Height="40" Padding="10,0" Margin="0,0,0,4"
+                           VerticalContentAlignment="Center" Watermark="Song name" IsVisible="{Binding IsRenaming}">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).CommitRenameItemCommand}" CommandParameter="{Binding}"/>
+                      <KeyBinding Gesture="Escape" Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).CancelRenameItemCommand}" CommandParameter="{Binding}"/>
+                    </TextBox.KeyBindings>
+                  </TextBox>
+                <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" IsVisible="{Binding !IsRenaming}"
                         Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).OpenSongCommand}" CommandParameter="{Binding}">
+                  <Button.ContextMenu>
+                    <ContextMenu>
+                      <MenuItem Header="Rename…" Command="{Binding RenameCommand}"/>
+                    </ContextMenu>
+                  </Button.ContextMenu>
                   <Border Classes="row" Classes.sel="{Binding IsSelected}" Margin="0,0,0,4">
                     <StackPanel Spacing="3">
                       <TextBlock Classes="semi" FontSize="16" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
@@ -44,6 +58,7 @@
                     </StackPanel>
                   </Border>
                 </Button>
+                </Panel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>
           </ItemsControl>
@@ -59,7 +74,7 @@
 
         <TextBlock Classes="eyebrow" Text="SONG NAME" Margin="0,30,0,10"/>
         <TextBox Text="{Binding NewTitle}" FontSize="24" FontFamily="{StaticResource Display}" FontWeight="SemiBold" Height="64" Padding="16,0"
-                 VerticalContentAlignment="Center" Watermark="Name your song"/>
+                 VerticalContentAlignment="Center" Watermark="Leave empty and Booth names it for you"/>
 
         <StackPanel IsVisible="{Binding NotSheetMode}">
         <TextBlock Classes="eyebrow" Text="THE VIBE" Margin="0,26,0,10"/>
