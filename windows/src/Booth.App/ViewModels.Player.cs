@@ -201,7 +201,7 @@ public sealed partial class MainViewModel
 
     void RaiseTokens()
     {
-        foreach (var n in new[] { nameof(TokenFraction), nameof(TokenBrush), nameof(TokenChip), nameof(TokenMonthText), nameof(SongTokenText) })
+        foreach (var n in new[] { nameof(TokenFraction), nameof(TokenBrush), nameof(TokenChip), nameof(TokenMonthText), nameof(SongTokenText), nameof(PrivacyLine), nameof(PrivacyLocal) })
             OnPropertyChanged(n);
     }
 

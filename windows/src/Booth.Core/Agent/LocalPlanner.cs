@@ -227,6 +227,7 @@ public static class LocalPlanner
     static async Task<(string Content, TokenUse Usage, int Calls)> CompleteAsync(string endpoint, string model, string prompt, string songState,
                                                                                bool think, CancellationToken ct)
     {
+        CloudGuard.RequireThisComputer(endpoint);
         var calls = 0;
         foreach (var format in new[] { "json_schema", "json_object" })
         {

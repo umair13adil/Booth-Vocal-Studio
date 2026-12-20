@@ -198,6 +198,7 @@ public sealed class BoothAgent
     static async Task<(string, TokenUse, int)> AskClaudeAsync(AgentSettings settings, string system, string first, List<AgentTool> tools,
                                                               string effort, CancellationToken ct)
     {
+        CloudGuard.Count("https://api.anthropic.com");
         AnthropicClient client = new() { ApiKey = settings.ApiKey };
         var runner = client.Beta.Messages.ToolRunner(new MessageCreateParams
         {

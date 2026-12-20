@@ -76,6 +76,19 @@ final class LocalAITests: XCTestCase {
         XCTAssertEqual(LocalCatalog.size(1_234_000_000), "1.23 GB")
     }
 
+    func testNeverOffersOllamaCloudModels() {
+        let tags: [String: Any] = ["models": [["name": "qwen3:4b", "size": 2_500_000_000], ["name": "gpt-oss:120b-cloud", "size": 384],
+                                              ["name": "deepseek-v3.1:671b", "remote_host": "https://ollama.com:443"]]]
+        XCTAssertEqual(LocalAI.ollamaTags(tags, endpoint: "http://127.0.0.1:11434/v1").map(\.serveName), ["qwen3:4b"])
+    }
+
+    func testLocalAsksOnlyGoToThisComputer() {
+        XCTAssertTrue(CloudGuard.isThisComputer("http://127.0.0.1:11434/v1"))
+        XCTAssertTrue(CloudGuard.isThisComputer("http://localhost:1234/v1"))
+        XCTAssertFalse(CloudGuard.isThisComputer("https://api.openai.com/v1"))
+        XCTAssertFalse(CloudGuard.isThisComputer("http://192.168.1.20:11434/v1"))
+    }
+
     func testKeepsOnlyStepsBoothCanRun() throws {
         let plan = try LocalPlanner.parse("""
         <think>busier drums</think>

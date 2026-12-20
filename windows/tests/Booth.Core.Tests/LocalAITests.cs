@@ -75,6 +75,33 @@ public class LocalAITests
     }
 
     [Fact]
+    public void NeverOffersOllamaCloudModels()
+    {
+        var tags = JsonNode.Parse("""
+            {"models":[{"name":"qwen3:4b","size":2500000000},{"name":"gpt-oss:120b-cloud","size":384},
+                       {"name":"deepseek-v3.1:671b-cloud","remote_host":"https://ollama.com:443","remote_model":"deepseek-v3.1:671b"}]}
+            """);
+        Assert.Equal(["qwen3:4b"], LocalAI.OllamaTags(tags, "http://127.0.0.1:11434/v1").Select(m => m.ServeName));
+    }
+
+    [Theory]
+    [InlineData("http://127.0.0.1:11434/v1", true)]
+    [InlineData("http://localhost:1234/v1", true)]
+    [InlineData("http://[::1]:8080/v1", true)]
+    [InlineData("https://api.openai.com/v1", false)]
+    [InlineData("http://192.168.1.20:11434/v1", false)]
+    public void LocalAsksOnlyGoToThisComputer(string url, bool ok)
+    {
+        Assert.Equal(ok, CloudGuard.IsThisComputer(url));
+        if (!ok) Assert.Throws<InvalidOperationException>(() => CloudGuard.RequireThisComputer(url));
+    }
+
+    [Fact]
+    public async Task TheLocalPlannerRefusesARemoteEndpoint() =>
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            LocalPlanner.AskAsync("https://api.openai.com/v1", "gpt", [], "{}", "drums busier", false, CancellationToken.None));
+
+    [Fact]
     public void RunningServersWinOverFilesOnDisk()
     {
         var running = new List<LocalModel>

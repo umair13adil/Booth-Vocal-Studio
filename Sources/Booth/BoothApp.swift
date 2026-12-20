@@ -229,7 +229,7 @@ struct LocalAISettings: View {
             }
         }
         if let t = store.downloadText { Text(t).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
-        Text("Booth looks for Ollama, LM Studio, llama.cpp and Jan, and for models they downloaded. Downloads go through Ollama when it's installed; otherwise Booth downloads the model and llama.cpp itself. If the app that runs a model isn't open, Booth starts it and stops it when Booth quits. Nothing you ask leaves this Mac.")
+        Text("Booth looks for Ollama, LM Studio, llama.cpp and Jan, and for models they downloaded. Downloads go through Ollama when it's installed; otherwise Booth downloads the model and llama.cpp itself. If the app that runs a model isn't open, Booth starts it and stops it when Booth quits. Nothing you ask leaves this Mac. To check: Booth refuses to send a local ask anywhere but 127.0.0.1, and the Studio screen counts cloud AI calls (it stays at 0). Activity Monitor › Network, or `lsof -i -P | grep Booth` in Terminal, shows Booth only talking to 127.0.0.1. Or turn Wi-Fi off and ask: local AI still works.")
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             .task {
                 if store.models.isEmpty && !store.detecting { await store.detect() } else { store.refreshOffers() }

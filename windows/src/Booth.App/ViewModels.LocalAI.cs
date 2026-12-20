@@ -163,6 +163,12 @@ public sealed partial class MainViewModel
                ?? throw new InvalidOperationException($"Booth can't find {Settings.LocalModelLabel ?? "the local model"} any more. Pick another in Settings.");
     }
 
+    /// The line under the Ask box that says where an ask goes.
+    public string PrivacyLine => Settings.Local
+        ? $"🔒 Private: Ask Booth runs only on this PC. Booth checks that every ask goes to this computer (127.0.0.1), never to a cloud AI. Cloud AI calls since Booth opened: {CloudGuard.Calls}."
+        : $"☁ Cloud: Ask Booth sends your ask and the song's details (title, key, chords, levels, lyrics) to {Settings.Agent().Provider.Name}. Simple asks Booth does itself stay on this PC. Cloud AI calls since Booth opened: {CloudGuard.Calls}.";
+    public bool PrivacyLocal => Settings.Local;
+
     string LocalModelName => Settings.LocalModelLabel is { } l ? l.Split(" · ")[0] : "a local model";
 
     async Task SendLocalAsk(Song s, string prompt)
@@ -184,9 +190,10 @@ public sealed partial class MainViewModel
             if (result.Changes > 0) await Producer.CommitVersionAsync(s, prompt.Length > 40 ? prompt[..40].ToLowerInvariant() : prompt.ToLowerInvariant(), ct);
         });
         Thinking = false;
+        OnPropertyChanged(nameof(PrivacyLine));
         if (result is not null)
         {
-            Transcript.Add(new Bubble(result.Reply, false, $"Free · on this computer ({name}) · {took.TotalSeconds:0.#} s"));
+            Transcript.Add(new Bubble(result.Reply, false, $"🔒 Free · on this computer ({name}) · {took.TotalSeconds:0.#} s"));
             LastSummary = null;
         }
     }
