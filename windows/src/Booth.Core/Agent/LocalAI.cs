@@ -34,7 +34,7 @@ public static class LocalAI
         ("Ollama", 11434, "/v1"),
         ("LM Studio", 1234, "/v1"),
         ("llama.cpp server", 8080, "/v1"),
-        ("Jan", 1337, "/v1"),
+        // Not Jan's server: it can also list cloud models it forwards to OpenAI and others. Jan's downloaded files are still found on disk.
     ];
 
     static readonly HttpClient Probe = new() { Timeout = TimeSpan.FromSeconds(2) };
@@ -89,10 +89,18 @@ public static class LocalAI
     /// Ollama's /api/tags: { models: [ { name: "llama3.2:3b", size: 2019393189 } ] }
     public static List<LocalModel> OllamaTags(JsonNode? tags, string endpoint) =>
         (tags?["models"] as JsonArray ?? [])
+        .Where(m => !IsOllamaCloud(m))
         .Select(m => (Name: m?["name"]?.GetValue<string>() ?? m?["model"]?.GetValue<string>(), Size: m?["size"]?.GetValue<long>() ?? 0))
         .Where(m => !string.IsNullOrEmpty(m.Name) && Usable(m.Name!))
         .Select(m => new LocalModel("ollama:" + m.Name, m.Name!, null, m.Size, "Ollama", null, endpoint, m.Name!))
         .ToList();
+
+    /// Ollama can also list cloud models ("gpt-oss:120b-cloud") that it runs on ollama.com, not here. Booth never offers those.
+    public static bool IsOllamaCloud(JsonNode? m)
+    {
+        var name = (m?["name"] ?? m?["model"])?.ToString().ToLowerInvariant() ?? "";
+        return name.EndsWith("-cloud") || name.EndsWith(":cloud") || name.Contains("-cloud:") || m?["remote_host"] is not null || m?["remote_model"] is not null;
+    }
 
     /// OpenAI-style /v1/models: { data: [ { id: "qwen3-4b" } ] }
     public static List<LocalModel> ServerModels(JsonNode? list, string source, string endpoint) =>
@@ -163,7 +171,7 @@ public static class LocalAI
         }
         foreach (var (tag, blob) in OllamaManifests(ollamaDir))
         {
-            if (!Usable(tag) || !File.Exists(blob) || !seen.Add(RealPath(blob))) continue;
+            if (tag.Contains("-cloud") || tag.EndsWith(":cloud") || !Usable(tag) || !File.Exists(blob) || !seen.Add(RealPath(blob))) continue;
             found.Add(new LocalModel("ollama:" + tag, tag, null, Length(blob), "Ollama", blob, null, tag));
         }
         // Bigger models are usually better at following instructions; the list is short anyway.

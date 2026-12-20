@@ -154,6 +154,8 @@
           <TextBlock FontSize="12" Text="{Binding AskHint}" TextWrapping="Wrap" IsVisible="{Binding AskHint, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                      Foreground="{Binding AskHintFree, Converter={x:Static app:Converters.FreeHint}}"/>
           <TextBlock Classes="haze" FontSize="12" Text="{Binding AgentLine}" TextWrapping="Wrap"/>
+          <TextBlock FontSize="12" Text="{Binding PrivacyLine}" TextWrapping="Wrap"
+                     Foreground="{Binding PrivacyLocal, Converter={x:Static app:Converters.FreeHint}}"/>
           <TextBlock Classes="haze" FontSize="12" Text="{Binding BudgetTip}" TextWrapping="Wrap"/>
         </StackPanel>
 

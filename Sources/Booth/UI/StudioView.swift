@@ -273,6 +273,12 @@ struct StudioView: View {
                 Text("Booth does simple things itself for free (play, undo, louder drums, mute bass, what key?). Bigger changes use AI.")
                     .font(BoothFont.body(11)).foregroundStyle(BoothColor.haze).fixedSize(horizontal: false, vertical: true)
             }
+            // Where an ask goes, always visible: on this Mac (with the cloud call count, which stays 0) or to Claude.
+            Text(LocalAIStore.isLocal
+                 ? "🔒 Private: Ask Booth runs only on this Mac (\(LocalAIStore.pickedName)). Booth checks every ask goes to 127.0.0.1, never to a cloud AI. Cloud AI calls since Booth opened: \(CloudGuard.calls)."
+                 : "☁ Cloud: Ask Booth sends your ask and the song's details (title, key, chords, levels, lyrics) to Anthropic's Claude. Cloud AI calls since Booth opened: \(CloudGuard.calls).")
+                .font(BoothFont.body(11)).foregroundStyle(LocalAIStore.isLocal ? BoothColor.mint : BoothColor.haze)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(20)
     }

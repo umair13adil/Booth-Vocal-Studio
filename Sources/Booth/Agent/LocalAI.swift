@@ -24,7 +24,8 @@ struct LocalModel: Identifiable, Hashable {
 }
 
 enum LocalAI {
-    static let servers: [(source: String, port: Int)] = [("Ollama", 11434), ("LM Studio", 1234), ("llama.cpp server", 8080), ("Jan", 1337)]
+    // Not Jan's server: it can also list cloud models it forwards to OpenAI and others. Jan's downloaded files are still found on disk.
+    static let servers: [(source: String, port: Int)] = [("Ollama", 11434), ("LM Studio", 1234), ("llama.cpp server", 8080)]
     static let ollamaURL = "http://127.0.0.1:11434"
 
     static var home: URL { FileManager.default.homeDirectoryForCurrentUser }
@@ -76,10 +77,21 @@ enum LocalAI {
     /// Ollama's /api/tags: { models: [ { name: "llama3.2:3b", size: 2019393189 } ] }
     static func ollamaTags(_ j: [String: Any], endpoint: String) -> [LocalModel] {
         ((j["models"] as? [[String: Any]]) ?? []).compactMap { m in
-            guard let name = (m["name"] as? String) ?? (m["model"] as? String), usable(name) else { return nil }
+            guard let name = (m["name"] as? String) ?? (m["model"] as? String), usable(name), !isOllamaCloud(m) else { return nil }
             return LocalModel(id: "ollama:" + name, name: name, quant: nil, sizeBytes: (m["size"] as? NSNumber)?.int64Value ?? 0,
                               source: "Ollama", path: nil, endpoint: endpoint, serveName: name)
         }
+    }
+
+    /// Ollama can also list cloud models ("gpt-oss:120b-cloud") that it runs on ollama.com, not here. Booth never offers those.
+    static func isOllamaCloud(_ m: [String: Any]) -> Bool {
+        let name = ((m["name"] as? String) ?? (m["model"] as? String) ?? "").lowercased()
+        return isCloudTag(name) || m["remote_host"] != nil || m["remote_model"] != nil
+    }
+
+    static func isCloudTag(_ tag: String) -> Bool {
+        let t = tag.lowercased()
+        return t.hasSuffix("-cloud") || t.hasSuffix(":cloud") || t.contains("-cloud:")
     }
 
     /// OpenAI-style /v1/models: { data: [ { id: "qwen3-4b" } ] }
@@ -137,7 +149,7 @@ enum LocalAI {
             }
         }
         for (tag, blob) in ollamaManifests(ollamaDir) {
-            guard usable(tag), FileManager.default.fileExists(atPath: blob.path), seen.insert(blob.resolvingSymlinksInPath().path).inserted else { continue }
+            guard usable(tag), !isCloudTag(tag), FileManager.default.fileExists(atPath: blob.path), seen.insert(blob.resolvingSymlinksInPath().path).inserted else { continue }
             found.append(LocalModel(id: "ollama:" + tag, name: tag, quant: nil, sizeBytes: size(blob), source: "Ollama", path: blob.path, endpoint: nil, serveName: tag))
         }
         return found.sorted { $0.sizeBytes > $1.sizeBytes }
@@ -216,6 +228,20 @@ enum LocalAI {
         guard name == "llama-server", let e = fm.enumerator(at: LocalCatalog.runtimeDir, includingPropertiesForKeys: nil) else { return nil }
         for case let u as URL in e where u.lastPathComponent == "llama-server" && fm.isExecutableFile(atPath: u.path) { return u.path }
         return nil
+    }
+}
+
+// MARK: - Keeping "on this Mac" honest
+
+/// Counts every call Booth makes to a cloud AI, and checks that a local ask only ever goes to this Mac.
+enum CloudGuard {
+    @MainActor static var calls = 0
+    @MainActor static func count() { calls += 1 }
+
+    /// True only for this computer: 127.0.0.0/8, ::1 or localhost.
+    static func isThisComputer(_ url: String) -> Bool {
+        guard let host = URL(string: url)?.host?.lowercased() else { return false }
+        return host == "localhost" || host == "::1" || host == "[::1]" || host.hasPrefix("127.")
     }
 }
 

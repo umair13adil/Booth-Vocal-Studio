@@ -158,7 +158,7 @@ final class BoothAgent: ObservableObject {
         var reply = plan.reply.isEmpty ? (plan.steps.isEmpty ? "I couldn't find a way to do that one." : "Done.") : plan.reply
         if !failed.isEmpty { reply += " (Some of it didn't work: \(failed.joined(separator: "; ")).)" }
         transcript.append(Line(role: "booth", text: reply,
-                               meta: String(format: "Free · on this Mac (%@) · %.1f s", name, Date().timeIntervalSince(start))))
+                               meta: String(format: "🔒 Free · on this Mac (%@) · %.1f s", name, Date().timeIntervalSince(start))))
         return Result(reply: reply, usage: usage, calls: calls)
     }
 
@@ -188,6 +188,7 @@ final class BoothAgent: ObservableObject {
             "messages": messages,
         ]
         req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        CloudGuard.count()
         let (data, resp) = try await URLSession.shared.data(for: req)
         let json = (try? JSONSerialization.jsonObject(with: data) as? [String: Any]) ?? [:]
         if let http = resp as? HTTPURLResponse, http.statusCode != 200 {

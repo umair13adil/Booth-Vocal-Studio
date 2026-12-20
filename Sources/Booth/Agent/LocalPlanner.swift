@@ -136,6 +136,9 @@ enum LocalPlanner {
 
     /// One chat completion; falls back to plain JSON mode for servers that don't take a JSON schema.
     static func complete(endpoint: String, model: String, prompt: String, state: String, think: Bool) async throws -> (content: String, usage: TokenUse, calls: Int) {
+        guard CloudGuard.isThisComputer(endpoint) else {
+            throw MCPError(message: "Booth stopped a local ask from going to \(endpoint). Local AI only talks to this Mac.")
+        }
         var calls = 0
         for format in ["json_schema", "json_object"] {
             calls += 1

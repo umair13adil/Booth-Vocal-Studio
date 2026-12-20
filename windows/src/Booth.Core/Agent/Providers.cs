@@ -88,6 +88,7 @@ public static class OpenAiCompatible
         var byName = tools.ToDictionary(t => t.Name);
         for (var turn = 0; turn < maxCalls; turn++)
         {
+            CloudGuard.Count(s.Endpoint);
             using var res = await Http.SendAsync(Post(s, "/chat/completions", Request(s.Model, messages, tools)), ct);
             var body = await res.Content.ReadAsStringAsync(ct);
             if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"{s.Provider.Name}: {Error(body, (int)res.StatusCode)}");
@@ -164,6 +165,7 @@ public static class OpenAiCompatible
     /// The models the provider offers (GET /models), for the Settings model list.
     public static async Task<List<string>> ModelsAsync(AgentSettings s, CancellationToken ct = default)
     {
+        CloudGuard.Count(s.Provider.Kind == ProviderKind.Anthropic ? "https://api.anthropic.com" : s.Endpoint);
         if (s.Provider.Kind == ProviderKind.Anthropic)
         {
             var req = new HttpRequestMessage(HttpMethod.Get, "https://api.anthropic.com/v1/models?limit=100");
