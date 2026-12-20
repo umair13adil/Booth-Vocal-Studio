@@ -21,6 +21,7 @@ public static class Converters
     public static readonly IValueConverter SelectedIcon = new FuncValueConverter<bool, IBrush>(b => b ? Coral : Haze);
     /// The FX card's on/off dot.
     public static readonly IValueConverter OnDot = new FuncValueConverter<bool, IBrush>(b => b ? Coral : Line);
+    public static readonly IValueConverter FitsOpacity = new FuncValueConverter<bool, double>(b => b ? 1.0 : 0.5);
     public static readonly IValueConverter Thick = new FuncValueConverter<bool, Avalonia.Thickness>(b => new(b ? 2 : 0));
     /// A take's "% in key", mint when it's good.
     /// Chorus and bridge rows of a song sheet in lilac.

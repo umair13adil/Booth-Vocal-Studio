@@ -217,6 +217,12 @@ public sealed partial class MainViewModel
             AskHintFree = true;
             return;
         }
+        if (Settings.Local)
+        {
+            AskHint = $"Free: runs on this computer ({LocalModelName}), no tokens";
+            AskHintFree = true;
+            return;
+        }
         var (lo, hi) = BoothAgent.Estimate(Producer, s, AskText);
         var cost = Pricing.Money(Pricing.Cost(new TokenUse(hi * 4 / 5, hi / 5), AgentPrice));
         AskHint = $"About {TokenUse.Short(lo)}–{TokenUse.Short(hi)} tokens{(cost.Length > 0 ? $" (up to {cost})" : "")}";

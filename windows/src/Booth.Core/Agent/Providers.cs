@@ -8,7 +8,8 @@ namespace Booth.Core.Agent;
 public enum ProviderKind { Anthropic, OpenAiCompatible }
 
 /// An AI provider Ask Booth can use. Anything that speaks OpenAI's Chat Completions API with tool calling works
-/// (OpenAI, Google Gemini's OpenAI-compatible endpoint, OpenRouter, Groq, Mistral, DeepSeek, xAI, a local Ollama).
+/// (OpenAI, Google Gemini's OpenAI-compatible endpoint, OpenRouter, Groq, Mistral, DeepSeek, xAI).
+/// Models on this computer (Ollama, LM Studio, llama.cpp) go through LocalAI and LocalPlanner instead.
 public sealed record LlmProvider(
     string Id, string Name, ProviderKind Kind, string BaseUrl, string DefaultModel, string EnvVar, string KeyHelp, bool NeedsKey = true)
 {
@@ -26,7 +27,6 @@ public sealed record LlmProvider(
         new("mistral", "Mistral", ProviderKind.OpenAiCompatible, "https://api.mistral.ai/v1", "", "MISTRAL_API_KEY", "console.mistral.ai → API keys"),
         new("deepseek", "DeepSeek", ProviderKind.OpenAiCompatible, "https://api.deepseek.com/v1", "", "DEEPSEEK_API_KEY", "platform.deepseek.com → API keys"),
         new("xai", "xAI Grok", ProviderKind.OpenAiCompatible, "https://api.x.ai/v1", "", "XAI_API_KEY", "console.x.ai → API keys"),
-        new("ollama", "Ollama (on this PC, free)", ProviderKind.OpenAiCompatible, "http://localhost:11434/v1", "", "", "No key needed. Install Ollama and pull a model that supports tools.", NeedsKey: false),
         new("custom", "Other (OpenAI-compatible)", ProviderKind.OpenAiCompatible, "", "", "", "Any server with an OpenAI-compatible /chat/completions endpoint and tool calling."),
     ];
 

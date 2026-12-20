@@ -16,6 +16,12 @@ public sealed class Settings
     public string LibraryRoot { get; set; } = Library.DefaultRoot;
     public bool RenderPreviews { get; set; } = true;
 
+    /// Ask Booth runs on "cloud" (a provider below) or "local" (a model on this PC, found by LocalAI).
+    public string AiMode { get; set; } = "cloud";
+    /// The local model picked in Settings (LocalModel.Id) and how it was shown, to explain if it goes missing.
+    public string? LocalModelId { get; set; }
+    public string? LocalModelLabel { get; set; }
+
     /// Ask Booth: which AI provider, model and (for "Other") endpoint.
     public string Provider { get; set; } = "anthropic";
     public Dictionary<string, string> Models { get; set; } = [];
@@ -52,6 +58,8 @@ public sealed class Settings
                 var s = JsonSerializer.Deserialize<Settings>(File.ReadAllText(File_), Json) ?? new();
                 if (s.ApiKeyProtected is { } old && !s.KeysProtected.ContainsKey("anthropic")) s.KeysProtected["anthropic"] = old;
                 s.ApiKeyProtected = null;
+                // Older versions listed Ollama as a cloud provider; it's a local model now.
+                if (s.Provider == "ollama") { s.Provider = "anthropic"; s.AiMode = "local"; }
                 return s;
             }
         }
@@ -86,6 +94,8 @@ public sealed class Settings
     }
 
     public string ModelFor(LlmProvider p) => Models.TryGetValue(p.Id, out var m) && m.Length > 0 ? m : p.DefaultModel;
+
+    public bool Local => AiMode == "local";
 
     public AgentSettings Agent()
     {
