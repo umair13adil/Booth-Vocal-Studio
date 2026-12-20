@@ -143,6 +143,28 @@ public class LocalAITests
         Assert.Equal(ok, LocalCatalog.IsLlamaAsset(name, win, mac, arch));
 
     [Fact]
+    public void FindsTheLlamaCppBuildInPrereleasesNotJustLatest()
+    {
+        var releases = JsonNode.Parse("""
+            [
+              {"tag_name":"v1.2.0","draft":false,"prerelease":false,"assets":[{"name":"nightly-tag.txt","state":"uploaded"}]},
+              {"tag_name":"b13549","draft":false,"prerelease":true,"assets":[{"name":"llama-b13549-bin-win-cpu-x64.zip","state":"new"}]},
+              {"tag_name":"b13548","draft":false,"prerelease":true,"assets":[
+                {"name":"llama-b13548-bin-win-cuda-12.4-x64.zip","state":"uploaded"},
+                {"name":"llama-b13548-bin-win-cpu-x64.zip","state":"uploaded","browser_download_url":"https://example/b13548.zip"}]}
+            ]
+            """)!.AsArray();
+        var a = LocalCatalog.PickLlamaAsset(releases, true, false, Architecture.X64);
+        Assert.Equal("llama-b13548-bin-win-cpu-x64.zip", a?["name"]?.ToString());
+        Assert.Null(LocalCatalog.PickLlamaAsset(releases, false, true, Architecture.Arm64));
+    }
+
+    [Theory]
+    [InlineData(28_400_000, "28 MB")]
+    [InlineData(1_234_000_000, "1.23 GB")]
+    public void ShowsSmallDownloadsInMegabytes(long bytes, string text) => Assert.Equal(text, LocalCatalog.Size(bytes));
+
+    [Fact]
     public void KeepsOnlyStepsBoothCanRun()
     {
         var plan = LocalPlanner.Parse("""

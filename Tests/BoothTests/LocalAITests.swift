@@ -64,6 +64,18 @@ final class LocalAITests: XCTestCase {
         XCTAssertFalse(LocalCatalog.isLlamaAsset("llama-b7352-bin-win-cpu-x64.zip", arm: true))
     }
 
+    func testFindsTheLlamaCppBuildInPrereleasesNotJustLatest() {
+        let releases: [[String: Any]] = [
+            ["tag_name": "v1.2.0", "draft": false, "assets": [["name": "nightly-tag.txt", "state": "uploaded"]]],
+            ["tag_name": "b13549", "draft": false, "prerelease": true, "assets": [["name": "llama-b13549-bin-macos-arm64.zip", "state": "new"]]],
+            ["tag_name": "b13548", "draft": false, "prerelease": true, "assets": [["name": "llama-b13548-bin-macos-arm64.zip", "state": "uploaded"]]],
+        ]
+        XCTAssertEqual(LocalCatalog.pickLlamaAsset(releases, arm: true)?["name"] as? String, "llama-b13548-bin-macos-arm64.zip")
+        XCTAssertNil(LocalCatalog.pickLlamaAsset(releases, arm: false))
+        XCTAssertEqual(LocalCatalog.size(28_400_000), "28 MB")
+        XCTAssertEqual(LocalCatalog.size(1_234_000_000), "1.23 GB")
+    }
+
     func testKeepsOnlyStepsBoothCanRun() throws {
         let plan = try LocalPlanner.parse("""
         <think>busier drums</think>

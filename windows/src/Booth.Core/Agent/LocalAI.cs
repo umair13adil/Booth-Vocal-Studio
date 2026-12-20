@@ -305,6 +305,9 @@ public sealed class LocalRuntime : IDisposable
 
         if (llama is { HasExited: false } && llamaModel == m.Path && llamaEndpoint is { } running) return (running, "booth-local");
         StopLlama();
+        // A model Booth downloaded itself comes with its engine: fetch llama.cpp if that part didn't finish.
+        if (LocalAI.FindProgram("llama-server") is null && m.Source == "Booth")
+            await LocalCatalog.EnsureLlamaServerAsync(new Progress<(string Text, double Fraction)>(p => status?.Invoke(p.Text)), ct);
         var server = LocalAI.FindProgram("llama-server")
                      ?? throw new InvalidOperationException(
                          $"Booth found {m.Name} ({m.Source}) but nothing to run it with. Open {(m.Source == "LM Studio" ? "LM Studio and start its server" : "LM Studio or Ollama")}, or install llama.cpp (llama-server), then ask again.");
