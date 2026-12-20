@@ -42,7 +42,52 @@
         <CheckBox IsChecked="{Binding SettingsPreviews}" Content="Render a preview after every change, so you can play and compare versions"/>
 
         <!-- Ask Booth -->
-        <TextBlock Classes="eyebrow" Text="ASK BOOTH · AI PROVIDER" Margin="0,14,0,0"/>
+        <TextBlock Classes="eyebrow" Text="ASK BOOTH · WHERE THE AI RUNS" Margin="0,14,0,0"/>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Button Classes="md" Classes.on="{Binding AiLocal}" Content="On this computer · free" Command="{Binding PickAiModeCommand}" CommandParameter="local"/>
+          <Button Classes="md" Classes.on="{Binding AiCloud}" Content="Cloud" Command="{Binding PickAiModeCommand}" CommandParameter="cloud"/>
+        </StackPanel>
+        <StackPanel Spacing="10" IsVisible="{Binding AiLocal}">
+          <Grid ColumnDefinitions="*,Auto">
+            <ComboBox Classes="form" ItemsSource="{Binding LocalModels}" SelectedItem="{Binding SettingsLocalModel}" HorizontalAlignment="Stretch"
+                      PlaceholderText="No model picked">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="ag:LocalModel">
+                  <TextBlock Text="{Binding Label}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="10,0,0,0">
+              <Button Classes="md" Content="Test" Command="{Binding TestLocalCommand}"/>
+              <Button Classes="md" Content="Look again" Command="{Binding DetectLocalCommand}"/>
+            </StackPanel>
+          </Grid>
+          <TextBlock Classes="haze" FontSize="12" Text="{Binding LocalNote}" TextWrapping="Wrap"/>
+
+          <TextBlock Classes="mist" FontSize="13" Text="Recommended for this computer" Margin="0,6,0,0"/>
+          <TextBlock Classes="haze" FontSize="12" Text="{Binding MachineText}" TextWrapping="Wrap"/>
+          <Grid ColumnDefinitions="*,Auto">
+            <ComboBox Classes="form" ItemsSource="{Binding Offers}" SelectedItem="{Binding SelectedOffer}" HorizontalAlignment="Stretch">
+              <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="ag:ModelOffer">
+                  <TextBlock Text="{Binding Label}" Opacity="{Binding Fits, Converter={x:Static app:Converters.FitsOpacity}}"/>
+                </DataTemplate>
+              </ComboBox.ItemTemplate>
+            </ComboBox>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" Margin="10,0,0,0">
+              <Button Classes="md on" Content="{Binding DownloadButtonLabel}" Command="{Binding DownloadOfferCommand}" IsVisible="{Binding !Downloading}"/>
+              <Button Classes="md" Content="Stop" Command="{Binding CancelDownloadCommand}" IsVisible="{Binding Downloading}"/>
+            </StackPanel>
+          </Grid>
+          <TextBlock Classes="haze" FontSize="12" Text="{Binding OfferWhy}" TextWrapping="Wrap"/>
+          <ProgressBar Minimum="0" Maximum="100" Value="{Binding DownloadPercent}" IsIndeterminate="{Binding DownloadIndeterminate}"
+                       IsVisible="{Binding Downloading}" Height="6"/>
+          <TextBlock Classes="haze" FontSize="12" Text="{Binding DownloadText}" TextWrapping="Wrap"/>
+          <TextBlock Classes="haze" FontSize="12" TextWrapping="Wrap"
+                     Text="Booth looks for Ollama, LM Studio, llama.cpp and Jan, and for models they downloaded. Downloads go through Ollama when it's installed; otherwise Booth downloads the model and llama.cpp itself. If the app that runs a model isn't open, Booth starts it and stops it when Booth closes. Nothing you ask leaves this computer."/>
+        </StackPanel>
+        <StackPanel Spacing="10" IsVisible="{Binding AiCloud}">
+        <TextBlock Classes="mist" FontSize="13" Text="AI provider"/>
         <ComboBox Classes="form" ItemsSource="{Binding Providers}" SelectedItem="{Binding SettingsProvider}" HorizontalAlignment="Stretch">
           <ComboBox.ItemTemplate>
             <DataTemplate x:DataType="ag:LlmProvider">
@@ -63,6 +108,7 @@
         <TextBlock Classes="haze" FontSize="12" Text="{Binding ModelsNote}" TextWrapping="Wrap"/>
         <TextBlock Classes="haze" FontSize="12" TextWrapping="Wrap"
                    Text="Keys are encrypted for your Windows account (DPAPI) and only sent to the provider you pick."/>
+        </StackPanel>
 
         <!-- Token budget -->
         <TextBlock Classes="eyebrow" Text="ASK BOOTH · TOKEN BUDGET" Margin="0,14,0,0"/>

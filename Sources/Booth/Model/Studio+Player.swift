@@ -172,6 +172,7 @@ extension Studio {
         if let l = AskGuard.local(text, song: s) {
             return (l.kind == .answer ? "Free: Booth knows this, no AI needed" : "Free: Booth does this itself, no AI needed", true)
         }
+        if LocalAIStore.isLocal { return ("Free: runs on this Mac (\(LocalAIStore.pickedName)), no tokens", true) }
         let e = agent.estimate(text, studio: self)
         let cost = Pricing.money(Pricing.cost(TokenUse(input: e.high * 4 / 5, output: e.high / 5), Pricing.price(BoothAgent.model)))
         return ("About \(TokenUse.short(e.low))–\(TokenUse.short(e.high)) tokens\(cost.isEmpty ? "" : " (up to \(cost))")", false)
@@ -181,6 +182,11 @@ extension Studio {
     /// Is the monthly budget used up? Is it a redo, a repeat, or unusually big? Then it asks first.
     func submitAsk(_ prompt: String, agent: BoothAgent) {
         guard let s = song, busy == nil else { return }
+        // On this Mac there are no tokens to save: anything Booth can't do itself goes straight to the local model.
+        if LocalAIStore.isLocal, prompt.trimmingCharacters(in: .whitespaces).count >= 3, AskGuard.local(prompt, song: s) == nil {
+            askLocal(prompt, agent: agent)
+            return
+        }
         let check = AskGuard.check(prompt, song: s, ledger: usage, budget: .current, estimate: agent.estimate(prompt, studio: self),
                                    price: Pricing.price(BoothAgent.model))
         switch check.verdict {

@@ -417,6 +417,9 @@ public sealed partial class MainViewModel : ObservableObject
     {
         get
         {
+            if (Settings.Local)
+                return Settings.LocalModelId is null ? "Pick a model on this computer in Settings to ask Booth"
+                                                     : $"Ask Booth runs on this computer · {LocalModelName} · free";
             var a = Settings.Agent();
             return a.Ready ? $"Ask Booth uses {a.Provider.Name} · {(string.IsNullOrEmpty(a.Model) ? "default model" : a.Model)}"
                            : $"Add a {a.Provider.Name} key in Settings to ask Booth";
@@ -1017,6 +1020,13 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (Song is not { } s || string.IsNullOrWhiteSpace(AskText) || IsBusy) return;
         var prompt = AskText.Trim();
+        // On this computer there are no tokens to save: anything Booth can't do itself goes straight to the local model.
+        if (Settings.Local && prompt.Length >= 3 && AskGuard.Local(prompt, s) is null)
+        {
+            AskText = "";
+            await SendLocalAsk(s, prompt);
+            return;
+        }
         var agent = Settings.Agent();
         var check = AskGuard.Check(prompt, s, Usage, Budget, BoothAgent.Estimate(Producer, s, prompt), AgentPrice, DateTime.Now);
         switch (check.Verdict)
@@ -1392,6 +1402,9 @@ public sealed partial class MainViewModel : ObservableObject
         SettingsConfirmK = Settings.ConfirmAboveTokens / 1000;
         SettingsStopAtBudget = Settings.StopAtBudget;
         SettingsEffort = Settings.AskEffort;
+        SettingsAiMode = Settings.AiMode;
+        if (SettingsLocalModel?.Id != Settings.LocalModelId) SettingsLocalModel = LocalModels.FirstOrDefault(m => m.Id == Settings.LocalModelId);
+        if (AiLocal && !DetectingLocal) _ = DetectLocal();
         RaiseSettingsUsage();
     }
 
@@ -1440,6 +1453,8 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.ConfirmAboveTokens = (long)Math.Max(0, SettingsConfirmK ?? 0) * 1000;
         Settings.StopAtBudget = SettingsStopAtBudget;
         Settings.AskEffort = SettingsEffort;
+        Settings.AiMode = SettingsAiMode;
+        if (SettingsLocalModel is { } lm) { Settings.LocalModelId = lm.Id; Settings.LocalModelLabel = lm.Label; }
         Settings.Save();
         RaiseTokens();
         SettingsApiKey = "";

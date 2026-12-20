@@ -14,7 +14,7 @@ public partial class App : Application
         {
             var vm = new MainViewModel();
             desktop.MainWindow = new MainWindow { DataContext = vm };
-            desktop.Exit += (_, _) => vm.Audio.Dispose();
+            desktop.Exit += (_, _) => { vm.Audio.Dispose(); vm.LocalRuntime.Dispose(); };
         }
         base.OnFrameworkInitializationCompleted();
     }

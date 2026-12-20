@@ -178,6 +178,21 @@ public sealed class BoothAgent
         return new AgentResult(reply, changes, use, calls);
     }
 
+    /// Ask Booth with a model on this computer: one planning call, then Booth runs the checked steps (see LocalPlanner).
+    public static async Task<AgentResult> AskLocalAsync(string endpoint, string model, Producer producer, Song song, string prompt,
+                                                        Action<string, string> onStep, bool think = false, CancellationToken ct = default)
+    {
+        var changes = 0;
+        void Step(string tool, string detail)
+        {
+            if (tool != "booth_song_state") changes++;
+            onStep(tool, detail);
+        }
+        var tools = Tools(producer, song, Step);
+        var (reply, use, calls, _) = await LocalPlanner.AskAsync(endpoint, model, tools, StateJson(song, indented: false), prompt, think, ct);
+        return new AgentResult(reply, changes, use, calls);
+    }
+
     static Effort EffortFor(string e) => e switch { "low" => Effort.Low, "high" => Effort.High, _ => Effort.Medium };
 
     static async Task<(string, TokenUse, int)> AskClaudeAsync(AgentSettings settings, string system, string first, List<AgentTool> tools,

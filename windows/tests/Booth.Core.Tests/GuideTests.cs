@@ -230,7 +230,9 @@ public class GuideTests
         setLevel.Run(OpenAiCompatible.ParseArgs("{\"lane\":\"keys\",\"db\":-10}"));
         Assert.Equal(-10, song.LaneFor(LaneRole.Keys)!.LevelDb);
         Assert.Equal("hi", OpenAiCompatible.Text(System.Text.Json.Nodes.JsonNode.Parse("[{\"type\":\"text\",\"text\":\"hi\"}]")));
-        Assert.True(new AgentSettings(LlmProvider.Find("ollama"), null, "llama").Ready);
+        Assert.True(new AgentSettings(LlmProvider.Find("openai"), "key", "gpt").Ready);
+        // Ollama moved out of the cloud list: models on this computer go through LocalAI.
+        Assert.Equal("anthropic", LlmProvider.Find("ollama").Id);
         Assert.False(new AgentSettings(LlmProvider.Find("openai"), null, "gpt").Ready);
     }
 }
