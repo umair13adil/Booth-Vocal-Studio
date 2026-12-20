@@ -53,7 +53,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ notification: Notification) {
-        MainActor.assumeIsolated { AppDelegate.engine?.shutdownIfLaunched() }
+        MainActor.assumeIsolated {
+            AppDelegate.engine?.shutdownIfLaunched()
+            LocalAIStore.shared.runtime.shutdown()
+        }
     }
 }
 
@@ -105,6 +108,7 @@ struct SettingsView: View {
     @AppStorage("budgetHardStop") private var hardStop = true
     @AppStorage("askEffort") private var effort = "medium"
     @AppStorage("askDeepEdits") private var deepEdits = false
+    @AppStorage("aiMode") private var aiMode = "cloud"
     @State private var clearing = false
     @State private var key = Keychain.read() ?? ""
     @State private var root = ""
@@ -113,12 +117,21 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
-            SwiftUI.Section("Ask Booth (Claude)") {
-                SecureField("Anthropic API key", text: $key)
-                    .onSubmit { Keychain.write(key) }
-                Text("Stored in your login keychain. Booth also reads ANTHROPIC_API_KEY. Ask Booth uses \(BoothAgent.model).")
-                    .font(.caption).foregroundStyle(.secondary)
-                Button("Save key") { Keychain.write(key) }
+            SwiftUI.Section("Ask Booth · where the AI runs") {
+                Picker("Ask Booth runs", selection: $aiMode) {
+                    Text("On this Mac · free").tag("local")
+                    Text("Claude (cloud)").tag("cloud")
+                }
+                .pickerStyle(.segmented)
+                if aiMode == "local" {
+                    LocalAISettings()
+                } else {
+                    SecureField("Anthropic API key", text: $key)
+                        .onSubmit { Keychain.write(key) }
+                    Text("Stored in your login keychain. Booth also reads ANTHROPIC_API_KEY. Ask Booth uses \(BoothAgent.model).")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Button("Save key") { Keychain.write(key) }
+                }
             }
             SwiftUI.Section("Ask Booth · token budget") {
                 Stepper("Monthly budget: \(budgetK == 0 ? "no limit" : "\(budgetK)k tokens")", value: $budgetK, in: 0...10_000, step: 50)
@@ -154,7 +167,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520)
+        .frame(width: 600)
         .padding()
         .onAppear { root = engine.ardourRoot.path }
     }
@@ -171,4 +184,59 @@ struct SettingsView: View {
     }
 
     private func fmt(_ d: Double) -> String { d == d.rounded() ? String(Int(d)) : String(format: "%.2f", d) }
+}
+
+/// Settings for Ask Booth on this Mac: the models found here, a test, and recommended models to download.
+struct LocalAISettings: View {
+    @ObservedObject private var store = LocalAIStore.shared
+    @AppStorage("localModelId") private var pickedId = ""
+    @State private var offerName = ""
+
+    private var offer: ModelOffer? { store.offers.first { $0.model.name == offerName } }
+
+    var body: some View {
+        Picker("Model", selection: Binding(get: { pickedId }, set: { id in
+            if let m = store.models.first(where: { $0.id == id }) { store.pick(m) }
+        })) {
+            if store.models.isEmpty || !store.models.contains(where: { $0.id == pickedId }) { Text(store.models.isEmpty ? "None found yet" : "Pick a model").tag(pickedId) }
+            ForEach(store.models) { m in Text(m.label).tag(m.id) }
+        }
+        HStack {
+            Button("Test") {
+                if let m = store.models.first(where: { $0.id == pickedId }) { Task { await store.test(m) } }
+            }
+            .disabled(store.testing || !store.models.contains(where: { $0.id == pickedId }))
+            Button("Look again") { Task { await store.detect() } }.disabled(store.detecting)
+            if store.testing || store.detecting { ProgressView().controlSize(.small) }
+        }
+        if let n = store.note { Text(n).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+
+        Text("Recommended for this Mac").font(.headline).padding(.top, 6)
+        Text(store.machineText).font(.caption).foregroundStyle(.secondary)
+        Picker("Download", selection: $offerName) {
+            ForEach(store.offers) { o in Text(o.label).tag(o.model.name) }
+        }
+        if let o = offer, !(o.model.blurb + o.why).isEmpty {
+            Text("\(o.model.name): \(o.model.blurb). \(o.why)").font(.caption).foregroundStyle(.secondary)
+        }
+        HStack {
+            if store.downloading {
+                Button("Stop") { store.cancelDownload() }
+                if store.downloadFraction >= 0 { ProgressView(value: store.downloadFraction).frame(maxWidth: 200) } else { ProgressView().controlSize(.small) }
+            } else {
+                Button(offer?.installed == true ? "Use and test" : "Download and test") { if let o = offer { store.download(o) } }
+                    .disabled(offer == nil)
+            }
+        }
+        if let t = store.downloadText { Text(t).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+        Text("Booth looks for Ollama, LM Studio, llama.cpp and Jan, and for models they downloaded. Downloads go through Ollama when it's installed; otherwise Booth downloads the model and llama.cpp itself. If the app that runs a model isn't open, Booth starts it and stops it when Booth quits. Nothing you ask leaves this Mac.")
+            .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            .task {
+                if store.models.isEmpty && !store.detecting { await store.detect() } else { store.refreshOffers() }
+                if offerName.isEmpty { offerName = store.offers.first(where: { $0.recommended })?.model.name ?? store.offers.first?.model.name ?? "" }
+            }
+            .onChange(of: store.offers) { _, offers in
+                if offerName.isEmpty { offerName = offers.first(where: { $0.recommended })?.model.name ?? "" }
+            }
+    }
 }

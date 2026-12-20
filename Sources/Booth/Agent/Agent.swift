@@ -142,6 +142,26 @@ final class BoothAgent: ObservableObject {
         return Result(reply: "I made the changes I could.", usage: usage, calls: calls)
     }
 
+    /// Ask Booth with a model on this Mac: one planning call, then Booth runs the checked steps (see LocalPlanner).
+    func askLocal(_ prompt: String, studio: Studio, endpoint: String, model: String, name: String) async throws -> Result {
+        thinking = true
+        defer { thinking = false }
+        transcript.append(Line(role: "user", text: prompt))
+        let start = Date()
+        let (plan, usage, calls) = try await LocalPlanner.plan(endpoint: endpoint, model: model, prompt: prompt,
+                                                               state: studio.stateJSON(pretty: false), think: BoothAgent.effort == "high")
+        var failed: [String] = []
+        for step in plan.steps {
+            let (text, isError) = await runTool(step.tool, step.input, studio: studio)
+            if isError { failed.append(text) }
+        }
+        var reply = plan.reply.isEmpty ? (plan.steps.isEmpty ? "I couldn't find a way to do that one." : "Done.") : plan.reply
+        if !failed.isEmpty { reply += " (Some of it didn't work: \(failed.joined(separator: "; ")).)" }
+        transcript.append(Line(role: "booth", text: reply,
+                               meta: String(format: "Free · on this Mac (%@) · %.1f s", name, Date().timeIntervalSince(start))))
+        return Result(reply: reply, usage: usage, calls: calls)
+    }
+
     static func meta(_ u: TokenUse, calls: Int) -> String {
         let money = Pricing.money(Pricing.cost(u, Pricing.price(model)))
         return "\(TokenUse.short(u.total)) tokens · \(calls) call\(calls == 1 ? "" : "s")\(money.isEmpty ? "" : " · \(money)")"
@@ -177,7 +197,7 @@ final class BoothAgent: ObservableObject {
         return json
     }
 
-    private func runTool(_ name: String, _ input: [String: Any], studio: Studio) async -> (String, Bool) {
+    func runTool(_ name: String, _ input: [String: Any], studio: Studio) async -> (String, Bool) {
         if name.hasPrefix("booth_") {
             do {
                 let out = try await runBoothTool(name, input, studio: studio)
@@ -298,6 +318,24 @@ extension Studio {
             self.recordUsage(UsageEntry(songId: s.id, song: s.title, model: BoothAgent.model, prompt: prompt, use: result.usage,
                                         calls: result.calls, cost: Pricing.cost(result.usage, Pricing.price(BoothAgent.model)),
                                         songVersion: versionBefore))
+            if self.steps.count > before {
+                try await self.commitVersion(label: String(prompt.prefix(40)).lowercased())
+            }
+        }
+    }
+}
+
+extension Studio {
+    /// Ask Booth on this Mac: free, so no usage is logged; the result is still a new version.
+    func askLocal(_ prompt: String, agent: BoothAgent) {
+        guard song != nil else { return }
+        let store = LocalAIStore.shared
+        perform("Booth is thinking on this Mac (\(LocalAIStore.pickedName))") {
+            let before = self.steps.count
+            let m = try await store.pickedModel()
+            let (endpoint, model) = try await store.runtime.ensure(m)
+            let result = try await agent.askLocal(prompt, studio: self, endpoint: endpoint, model: model, name: m.name)
+            self.lastSummary = result.reply
             if self.steps.count > before {
                 try await self.commitVersion(label: String(prompt.prefix(40)).lowercased())
             }
