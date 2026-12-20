@@ -1,4 +1,5 @@
 using Booth.Core.Audio;
+using Booth.Core.Engine;
 using Booth.Core.Model;
 using Booth.Core.Music;
 
@@ -76,11 +77,21 @@ public sealed partial class Producer
         }
         analyses[song.Id] = a;
         g.Analysis = a;
+        var first = g.Mark(GuideStep.Capture) != GuideMark.Accepted;
+        // Coming back with a different take: its timing and notes are new, so the tempo and chords are worked
+        // out again. Everything else the singer kept (cleanup, sound, band, mix) stays.
+        var newTake = !first && !string.Equals(g.VocalFile, take, StringComparison.OrdinalIgnoreCase);
+        if (newTake)
+            foreach (var st in new[] { GuideStep.Tempo, GuideStep.Chords })
+            {
+                g.Marks[st] = GuideMark.Todo;
+                g.Applied.Remove(st);
+            }
         g.VocalFile = take;
         g.Finding = $"I heard {a.Summary} About {a.InTune}% of your notes land on the key.";
         g.Marks[GuideStep.Capture] = GuideMark.Accepted;
-        g.Step = GuideStep.Cleanup;
-        if (a.Keys.Count > 0) song.Arrangement = song.Arrangement with { Key = a.Keys[0].Key };
+        g.Step = g.Mark(GuideStep.Cleanup) == GuideMark.Todo ? GuideStep.Cleanup : NextStep(song, GuideStep.Capture);
+        if (a.Keys.Count > 0 && (first || newTake)) song.Arrangement = song.Arrangement with { Key = a.Keys[0].Key };
         // Sung raw with no name: "Voice sketch" becomes "Voice sketch in D minor" once Booth knows the key.
         if (g.Source == GuideSource.Raw && song.Title.StartsWith("Voice sketch") && a.Keys.Count > 0)
             ImproveName(song, $"Voice sketch in {a.Keys[0].Key.LongName}");
@@ -289,6 +300,9 @@ public sealed partial class Producer
                 break;
             case GuideStep.Tempo:
                 AlignTake(song, BpmOf(option));
+                // Chords were picked bar by bar on the old grid: pick them again on the new one, same style.
+                if (g.Applied.TryGetValue(GuideStep.Chords, out var chords) && chords.StartsWith("c:"))
+                    GuideApply(song, GuideStep.Chords, chords);
                 SetMute(song, LaneRole.Click, false);
                 break;
             case GuideStep.Chords:
@@ -373,7 +387,8 @@ public sealed partial class Producer
     }
 
     /// Applies the option and renders a short preview of the song with it. Vocal-only steps (cleanup, sound,
-    /// tempo) are rendered by Booth itself in a second; steps with instruments go through the engine.
+    /// tempo) are rendered by Booth itself in a second; steps with instruments go through the engine, which
+    /// renders only the preview's few bars (never the whole song) and reuses a clip it already made.
     public async Task<string> GuidePreviewAsync(Song song, string option, CancellationToken ct = default)
     {
         if (song.Guide is not { } g) throw new InvalidOperationException("No guided session.");
@@ -392,10 +407,11 @@ public sealed partial class Producer
         else
         {
             if (!Engine.Features.HeadlessRender) throw new InvalidOperationException($"{Engine.DisplayName} can't render previews from Booth.");
-            await Engine.SyncAsync(song, Mix(song), Log, ct);
-            var full = Path.Combine(folder, "render.wav");
-            await Engine.RenderAsync(song, full, Log, ct);
-            clip = Slice(WavFile.Read(full), start, length);
+            var mix = Mix(song);
+            await Engine.SyncAsync(song, mix, Log, ct);
+            var part = Path.Combine(folder, "clip.wav");
+            await Engine.RenderClipAsync(song, mix, start, length, part, Log, ct);
+            clip = WavFile.Read(part);
             if (step == GuideStep.Master) clip = Mastering.Process(clip, option);
             else clip.NormalizePeak(-1);
         }
@@ -405,12 +421,7 @@ public sealed partial class Producer
         return output;
     }
 
-    static AudioBuffer Slice(AudioBuffer b, double start, double length)
-    {
-        var s0 = Math.Clamp((int)(start * b.SampleRate), 0, b.Length);
-        var n = Math.Clamp((int)(length * b.SampleRate), 0, b.Length - s0);
-        return new AudioBuffer(b.SampleRate, b.Channels.Select(c => c.AsSpan(s0, n).ToArray()).ToArray());
-    }
+    static AudioBuffer Slice(AudioBuffer b, double start, double length) => MixWindow.Slice(b, start, length);
 
     /// The processed vocal (and backing), optionally with a click on the beat grid, mixed by Booth.
     AudioBuffer LocalMix(Song song, double start, double length, bool click)
@@ -509,13 +520,15 @@ public sealed partial class Producer
     public async Task<string> PreviewChorusAsync(Song song, CancellationToken ct = default)
     {
         if (!Engine.Features.HeadlessRender) throw new InvalidOperationException($"{Engine.DisplayName} can't render previews from Booth.");
-        await Engine.SyncAsync(song, Mix(song), Log, ct);
+        var mix = Mix(song);
+        await Engine.SyncAsync(song, mix, Log, ct);
         var folder = Path.Combine(song.Folder, "Booth previews");
-        var full = Path.Combine(folder, "audition.wav");
-        await Engine.RenderAsync(song, full, Log, ct);
+        Directory.CreateDirectory(folder);
         var a = song.Arrangement;
         var chorus = a.Sections.FirstOrDefault(s => s.Kind == SectionKind.Chorus) ?? a.Sections[0];
-        var clip = Slice(WavFile.Read(full), (chorus.StartBar - 1) * a.BarSeconds, Math.Min(16, chorus.Bars * a.BarSeconds));
+        var part = Path.Combine(folder, "audition.wav");
+        await Engine.RenderClipAsync(song, mix, (chorus.StartBar - 1) * a.BarSeconds, Math.Min(16, chorus.Bars * a.BarSeconds), part, Log, ct);
+        var clip = WavFile.Read(part);
         clip.NormalizePeak(-1);
         var output = Path.Combine(folder, "audition-chorus.wav");
         WavFile.Write(output, clip, 16);
@@ -528,6 +541,7 @@ public sealed partial class Producer
         var step = g.Step;
         if (!g.Applied.TryGetValue(step, out var applied) || applied != option) GuideApply(song, step, option);
         g.Marks[step] = GuideMark.Accepted;
+        if (step == GuideStep.Tempo) BringBackGridSteps(g);
         await AfterStepAsync(song, step, ct);
     }
 
@@ -540,12 +554,61 @@ public sealed partial class Producer
         g.Applied[step] = "skip";
         if (step == GuideStep.Tempo)
         {
-            // No grid: no chords or band either; it stays a vocal-only track.
-            g.Marks[GuideStep.Chords] = GuideMark.Skipped;
-            g.Marks[GuideStep.Band] = GuideMark.Skipped;
-            if (g.Source != GuideSource.OverSong) g.Marks[GuideStep.Mix] = GuideMark.Skipped;
+            // No grid: no chords or band either; it stays a vocal-only track. These are skipped for the singer
+            // (no "skip" of their own), so finding a tempo later brings them back.
+            foreach (var st in new[] { GuideStep.Chords, GuideStep.Band, GuideStep.Mix })
+            {
+                if (st == GuideStep.Mix && g.Source == GuideSource.OverSong) continue;
+                GuideSkipDefault(song, st);
+                g.Marks[st] = GuideMark.Skipped;
+                g.Applied.Remove(st);
+            }
         }
         await AfterStepAsync(song, step, ct);
+    }
+
+    /// After the singer keeps a tempo, steps that were skipped only because there was no tempo are open again.
+    static void BringBackGridSteps(GuideState g)
+    {
+        foreach (var st in new[] { GuideStep.Chords, GuideStep.Band, GuideStep.Mix })
+            if (g.Mark(st) == GuideMark.Skipped && !g.Applied.ContainsKey(st)) g.Marks[st] = GuideMark.Todo;
+    }
+
+    // ---------- moving between steps ----------
+
+    /// Whether the singer can open a step now. Every step needs the take; chords and the band need a tempo.
+    /// Steps already done can always be opened again to redo them.
+    public static bool CanVisit(Song song, GuideStep step)
+    {
+        if (song.Guide is not { } g) return false;
+        if (step == GuideStep.Capture) return true;
+        if (g.Mark(GuideStep.Capture) != GuideMark.Accepted) return false;
+        if (step is GuideStep.Chords or GuideStep.Band) return g.Mark(GuideStep.Tempo) == GuideMark.Accepted;
+        return true;
+    }
+
+    /// Opens a step, done or not, in any order. Keeping or skipping it then moves on to the next step that
+    /// still needs doing, and Master (which renders the whole song) comes last.
+    public bool GuideGoTo(Song song, GuideStep step)
+    {
+        if (song.Guide is not { } g || !CanVisit(song, step)) return false;
+        g.Step = step;
+        Library.Save(song);
+        return true;
+    }
+
+    /// The step after `step` that still needs doing, wrapping round to earlier ones. Master when all are done.
+    static GuideStep NextStep(Song song, GuideStep step)
+    {
+        var g = song.Guide!;
+        var all = GuideStepInfo.All;
+        for (var i = 1; i < all.Length; i++)
+        {
+            var st = all[((int)step + i) % all.Length];
+            if (st is GuideStep.Capture or GuideStep.Master) continue;
+            if (g.Mark(st) == GuideMark.Todo && CanVisit(song, st)) return st;
+        }
+        return GuideStep.Master;
     }
 
     async Task AfterStepAsync(Song song, GuideStep step, CancellationToken ct)
@@ -559,17 +622,14 @@ public sealed partial class Producer
                     Log.Step("markers_add", string.Join(" · ", song.Arrangement.Sections.Select(s => s.Name)));
                 break;
             case GuideStep.Band:
-                song.BandBuilt = true;
-                await CommitVersionAsync(song, "first band", ct);
+                // No full render here: previews render only a few bars. The whole song is rendered once, at the end.
+                song.BandBuilt = g.Mark(GuideStep.Band) == GuideMark.Accepted || song.BandBuilt;
                 break;
             case GuideStep.Master:
                 await FinishGuideAsync(song, ct);
                 return;
         }
-        var next = step.Next();
-        while (next is { } n && g.Mark(n) != GuideMark.Todo) next = n.Next();
-        if (next is { } nx) g.Step = nx;
-        else { await FinishGuideAsync(song, ct); return; }
+        g.Step = NextStep(song, step);
         Library.Save(song);
     }
 
@@ -585,7 +645,8 @@ public sealed partial class Producer
             song.Arrangement = song.Arrangement with { Sections = [new Section("Take", 1, bars, SectionKind.Verse)] };
         }
         song.BandBuilt = true;
-        await CommitVersionAsync(song, "finished", ct);
-        await MasterAsync(song, song.MasterStyle ?? "none", ct);
+        // The only full-length render of the guided session: the version's preview doubles as the mixdown to master.
+        var v = await CommitVersionAsync(song, "finished", ct);
+        await MasterAsync(song, song.MasterStyle ?? "none", ct, v.Preview);
     }
 }

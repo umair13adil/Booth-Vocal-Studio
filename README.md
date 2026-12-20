@@ -61,7 +61,8 @@ way a good session band does: they listen to you first, then play around you.
 
 When you start from your own voice, Booth walks you through the song one step at a time. In each step one role offers
 a few choices, you **Preview** each on your song, then **keep** it or **skip** it. A checklist shows what the
-finished track still needs.
+finished track still needs. On Windows you can click any step in that checklist to go back and redo it, in any order;
+previews render only a few bars, and the whole song is rendered once, when you finish.
 
 | Step | Role | What it does |
 |---|---|---|

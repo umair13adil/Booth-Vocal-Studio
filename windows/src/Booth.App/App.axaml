@@ -57,6 +57,8 @@
     <StreamGeometry x:Key="IconVolumeOff">M3,9 H7 L12,5 V19 L7,15 H3 Z M15,9.4 L16.4,8 L18.5,10.1 L20.6,8 L22,9.4 L19.9,11.5 L22,13.6 L20.6,15 L18.5,12.9 L16.4,15 L15,13.6 L17.1,11.5 Z</StreamGeometry>
     <StreamGeometry x:Key="IconSkip">M5,6 L13,12 L5,18 Z M13,6 L21,12 L13,18 Z</StreamGeometry>
     <StreamGeometry x:Key="IconGear">M19.4,13 C19.5,12.7 19.5,12.3 19.5,12 C19.5,11.7 19.5,11.3 19.4,11 L21.5,9.4 L19.5,5.9 L17,6.9 C16.5,6.5 15.9,6.1 15.3,5.9 L14.9,3.2 H9.1 L8.7,5.9 C8.1,6.1 7.5,6.5 7,6.9 L4.5,5.9 L2.5,9.4 L4.6,11 C4.5,11.3 4.5,11.7 4.5,12 C4.5,12.3 4.5,12.7 4.6,13 L2.5,14.6 L4.5,18.1 L7,17.1 C7.5,17.5 8.1,17.9 8.7,18.1 L9.1,20.8 H14.9 L15.3,18.1 C15.9,17.9 16.5,17.5 17,17.1 L19.5,18.1 L21.5,14.6 Z M12,15.5 C10.1,15.5 8.5,13.9 8.5,12 C8.5,10.1 10.1,8.5 12,8.5 C13.9,8.5 15.5,10.1 15.5,12 C15.5,13.9 13.9,15.5 12,15.5 Z</StreamGeometry>
+    <!-- Material "delete" (trash can) -->
+    <StreamGeometry x:Key="IconTrash">M6,19 C6,20.1 6.9,21 8,21 H16 C17.1,21 18,20.1 18,19 V7 H6 Z M19,4 H15.5 L14.5,3 H9.5 L8.5,4 H5 V6 H19 Z</StreamGeometry>
     <StreamGeometry x:Key="IconPencil">M3,17.25 V21 H6.75 L17.81,9.94 L14.06,6.19 Z M20.71,7.04 C21.1,6.65 21.1,6.02 20.71,5.63 L18.37,3.29 C17.98,2.9 17.35,2.9 16.96,3.29 L15.13,5.12 L18.88,8.87 Z</StreamGeometry>
     <StreamGeometry x:Key="IconFolder">M3,5 H10 L12,7 H21 V19 H3 Z</StreamGeometry>
   </Application.Resources>

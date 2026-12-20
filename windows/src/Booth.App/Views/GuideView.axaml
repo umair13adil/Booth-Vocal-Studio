@@ -157,11 +157,19 @@
           <TextBlock Classes="eyebrow" Text="LAST STUDIO STEP"/>
           <TextBlock Classes="mono mist" FontSize="13" Text="{Binding LastStep}" TextWrapping="Wrap"/>
         </StackPanel>
-        <TextBlock DockPanel.Dock="Top" Classes="eyebrow" Text="WHAT THE TRACK NEEDS" Margin="0,0,0,18"/>
+        <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,18">
+          <TextBlock Classes="eyebrow" Text="WHAT THE TRACK NEEDS"/>
+          <TextBlock Classes="haze" FontSize="13" TextWrapping="Wrap" Text="Click any step to go back and redo it. Previews render a few bars; the whole song renders only at the end."/>
+        </StackPanel>
         <ItemsControl ItemsSource="{Binding Checklist}">
           <ItemsControl.ItemTemplate>
             <DataTemplate x:DataType="app:ChecklistItem">
-              <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,18">
+              <!-- Click any step to go back and redo it (or ahead, once it's ready) -->
+              <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="8,6" Margin="-8,0,-8,10"
+                      CornerRadius="10" Background="{Binding Current, Converter={x:Static app:Converters.CurrentStep}}"
+                      IsEnabled="{Binding CanVisit}" ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True"
+                      Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).GoToStepCommand}" CommandParameter="{Binding}">
+              <Grid ColumnDefinitions="Auto,*">
                 <Panel Width="24" Height="24" VerticalAlignment="Top" Margin="0,1,0,0">
                   <Ellipse Width="22" Height="22" Fill="{StaticResource Mint}" IsVisible="{Binding Accepted}"/>
                   <PathIcon Data="{StaticResource IconCheck}" Width="14" Height="14" Foreground="{StaticResource Ground}" IsVisible="{Binding Accepted}"/>
@@ -175,6 +183,7 @@
                   <TextBlock Classes="haze" FontSize="14" Text="{Binding Detail}"/>
                 </StackPanel>
               </Grid>
+              </Button>
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>

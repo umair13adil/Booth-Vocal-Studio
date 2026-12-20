@@ -221,6 +221,40 @@ public class FlStudioEngineTests : IDisposable
     }
 
     [Fact]
+    public void PreviewClipProjectHoldsOnlyItsBars()
+    {
+        var wav = Path.Combine(dir, "vocal.wav");
+        WavFile.Write(wav, AudioBuffer.Silence(48000, 2, 48000 * 60), 16);   // a minute of vocal from 2 s in
+        var a = Arrangement.For(Genre.Lofi, new MusicalKey(9, true), 120);   // a bar is 2 s
+        var mix = Mix(a, wav) with { VocalOffsetSeconds = 2 };
+        var (clip, start) = MixWindow.Cut(mix, 21, 10, Path.Combine(dir, "clips"));
+        Assert.Equal(20, start);   // snapped back to the bar line
+        Assert.Equal(22, clip.Beats);   // 20 s .. 31 s at 120 BPM
+        Assert.Equal(0, clip.VocalOffsetSeconds);
+        Assert.InRange(WavFile.DurationSeconds(clip.VocalFile!), 10.9, 11.1);   // vocal from 18 s into the take
+        var back = FlpProject.Parse(Engine().Build(clip, new StepLog(), out _).ToBytes());
+        Assert.All(back.Clips(), c => Assert.Equal(22 * back.Ppq, c.Length));
+        var keys = back.Patterns()[back.PatternNames().First(kv => kv.Value == "Keys").Key];
+        Assert.InRange(keys.Count, 1, Arranger.Keys(a).Count / 4);
+        Assert.All(keys, n => Assert.InRange(n.Position, 0, 22 * back.Ppq));
+        // The same part again gives the same project, byte for byte (that's how a clip is reused, not rendered again).
+        var (again, _) = MixWindow.Cut(mix, 21, 10, Path.Combine(dir, "clips"));
+        Assert.Equal(MixWindow.Hash(Engine().Build(clip, new StepLog(), out _).ToBytes()), MixWindow.Hash(Engine().Build(again, new StepLog(), out _).ToBytes()));
+    }
+
+    [Fact]
+    public void WindowKeepsHeldNotesAndDropsDrumHitsBeforeIt()
+    {
+        NoteEvent[] notes = [new(1, 1, 60, 100, 8), new(3, 1, 62, 100, 1), new(5, 1, 64, 100, 1)];
+        var held = MixWindow.Notes(notes, 4, 16, drums: false);
+        Assert.Equal(2, held.Count);
+        Assert.Equal((0.0, 4.0), (held[0].StartBeats, held[0].Length));   // bar 1's 8-beat note, trimmed to the window
+        Assert.Equal(4.0, held[1].StartBeats);
+        var hits = MixWindow.Notes(notes, 4, 16, drums: true);
+        Assert.Single(hits);   // a hit that started before the window isn't replayed at its start
+    }
+
+    [Fact]
     public void DrumsUseTheMainKitFpcNotACymbalsOnlyFpc()
     {
         // FL 2024's EDM-House: synth kick/snare, and an FPC that only holds cymbals (silent for kick/snare notes).

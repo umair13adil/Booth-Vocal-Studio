@@ -38,6 +38,28 @@ sealed class FakeEngine : IStudioEngine
         Task.FromResult<IReadOnlyList<InstrumentChoice>>([new("Chillout/Piano", "Piano", "DirectWave")]);
 }
 
+/// The fake engine, but able to render just a part of the song (as FL Studio does), counted apart from full renders.
+sealed class ClipEngine : IStudioEngine
+{
+    readonly FakeEngine inner = new();
+    public int Renders => inner.Renders;
+    public int Clips;
+    public string Id => inner.Id;
+    public string DisplayName => inner.DisplayName;
+    public EngineFeatures Features => inner.Features;
+    public Task<EngineCheck> CheckAsync(CancellationToken ct = default) => inner.CheckAsync(ct);
+    public Task<string> SyncAsync(Song song, SongMix mix, IStepLog log, CancellationToken ct = default) => inner.SyncAsync(song, mix, log, ct);
+    public Task<string> RenderAsync(Song song, string outputWav, IStepLog log, CancellationToken ct = default) => inner.RenderAsync(song, outputWav, log, ct);
+    public Task<string> RenderClipAsync(Song song, SongMix mix, double startSeconds, double lengthSeconds, string outputWav, IStepLog log, CancellationToken ct = default)
+    {
+        Clips++;
+        WavFile.Write(outputWav, AudioBuffer.Silence(44100, 2, (int)(44100 * lengthSeconds)), 16);
+        return Task.FromResult(outputWav);
+    }
+    public Task OpenInDawAsync(Song song, CancellationToken ct = default) => Task.CompletedTask;
+    public Task<IReadOnlyList<InstrumentChoice>> InstrumentsAsync(LaneRole role, CancellationToken ct = default) => inner.InstrumentsAsync(role, ct);
+}
+
 public class GuideTests
 {
     /// A sung melody: one note per beat at `bpm`, notes of A minor, each note starting with a loud attack.
@@ -173,16 +195,128 @@ public class GuideTests
 
             await p.GuideAcceptAsync(song, p.GuideOptions(song, GuideStep.Band).First(o => o.Pick).Id);
             Assert.True(song.BandBuilt);
-            Assert.Single(song.Versions);
+            Assert.Empty(song.Versions);   // no full-song render while trying things
             Assert.NotNull(song.LaneFor(LaneRole.Drums));
 
             await p.GuideAcceptAsync(song, "forward");
             await p.GuideAcceptAsync(song, "gentle");
             Assert.True(song.Guide.Finished);
             Assert.True(song.Mastered);
-            Assert.Equal(2, song.Versions.Count);
+            Assert.Single(song.Versions);
             Assert.Single(Directory.GetFiles(Path.Combine(song.Folder, "Exports")));
             Assert.Equal(song.VocalOffsetSeconds, engine.LastMix!.VocalOffsetSeconds);
+        }
+        finally { try { Directory.Delete(root, true); } catch { } }
+    }
+
+    [Fact]
+    public async Task StepsCanBeRedoneInAnyOrderAndOnlyTheEndRendersTheWholeSong()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "booth-guide-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var engine = new ClipEngine();
+            var p = new Producer(engine, root) { RenderPreviews = true };
+            var song = p.StartGuided("Back and forth", "", Genre.Lofi, GuideSource.File);
+            var take = p.NextTakeFile(song);
+            WavFile.Write(take, Melody(96), 16);
+            p.AddTake(song, take, "memo.wav");
+            Assert.False(Producer.CanVisit(song, GuideStep.Sound));   // nothing before the take is in
+            await p.FinishCaptureAsync(song);
+            Assert.False(Producer.CanVisit(song, GuideStep.Chords));   // chords need a tempo
+            await p.GuideAcceptAsync(song, "rumble");
+            await p.GuideAcceptAsync(song, "Warm");
+            var tempo = p.GuideOptions(song, GuideStep.Tempo);
+            await p.GuideAcceptAsync(song, tempo[0].Id);
+            var chords = p.GuideOptions(song, GuideStep.Chords);
+            await p.GuideAcceptAsync(song, chords[0].Id);
+            await p.GuidePreviewAsync(song, "g:Lofi");
+            await p.GuidePreviewAsync(song, "g:Lofi");
+            Assert.Equal(2, engine.Clips);
+            Assert.Equal(0, engine.Renders);   // previews only render their few bars
+            await p.GuideAcceptAsync(song, "g:Lofi");
+            Assert.Equal(GuideStep.Mix, song.Guide!.Step);
+
+            // Back to the vocal sound, after the band: keeping it goes on to the step still to do (mix), not to tempo.
+            Assert.True(p.GuideGoTo(song, GuideStep.Sound));
+            await p.GuideAcceptAsync(song, "Radio");
+            Assert.Equal("Radio", song.Vocal.Name);
+            Assert.Equal(GuideStep.Mix, song.Guide.Step);
+            await p.GuideAcceptAsync(song, "balanced");
+            Assert.Equal(GuideStep.Master, song.Guide.Step);
+
+            // Back to the tempo once everything is done: the chords are picked again on the new grid, then on to master.
+            Assert.True(p.GuideGoTo(song, GuideStep.Tempo));
+            var other = p.GuideOptions(song, GuideStep.Tempo).Last().Id;
+            await p.GuideAcceptAsync(song, other);
+            Assert.Equal(other, song.Guide.Applied[GuideStep.Tempo]);
+            Assert.Equal(chords[0].Id, song.Guide.Applied[GuideStep.Chords]);
+            Assert.Equal(p.SuggestedChords(song, song.Arrangement.Key, ChordFinder.Style.Follow), song.Arrangement.CustomChords);
+            Assert.Equal(GuideStep.Master, song.Guide.Step);
+            Assert.False(song.Guide.Finished);
+            Assert.Equal(0, engine.Renders);
+
+            await p.GuideAcceptAsync(song, "gentle");
+            Assert.True(song.Guide.Finished);
+            Assert.Equal(1, engine.Renders);   // one whole-song render, used for both the version and the master
+            Assert.Single(Directory.GetFiles(Path.Combine(song.Folder, "Exports")));
+
+            // A finished song can still go back: redoing a step leads to master again, which renders again.
+            Assert.True(p.GuideGoTo(song, GuideStep.Mix));
+            await p.GuideAcceptAsync(song, "tucked");
+            Assert.Equal(GuideStep.Master, song.Guide.Step);
+            Assert.Equal(1, engine.Renders);
+        }
+        finally { try { Directory.Delete(root, true); } catch { } }
+    }
+
+    [Fact]
+    public async Task FindingATempoLaterBringsBackChordsAndBand()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "booth-guide-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var p = new Producer(new FakeEngine(), root) { RenderPreviews = false };
+            var song = p.StartGuided("Free then not", "", Genre.Ballad, GuideSource.File);
+            var take = p.NextTakeFile(song);
+            WavFile.Write(take, Melody(90, beats: 24), 16);
+            p.AddTake(song, take, "memo.wav");
+            await p.FinishCaptureAsync(song);
+            await p.GuideSkipAsync(song);   // cleanup
+            await p.GuideSkipAsync(song);   // sound
+            await p.GuideSkipAsync(song);   // tempo → chords, band, mix skipped
+            Assert.Equal(GuideStep.Master, song.Guide!.Step);
+            Assert.True(p.GuideGoTo(song, GuideStep.Tempo));
+            await p.GuideAcceptAsync(song, p.GuideOptions(song, GuideStep.Tempo)[0].Id);
+            Assert.Equal(GuideStep.Chords, song.Guide.Step);
+            Assert.Equal(GuideMark.Todo, song.Guide.Mark(GuideStep.Band));
+            Assert.Equal(GuideMark.Skipped, song.Guide.Mark(GuideStep.Sound));   // the singer's own skip stays
+        }
+        finally { try { Directory.Delete(root, true); } catch { } }
+    }
+
+    [Fact]
+    public void DeletingASongRemovesOnlyItsOwnFolder()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "booth-lib-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var p = new Producer(new FakeEngine(), root);
+            var keep = p.StartGuided("Keep me", "", Genre.Lofi, GuideSource.Raw);
+            var gone = p.StartGuided("Delete me", "", Genre.Lofi, GuideSource.Raw);
+            File.WriteAllText(Path.Combine(gone.Folder, "take.wav"), "x");
+            Library.Delete(gone, root);
+            Assert.False(Directory.Exists(gone.Folder));
+            Assert.Equal(["Keep me"], p.LoadSongs().Select(s => s.Title));
+
+            var outside = keep.Clone();
+            outside.Folder = Path.GetTempPath();
+            Assert.Throws<InvalidOperationException>(() => Library.Delete(outside, root));
+            var notASong = keep.Clone();
+            notASong.Folder = Path.Combine(root, "Some folder");
+            Directory.CreateDirectory(notASong.Folder);
+            Assert.Throws<InvalidOperationException>(() => Library.Delete(notASong, root));
+            Assert.True(Directory.Exists(notASong.Folder));
         }
         finally { try { Directory.Delete(root, true); } catch { } }
     }

@@ -382,15 +382,20 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
     // ---------- master & export ----------
 
     /// Renders the whole song with the engine, then masters it in Booth (glue, tone, peaks at -1 dB).
-    public async Task<string> MasterAsync(Song song, string style, CancellationToken ct = default)
+    /// `mixdown` is a whole-song render of the song as it stands, when one was just made (no need to render twice).
+    public async Task<string> MasterAsync(Song song, string style, CancellationToken ct = default, string? mixdown = null)
     {
         song.MasterStyle = style;
-        await Engine.SyncAsync(song, Mix(song), Log, ct);
         var folder = Path.Combine(song.Folder, "Exports");
         Directory.CreateDirectory(folder);
         var name = $"{song.Title} v{song.CurrentVersion}";
-        var raw = Path.Combine(BoothFolder(song), "mixdown.wav");
-        await Engine.RenderAsync(song, raw, Log, ct);
+        var raw = mixdown;
+        if (raw is null || !File.Exists(raw))
+        {
+            await Engine.SyncAsync(song, Mix(song), Log, ct);
+            raw = Path.Combine(BoothFolder(song), "mixdown.wav");
+            await Engine.RenderAsync(song, raw, Log, ct);
+        }
         var mastered = Mastering.Process(WavFile.Read(raw), style);
         var output = Path.Combine(folder, name + ".wav");
         WavFile.Write(output, mastered, 24);
