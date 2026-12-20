@@ -4,13 +4,21 @@ import SwiftUI
 struct SongHeader: View {
     @EnvironmentObject var studio: Studio
     var trailing: AnyView = AnyView(EmptyView())
+    @State private var renaming: UUID?
     var body: some View {
         HStack(spacing: 14) {
             Button { studio.screen = .start } label: {
                 Image(systemName: "chevron.left").font(.system(size: 16, weight: .semibold)).frame(width: 44, height: 44)
             }
             .buttonStyle(.plain).accessibilityLabel("All songs")
-            Text(studio.song?.title ?? "").font(BoothFont.display(22))
+            // The song name: click to rename it, any time.
+            Button { renaming = studio.song?.id } label: {
+                HStack(spacing: 8) {
+                    Text(studio.song?.title ?? "").font(BoothFont.display(22)).foregroundStyle(BoothColor.paper)
+                    Image(systemName: "pencil").font(.system(size: 12, weight: .semibold)).foregroundStyle(BoothColor.haze)
+                }
+            }
+            .buttonStyle(.plain).help("Rename this song").accessibilityLabel("Rename \(studio.song?.title ?? "song")")
             Text("\(studio.song?.arrangement.bpm ?? 0) BPM · \(studio.song?.arrangement.key.name ?? "")")
                 .font(BoothFont.mono(13)).foregroundStyle(BoothColor.haze)
             Spacer()
@@ -25,7 +33,34 @@ struct SongHeader: View {
         .padding(.horizontal, 24)
         .frame(height: 68)
         .overlay(alignment: .bottom) { Rectangle().fill(BoothColor.line).frame(height: 1) }
+        .renameSong($renaming)
     }
+}
+
+/// "Rename song" prompt for the song header and the song list. Only the name changes: the song folder and the
+/// Ardour session keep the name they were made with.
+struct RenameSongPrompt: ViewModifier {
+    @EnvironmentObject var studio: Studio
+    @Binding var id: UUID?
+    @State private var text = ""
+
+    func body(content: Content) -> some View {
+        content
+            .alert("Rename song", isPresented: Binding(get: { id != nil }, set: { if !$0 { id = nil } })) {
+                TextField("Song name", text: $text)
+                Button("Rename") { if let current = id { studio.rename(current, to: text) }; id = nil }
+                Button("Cancel", role: .cancel) { id = nil }
+            } message: {
+                Text("Booth only changes the name you see. The song's folder and Ardour session keep theirs.")
+            }
+            .onChange(of: id) { _, new in
+                if let new { text = studio.songs.first(where: { $0.id == new })?.title ?? studio.song?.title ?? "" }
+            }
+    }
+}
+
+extension View {
+    func renameSong(_ id: Binding<UUID?>) -> some View { modifier(RenameSongPrompt(id: id)) }
 }
 
 struct StudioView: View {

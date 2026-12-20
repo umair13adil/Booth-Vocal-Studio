@@ -140,7 +140,9 @@ extension Studio {
     /// Start screen → an empty session with just a vocal track (and a backing track when singing over a song).
     func startGuided(title: String, vibe: String, genre: Genre, source: GuideSource) {
         perform("Setting up a quiet booth") {
-            let name = Library.slug(title)
+            let mode = source == .file ? "file" : source == .overSong ? "overSong" : "raw"
+            let (songTitle, auto) = self.nameFor(title) { SongNamer.provisional(mode: mode, vibe: vibe, genre: genre, key: nil) }
+            let name = Library.slug(songTitle)
             let folder = Library.root.appendingPathComponent(name)
             let file = try self.engine.createSession(in: folder, name: name, bpm: 120)
             self.step("session_new", "\(name) · no click yet")
@@ -148,8 +150,9 @@ extension Studio {
             let arrangement = Arrangement(key: MusicalKey(root: 9, minor: true), bpm: 120, genre: genre,
                                           sections: [Section(name: "Take", startBar: 1, bars: 64, kind: .verse)],
                                           drumStyle: genre.defaultDrums, kit: genre.defaultKit)
-            var s = Song(title: title.isEmpty ? name : title, vibe: vibe, folder: folder.path, sessionName: name,
+            var s = Song(title: songTitle, vibe: vibe, folder: folder.path, sessionName: name,
                          arrangement: arrangement, vocal: VocalSound.preset("Clean"))
+            s.autoNamed = auto
             s.guide = GuideState(source: source)
             self.song = s
             self.steps = []
@@ -186,6 +189,8 @@ extension Studio {
             }
             _ = try await self.mcp.call("session_save")
             self.save()
+            // Left unnamed: the song takes the file's name ("dil_e_nadaan_vocal.m4a" → "Dil e Nadaan").
+            self.improveName(backing ? SongNamer.fromBacking(url.path) : SongNamer.fromFile(url.path))
         }
     }
 
@@ -237,7 +242,11 @@ extension Studio {
             g.marks[GuideStep.capture.rawValue] = .accepted
             g.step = .cleanup
             self.song?.guide = g
-            if let k = a.keys.first?.key { self.song?.arrangement.key = k }
+            if let k = a.keys.first?.key {
+                self.song?.arrangement.key = k
+                // Sung raw with no name: "Voice sketch" becomes "Voice sketch in D minor" once Booth knows the key.
+                if g.source == .raw, self.song?.title.hasPrefix("Voice sketch") == true { self.improveName("Voice sketch in \(k.longName)") }
+            }
             self.song?.takes = (self.song?.takes ?? []).map { t in var t = t; if t.inKey == nil { t.inKey = a.inTune }; return t }
             self.step("analyse", a.summary)
             self.save()

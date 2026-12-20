@@ -37,16 +37,37 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
 
     // ---------- songs ----------
 
+    /// The singer's name for a new song, or one Booth makes up (unique in the library) when they left it empty.
+    public (string Title, bool Auto) NameFor(string? typed, Func<string> suggest)
+    {
+        if (SongNamer.Clean(typed) is { } t) return (t, false);
+        return (SongNamer.Unique(suggest(), Library.Load(LibraryRoot).Select(s => s.Title)), true);
+    }
+
+    /// While Booth still owns the name, a better one replaces it (from a picked file, the key it heard...).
+    /// Returns true when the name changed.
+    public bool ImproveName(Song song, string? better)
+    {
+        if (!song.AutoNamed || string.IsNullOrWhiteSpace(better) || better == song.Title) return false;
+        var name = SongNamer.Unique(better, Library.Load(LibraryRoot).Where(s => s.Id != song.Id).Select(s => s.Title));
+        Log.Step("song_name", $"{song.Title} → {name}");
+        song.Title = name;
+        Library.Save(song);
+        return true;
+    }
+
     /// Start screen → a new song with keys and a click to sing to, synced to the engine and rendered as a guide.
     public async Task<Song> StartSongAsync(string title, string vibe, Genre genre, MusicalKey key, int bpm, CancellationToken ct = default)
     {
         Directory.CreateDirectory(LibraryRoot);
-        var name = Library.Slug(title, LibraryRoot);
+        var (songTitle, auto) = NameFor(title, () => SongNamer.Provisional("band", vibe, genre, key));
+        var name = Library.Slug(songTitle, LibraryRoot);
         var v = vibe.ToLowerInvariant();
         var arrangement = Arrangement.For(genre, key, bpm) with { ChorusLift = v.Contains("lift"), Strings = v.Contains("string") };
         var song = new Song
         {
-            Title = string.IsNullOrWhiteSpace(title) ? name : title.Trim(),
+            Title = songTitle,
+            AutoNamed = auto,
             Vibe = vibe,
             Folder = Path.Combine(LibraryRoot, name),
             SessionName = name,
@@ -69,12 +90,13 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
     public async Task<Song> StartFromSheetAsync(SheetPlan plan, TempoOption tempo, string title, string sheetText, CancellationToken ct = default)
     {
         Directory.CreateDirectory(LibraryRoot);
-        var songTitle = string.IsNullOrWhiteSpace(title) ? plan.SuggestedTitle : title.Trim();
+        var (songTitle, auto) = NameFor(title, () => plan.SuggestedTitle);
         var name = Library.Slug(songTitle, LibraryRoot);
         var a = plan.ArrangementFor(tempo);
         var song = new Song
         {
             Title = songTitle,
+            AutoNamed = auto,
             Vibe = "From a song sheet" + (tempo.Label.Length > 0 ? $" · {tempo.Label}" : ""),
             Lyrics = plan.LyricsText,
             Sheet = sheetText,

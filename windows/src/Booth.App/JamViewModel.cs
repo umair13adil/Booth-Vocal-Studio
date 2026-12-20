@@ -66,7 +66,7 @@ public sealed partial class JamViewModel : ObservableObject
     [ObservableProperty] JamTake? finished;
     [ObservableProperty] int keepStart = 1;
     [ObservableProperty] int keepLength = 8;
-    [ObservableProperty] string title = "Jam session";
+    [ObservableProperty] string title = "";   // empty: Booth names it "Jam in <key>"
     [ObservableProperty] string? error;
 
     public bool Setup => !Running && Finished is null;

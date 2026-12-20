@@ -94,6 +94,9 @@ public sealed class Song
 {
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Title { get; set; } = "";
+    /// True while Booth chose the name (the singer left it empty). Booth may then improve it, e.g. from the
+    /// vocal file's name; renaming the song makes it the singer's and Booth leaves it alone.
+    public bool AutoNamed { get; set; }
     public string Vibe { get; set; } = "";
     public string Lyrics { get; set; } = "";
     public DateTime Created { get; set; } = DateTime.Now;
@@ -193,6 +196,17 @@ public static class Library
         var tmp = file + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(song, Json));
         File.Move(tmp, file, overwrite: true);
+    }
+
+    /// Renames a song (its title only: the folder and DAW project keep their first name, so nothing breaks).
+    /// False when the new name is empty.
+    public static bool Rename(Song song, string newTitle)
+    {
+        if (SongNamer.Clean(newTitle) is not { } t) return false;
+        song.Title = t;
+        song.AutoNamed = false;
+        Save(song);
+        return true;
     }
 
     /// File-system safe folder name made from the title, unique in root.

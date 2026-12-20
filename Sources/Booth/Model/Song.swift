@@ -79,6 +79,10 @@ struct SongVersion: Codable, Identifiable, Equatable {
 struct Song: Codable, Identifiable, Equatable {
     var id = UUID()
     var title: String
+    /// True while Booth chose the name (the singer left it empty). Booth may then improve it, e.g. from the
+    /// vocal file's name; renaming the song makes it the singer's and Booth leaves it alone. Optional so
+    /// older booth.json files still load.
+    var autoNamed: Bool?
     var vibe: String
     var lyrics: String = ""
     var created = Date()

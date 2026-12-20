@@ -136,7 +136,7 @@
               <TextBlock Classes="lilac" FontSize="14" Text="{Binding KeepRangeText}" VerticalAlignment="Center" Margin="8,0,0,0"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" Spacing="12">
-              <TextBox Text="{Binding Title}" Width="300" Height="52" FontSize="16" Padding="16,0" VerticalContentAlignment="Center" Watermark="Song name"/>
+              <TextBox Text="{Binding Title}" Width="300" Height="52" FontSize="16" Padding="16,0" VerticalContentAlignment="Center" Watermark="Song name (or Booth names it)"/>
               <Button Classes="primary" Height="52" Padding="28,0" Command="{Binding KeepCommand}" IsEnabled="{Binding CanKeep}">
                 <StackPanel Orientation="Horizontal" Spacing="10">
                   <PathIcon Data="{StaticResource IconCheck}" Foreground="{StaticResource Ground}" Width="16" Height="16"/>

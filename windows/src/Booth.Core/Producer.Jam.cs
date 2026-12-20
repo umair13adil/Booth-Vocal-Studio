@@ -14,7 +14,7 @@ public sealed partial class Producer
         var setup = take.Setup;
         var kept = take.Range(start, length);
         Directory.CreateDirectory(LibraryRoot);
-        var songTitle = string.IsNullOrWhiteSpace(title) ? "Jam session" : title.Trim();
+        var (songTitle, auto) = NameFor(title, () => $"Jam in {key.LongName}");
         var name = Library.Slug(songTitle, LibraryRoot);
         var a = Arrangement.For(setup.Genre, key, setup.Bpm) with
         {
@@ -25,6 +25,7 @@ public sealed partial class Producer
         var song = new Song
         {
             Title = songTitle,
+            AutoNamed = auto,
             Vibe = $"Live jam in {key.LongName}",
             Folder = Path.Combine(LibraryRoot, name),
             SessionName = name,

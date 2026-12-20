@@ -5,7 +5,7 @@ struct JamView: View {
     @EnvironmentObject var studio: Studio
     @EnvironmentObject var engine: Engine
     @StateObject var jam = JamSession()
-    @State private var title = "Jam session"
+    @State private var title = ""   // empty: Booth names it "Jam in <key>"
     @State private var taps: [Date] = []
 
     var body: some View {
@@ -211,7 +211,7 @@ struct JamView: View {
                 Spacer()
             }
             HStack(spacing: 10) {
-                TextField("Song name", text: $title)
+                TextField("Song name (or Booth names it)", text: $title)
                     .textFieldStyle(.plain).font(BoothFont.body(15, .medium))
                     .padding(.horizontal, 14).frame(height: 44)
                     .background(RoundedRectangle(cornerRadius: 12).fill(BoothColor.stage))

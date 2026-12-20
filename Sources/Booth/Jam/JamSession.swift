@@ -155,7 +155,8 @@ extension Studio {
         guard let key = take.key else { return }
         perform("Turning your jam into a song") {
             let setup = take.setup
-            let name = Library.slug(title)
+            let (songTitle, auto) = self.nameFor(title) { "Jam in \(key.longName)" }
+            let name = Library.slug(songTitle)
             let folder = Library.root.appendingPathComponent(name)
             let file = try self.engine.createSession(in: folder, name: name, bpm: setup.bpm)
             self.step("session_new", "\(name) · \(setup.bpm) BPM")
@@ -167,8 +168,9 @@ extension Studio {
                                 drumStyle: setup.drumStyle, kit: setup.kit)
             a.customChords = kept.map { $0.chord ?? Chord(degree: 0, quality: key.minor ? .min : .maj) }
             a.strings = kept.contains { !$0.notes(.pad).isEmpty }
-            let s = Song(title: title.isEmpty ? name : title, vibe: "Live jam in \(key.longName)", folder: folder.path,
+            var s = Song(title: songTitle, vibe: "Live jam in \(key.longName)", folder: folder.path,
                          sessionName: name, arrangement: a, vocal: VocalSound.preset(setup.genre == .lofi ? "Lo-fi intimate" : "Clean"))
+            s.autoNamed = auto
             self.song = s
             self.steps = []
             try await self.addMarkers()

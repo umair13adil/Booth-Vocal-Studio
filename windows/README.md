@@ -104,6 +104,15 @@ The model must support tool (function) calling, because Ask Booth changes the so
 Claude is what Booth is built and tested with; other strong tool-calling models work too, small local models less
 reliably.
 
+## Song names
+
+Same as the Mac: leave the name empty and Booth names the song from the vocal file you bring in
+(`dil_e_nadaan-vocal_take3_FINAL.m4a` → **Dil e Nadaan**), the backing track (**Midnight Rain (my version)**), the
+vibe, the key it hears, the sheet or the jam. Click the name at the top of any song screen, or right-click a song in
+**Your songs** → **Rename…**, to rename it any time. Only the name changes: the song folder and the FL Studio
+project keep theirs. The rules live in `Booth.Core/Model/SongNamer.cs` (port of `SongNamer.swift`; the tests check
+the same names on both).
+
 ## Settings
 
 `%APPDATA%\Booth\settings.json`: engine (`flstudio` or `ardour`), FL64.exe path (found in Program Files when empty),

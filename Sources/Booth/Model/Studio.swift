@@ -86,6 +86,38 @@ final class Studio: ObservableObject {
         if let i = songs.firstIndex(where: { $0.id == song.id }) { songs[i] = song } else { songs.insert(song, at: 0) }
     }
 
+    // MARK: - Naming
+
+    /// The singer's name for a new song, or one Booth makes up (unique in the library) when they left it empty.
+    func nameFor(_ typed: String, suggest: () -> String) -> (title: String, auto: Bool) {
+        if let t = SongNamer.clean(typed) { return (t, false) }
+        return (SongNamer.unique(suggest(), among: songs.map(\.title)), true)
+    }
+
+    /// While Booth still owns the open song's name, a better one replaces it (from a picked file, the key it heard...).
+    func improveName(_ better: String?) {
+        guard let s = song, s.autoNamed == true, let better, !better.isEmpty, better != s.title else { return }
+        let name = SongNamer.unique(better, among: songs.filter { $0.id != s.id }.map(\.title))
+        step("song_name", "\(s.title) → \(name)")
+        song?.title = name
+        save()
+    }
+
+    /// Renames a song any time: just its name in Booth. The song folder and the Ardour session keep the
+    /// name they were made with, so nothing that points at them breaks. Empty names are ignored.
+    func rename(_ id: UUID, to typed: String) {
+        guard let t = SongNamer.clean(typed) else { error = "A song needs a name. Booth kept the old one."; return }
+        if song?.id == id {
+            song?.title = t
+            song?.autoNamed = false
+            save()
+        } else if let i = songs.firstIndex(where: { $0.id == id }) {
+            songs[i].title = t
+            songs[i].autoNamed = false
+            Library.save(songs[i])
+        }
+    }
+
     func perform(_ label: String, _ work: @escaping () async throws -> Void) {
         guard busy == nil else { return }
         busy = label
@@ -134,7 +166,8 @@ final class Studio: ObservableObject {
     /// Start screen → a new Ardour session with tempo, sections, a click, guide chords and an armed vocal track.
     func startSong(title: String, vibe: String, genre: Genre, key: MusicalKey, bpm: Int) {
         perform("Setting up the studio") {
-            let name = Library.slug(title)
+            let (songTitle, auto) = self.nameFor(title) { SongNamer.provisional(mode: "band", vibe: vibe, genre: genre, key: key) }
+            let name = Library.slug(songTitle)
             let folder = Library.root.appendingPathComponent(name)
             let file = try self.engine.createSession(in: folder, name: name, bpm: bpm)
             self.step("session_new", "\(name) · \(bpm) BPM")
@@ -142,8 +175,9 @@ final class Studio: ObservableObject {
             var arrangement = Arrangement(key: key, bpm: bpm, genre: genre, drumStyle: genre.defaultDrums, kit: genre.defaultKit)
             arrangement.chorusLift = vibe.lowercased().contains("lift")
             arrangement.strings = vibe.lowercased().contains("string")
-            var s = Song(title: title.isEmpty ? name : title, vibe: vibe, folder: folder.path, sessionName: name,
+            var s = Song(title: songTitle, vibe: vibe, folder: folder.path, sessionName: name,
                          arrangement: arrangement, vocal: VocalSound.preset(genre == .lofi ? "Lo-fi intimate" : "Clean"))
+            s.autoNamed = auto
             self.song = s
             self.steps = []
             try await self.addMarkers()
@@ -165,7 +199,7 @@ final class Studio: ObservableObject {
     /// Start screen, song sheet → a session with the whole band already playing the sheet, then the sound check.
     func startFromSheet(_ plan: SheetPlan, tempo: TempoOption, title: String, sheetText: String) {
         perform("Booth is building your band from the sheet") {
-            let songTitle = title.trimmingCharacters(in: .whitespaces).isEmpty ? plan.suggestedTitle : title
+            let (songTitle, auto) = self.nameFor(title) { plan.suggestedTitle }
             let name = Library.slug(songTitle)
             let folder = Library.root.appendingPathComponent(name)
             let file = try self.engine.createSession(in: folder, name: name, bpm: tempo.bpm)
@@ -177,6 +211,7 @@ final class Studio: ObservableObject {
                          vocal: VocalSound.preset(tempo.genre == .lofi ? "Lo-fi intimate" : "Clean"))
             s.lyrics = plan.lyricsText
             s.sheet = sheetText
+            s.autoNamed = auto
             s.bandBuilt = true   // the band comes first here; reopening the song must not build it again
             self.song = s
             self.steps = []
