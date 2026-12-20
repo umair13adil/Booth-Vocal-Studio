@@ -49,14 +49,20 @@
                   <Button.ContextMenu>
                     <ContextMenu>
                       <MenuItem Header="Rename…" Command="{Binding RenameCommand}"/>
+                      <MenuItem Header="Delete song…" Command="{Binding DeleteCommand}"/>
                     </ContextMenu>
                   </Button.ContextMenu>
                   <Border Classes="row" Classes.sel="{Binding IsSelected}" Margin="0,0,0,4">
-                    <StackPanel Spacing="3">
+                    <StackPanel Spacing="3" Margin="0,0,30,0">
                       <TextBlock Classes="semi" FontSize="16" Text="{Binding Title}" TextTrimming="CharacterEllipsis"/>
                       <TextBlock Classes="mono haze" FontSize="12" Text="{Binding Subtitle}"/>
                     </StackPanel>
                   </Border>
+                </Button>
+                <!-- Delete (asks first) -->
+                <Button Classes="plain" Width="30" Height="30" Margin="0,0,8,4" HorizontalAlignment="Right" VerticalAlignment="Center"
+                        IsVisible="{Binding !IsRenaming}" Command="{Binding DeleteCommand}" ToolTip.Tip="Delete this song">
+                  <PathIcon Data="{StaticResource IconTrash}" Width="15" Height="15" Foreground="{StaticResource Haze}"/>
                 </Button>
                 </Panel>
               </DataTemplate>

@@ -209,6 +209,21 @@ public static class Library
         return true;
     }
 
+    /// Deletes a song for good: its folder in the library (takes, previews, exports and the DAW project).
+    /// Only a song folder inside `root` that holds a booth.json is ever deleted.
+    public static void Delete(Song song, string root)
+    {
+        var folder = Path.GetFullPath(song.Folder).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var library = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (!string.Equals(Path.GetDirectoryName(folder), library, comparison))
+            throw new InvalidOperationException("Booth only deletes songs in its own library folder.");
+        if (!Directory.Exists(folder)) return;
+        if (!File.Exists(Path.Combine(folder, "booth.json")))
+            throw new InvalidOperationException("That folder doesn't look like a Booth song, so Booth left it alone.");
+        Directory.Delete(folder, recursive: true);
+    }
+
     /// File-system safe folder name made from the title, unique in root.
     public static string Slug(string title, string root)
     {

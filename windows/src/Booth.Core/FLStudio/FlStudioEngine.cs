@@ -144,6 +144,43 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudio
         return outputWav;
     }
 
+    /// Renders just a short part of the song: Booth writes a small project holding only that part (the notes in
+    /// it and the vocal cut to fit) and FL Studio renders it, which is much quicker than the whole song.
+    /// Each clip is kept under the name of what's in it, so trying an option again plays at once.
+    public async Task<string> RenderClipAsync(Song song, SongMix mix, double startSeconds, double lengthSeconds, string outputWav,
+        IStepLog log, CancellationToken ct = default)
+    {
+        var dir = Path.Combine(song.Folder, "Booth previews", "clips");
+        var (clipMix, start) = MixWindow.Cut(mix, startSeconds, lengthSeconds, dir);
+        var project = Build(clipMix, new StepLog(), out _);
+        var id = MixWindow.Hash(project.ToBytes());
+        var flp = Path.Combine(dir, $"clip-{id}.flp");
+        var wav = Path.ChangeExtension(flp, ".wav");
+        if (File.Exists(wav))
+            log.Step("fl_render", $"Same as before, no render needed ({clipMix.Beats / 4:0} bars)");
+        else
+        {
+            project.Save(flp);
+            var rendered = await install.RenderAsync(flp, "wav", ct: ct);
+            if (!string.Equals(Path.GetFullPath(rendered), Path.GetFullPath(wav), StringComparison.OrdinalIgnoreCase))
+                File.Copy(rendered, wav, overwrite: true);
+            try { File.Delete(flp); } catch (IOException) { }
+            log.Step("fl_render", $"FL64 /R → {clipMix.Beats / 4:0} bars only ({lengthSeconds:0} s), not the whole song");
+            if (install.LastRenderNote is { } note) log.Step("fl_reopen", note);
+            Prune(dir, keep: 40);
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputWav))!);
+        WavFile.Write(outputWav, MixWindow.Slice(WavFile.Read(wav), startSeconds - start, lengthSeconds), 16);
+        return outputWav;
+    }
+
+    /// Keeps the newest clips (and the vocal cuts they play) and removes the rest.
+    static void Prune(string dir, int keep)
+    {
+        foreach (var f in new DirectoryInfo(dir).GetFiles("*.wav").OrderByDescending(f => f.LastWriteTimeUtc).Skip(keep))
+            try { f.Delete(); } catch (IOException) { }
+    }
+
     /// Melodic instruments in FL Studio's templates (anything but drum kits and one-shot samples), as "Template/Channel".
     public Task<IReadOnlyList<InstrumentChoice>> InstrumentsAsync(LaneRole role, CancellationToken ct = default)
     {
@@ -212,7 +249,7 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudio
 
         var ppq = proj.Ppq;
         int Ticks(double beats) => (int)Math.Round(beats * ppq);
-        var songTicks = Ticks(mix.TotalBars * 4);
+        var songTicks = Ticks(mix.Beats);
         var lanesWired = new Dictionary<LaneRole, string>();
         var drumMap = new Dictionary<int, (int Channel, int Key)>();
         int? fpc = null;

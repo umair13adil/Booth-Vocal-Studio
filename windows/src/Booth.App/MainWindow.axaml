@@ -49,13 +49,22 @@
           </StackPanel>
           <Button Grid.Column="4" Classes="md" Content="Skip to recording" Command="{Binding SkipSoundCheckCommand}" IsVisible="{Binding IsSoundCheck}"/>
 
-          <!-- Guide: open in the DAW -->
-          <Button Grid.Column="4" Classes="lg" Command="{Binding OpenInDawCommand}" IsVisible="{Binding IsGuide}">
-            <StackPanel Orientation="Horizontal" Spacing="8">
-              <PathIcon Data="{StaticResource IconExternal}"/>
-              <TextBlock Text="{Binding OpenInDawLabel}" FontSize="14"/>
-            </StackPanel>
-          </Button>
+          <!-- Guide: back to the studio (a finished song being redone), open in the DAW -->
+          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsGuide}">
+            <Button Classes="lg" Command="{Binding BackToStudioCommand}" IsVisible="{Binding GuideDone}" IsEnabled="{Binding !IsBusy}"
+                    ToolTip.Tip="Back to the finished song. Steps you redid show up when you render the whole song again.">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconSliders}"/>
+                <TextBlock Text="Back to studio" FontSize="14"/>
+              </StackPanel>
+            </Button>
+            <Button Classes="lg" Command="{Binding OpenInDawCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconExternal}"/>
+                <TextBlock Text="{Binding OpenInDawLabel}" FontSize="14"/>
+              </StackPanel>
+            </Button>
+          </StackPanel>
 
           <!-- Studio: version tabs, open, master -->
           <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsStudio}">
@@ -72,6 +81,13 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </Border>
+            <Button Classes="lg" Command="{Binding OpenGuideCommand}" IsVisible="{Binding HasGuide}" IsEnabled="{Binding !IsBusy}"
+                    ToolTip.Tip="Go back to any step (cleanup, sound, tempo, chords, band, mix) and redo it">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconPrevPart}"/>
+                <TextBlock Text="Redo a step" FontSize="14"/>
+              </StackPanel>
+            </Button>
             <Button Classes="lg" Command="{Binding OpenInDawCommand}">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <PathIcon Data="{StaticResource IconExternal}"/>

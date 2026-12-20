@@ -47,7 +47,10 @@ public sealed record SongMix
     public string? BackingFile { get; init; }
     public double BackingLevelDb { get; init; }
     public bool BackingMuted { get; init; }
+    /// Set for a short clip (see MixWindow): how long the project is, in beats. Otherwise the whole song.
+    public double? LengthBeats { get; init; }
     public int TotalBars => Arrangement.TotalBars;
+    public double Beats => LengthBeats ?? TotalBars * 4;
 }
 
 public sealed record EngineCheck(bool Ready, string Message, IReadOnlyList<string> Details);
@@ -76,6 +79,19 @@ public interface IStudioEngine
 
     /// Renders the synced project to a WAV file (whole song) and returns its path.
     Task<string> RenderAsync(Song song, string outputWav, IStepLog log, CancellationToken ct = default);
+
+    /// Renders only part of the song, from `startSeconds` for `lengthSeconds`, as fast as the engine can, to
+    /// `outputWav`. Used while the singer tries things; the whole song is rendered only when they finish.
+    /// The project must already be synced to `mix`. By default this renders the whole song and cuts the part out;
+    /// engines that can render a smaller project (FL Studio) override it.
+    async Task<string> RenderClipAsync(Song song, SongMix mix, double startSeconds, double lengthSeconds, string outputWav,
+        IStepLog log, CancellationToken ct = default)
+    {
+        var full = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(outputWav))!, "render.wav");
+        await RenderAsync(song, full, log, ct);
+        Booth.Core.Audio.WavFile.Write(outputWav, MixWindow.Slice(Booth.Core.Audio.WavFile.Read(full), startSeconds, lengthSeconds), 16);
+        return outputWav;
+    }
 
     /// "Open in FL Studio" / "Open in Ardour".
     Task OpenInDawAsync(Song song, CancellationToken ct = default);

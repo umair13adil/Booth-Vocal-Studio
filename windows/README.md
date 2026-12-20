@@ -66,7 +66,9 @@ The project writer is a C# port of the format work in
 | Move FL's mixer faders or add mixer effects | no, not from a project file yet | yes |
 | Live record and transport inside FL | no; FL must be **closed** while Booth renders | yes |
 | Ask Booth | Booth's own tools; Claude, OpenAI, Gemini and more | Booth's tools plus Ardour's MCP tools; Claude only |
-| Guided flow previews | clean-up, sound and tempo instant; chords, band, mix and master render in FL (15-30 s each) | rendered by Ardour |
+| Guided flow previews | clean-up, sound and tempo instant; chords, band, mix and master render only the preview's bars in FL, and a preview you've heard before plays at once. The whole song renders once, when you finish | rendered by Ardour |
+| Redo any guided step | yes: click a step in the checklist (or **Redo a step** in the studio) | not yet |
+| Delete a song | yes, after you confirm (right-click or the bin icon in Your songs) | not yet |
 
 Pin your own instruments in `%APPDATA%\Booth\fl-kit.json`, e.g.
 `{ "base": "My Template", "keys": "My Template/Rhodes", "drums": "Trap" }`.

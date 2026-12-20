@@ -64,9 +64,10 @@ public sealed partial class StartModeItem(StartMode mode) : ObservableObject
     [ObservableProperty] bool isSelected;
 }
 
-public sealed partial class SongItem(Song song, Action<SongItem>? rename = null) : ObservableObject
+public sealed partial class SongItem(Song song, Action<SongItem>? rename = null, Action<SongItem>? delete = null) : ObservableObject
 {
     [RelayCommand] void Rename() => rename?.Invoke(this);
+    [RelayCommand] void Delete() => delete?.Invoke(this);
     public Song Song { get; } = song;
     public string Title => Song.Title;
     public string Subtitle => Song.Subtitle;
@@ -186,14 +187,19 @@ public sealed partial class GuideOptionItem(GuideOption o, bool inSong) : Observ
     partial void OnIsPreviewingChanged(bool value) => OnPropertyChanged(nameof(PreviewLabel));
 }
 
-public sealed class ChecklistItem(GuideStep step, GuideMark mark, bool now, string detail)
+public sealed class ChecklistItem(GuideStep step, GuideMark mark, bool now, string detail, bool canVisit = false)
 {
     public GuideStep Step { get; } = step;
+    /// Click a step to open it: done steps can be redone, in any order.
+    public bool CanVisit { get; } = canVisit || now;
+    public string Tip => now ? "You're on this step" : canVisit ? (mark == GuideMark.Todo ? "Go to this step" : "Go back and redo this step") : "Needs an earlier step first";
     public string Need => Step.Need();
     public string Detail { get; } = mark == GuideMark.Skipped ? "Skipped" : detail;
     public bool Accepted { get; } = mark == GuideMark.Accepted;
     public bool Skipped { get; } = mark == GuideMark.Skipped;
     public bool Now { get; } = now && mark == GuideMark.Todo;
+    /// The step on screen, when it was already done (being redone).
+    public bool Current { get; } = now;
     public bool Todo { get; } = mark == GuideMark.Todo && !now;
 }
 
@@ -451,9 +457,15 @@ public sealed partial class MainViewModel : ObservableObject
     public string GuideRecordState => Recording ? $"Recording · {BoothColors.Time(PositionSeconds)}" : "No click, no chords. Just you.";
     public bool GuideSkippable => Guide?.Step.Skippable() == true;
     public string GuideSkipLabel => Guide?.Step.SkipLabel() ?? "";
-    public string GuideKeepLabel => Guide?.Step == GuideStep.Master ? "Master and finish"
+    public string GuideKeepLabel => Guide?.Step == GuideStep.Master ? "Render the whole song and finish"
         : GuideOptions.FirstOrDefault(o => o.IsChosen) is { } o ? $"Keep “{o.Title}” and continue" : "Keep and continue";
     public bool CanKeep => GuideOptions.Any(o => o.IsChosen) && !IsBusy;
+    /// The guided session was finished once (the singer came back to redo a step).
+    public bool GuideDone => Guide?.Finished == true;
+    /// The song was made step by step, so the studio can take the singer back to those steps.
+    public bool HasGuide => Song?.Guide is not null;
+    /// The step on screen was already kept or skipped: the singer is redoing it.
+    public bool GuideRedoing => Guide is { } g && g.Mark(g.Step) != GuideMark.Todo;
     public string RoleIconKey => GuideRole switch
     {
         "Audio specialist" => "IconWave", "Mix engineer" => "IconSliders", "Music producer" => "IconMusicList",
@@ -572,7 +584,7 @@ public sealed partial class MainViewModel : ObservableObject
     void RefreshSongs()
     {
         Songs.Clear();
-        foreach (var s in Producer.LoadSongs()) Songs.Add(new SongItem(s, BeginRenameItem) { IsSelected = s.Id == Song?.Id });
+        foreach (var s in Producer.LoadSongs()) Songs.Add(new SongItem(s, BeginRenameItem, AskDeleteSong) { IsSelected = s.Id == Song?.Id });
         OnPropertyChanged(nameof(HasSongs));
     }
 
@@ -630,13 +642,14 @@ public sealed partial class MainViewModel : ObservableObject
                 foreach (var o in opts) GuideOptions.Add(new GuideOptionItem(o, applied == o.Id) { IsChosen = o.Id == current, IsPreviewing = Previewing == o.Id });
             }
             foreach (var st in GuideStepInfo.All)
-                Checklist.Add(new ChecklistItem(st, g.Mark(st), g.Step == st && !g.Finished, GuideDetail(s, st) ?? st.Role()));
+                Checklist.Add(new ChecklistItem(st, g.Mark(st), g.Step == st, GuideDetail(s, st) ?? st.Role(), Producer.CanVisit(s, st)));
         }
         foreach (var n in new[]
                  {
                      nameof(Guide), nameof(GuideRole), nameof(GuideStepText), nameof(GuideTitle), nameof(GuideCapture), nameof(GuideChoosing),
                      nameof(GuideIntro), nameof(GuideFinding), nameof(HasFinding), nameof(GuideFromFile), nameof(GuideOverSong), nameof(GuideRecords),
                      nameof(GuideSkippable), nameof(GuideSkipLabel), nameof(GuideKeepLabel), nameof(CanKeep), nameof(RoleIcon),
+                     nameof(GuideDone), nameof(HasGuide), nameof(GuideRedoing),
                  })
             OnPropertyChanged(n);
     }
@@ -815,6 +828,34 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(SongTitle));
     }
 
+    // ---------- deleting ----------
+
+    /// Asks first, then deletes the song's folder: takes, previews, exports and the DAW project.
+    void AskDeleteSong(SongItem item) => AskDelete(item.Song);
+
+    void AskDelete(Song s)
+    {
+        var daw = s.Engine == "ardour" ? "Ardour session" : "FL Studio project";
+        Confirm($"Delete “{s.Title}”?",
+            $"This deletes the song's folder for good: your takes, previews, exported WAVs and its {daw}. It doesn't go to the Recycle Bin, so it can't be undone.\n\n{s.Folder}",
+            "Delete song", () =>
+            {
+                try
+                {
+                    var open = Song?.Id == s.Id;
+                    if (open) StopAll();
+                    Library.Delete(s, Producer.LibraryRoot);
+                    if (open) { Song = null; Screen = Screen.Start; }
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+                {
+                    Error = $"Booth couldn't delete all of “{s.Title}”: {e.Message} If FL Studio has it open, close it and try again.";
+                }
+                RefreshSongs();
+                return Task.CompletedTask;
+            }, cancel: "Keep it");
+    }
+
     [RelayCommand] void GoHome() { Renaming = false; StopAll(); Sheet = Sheet.None; Screen = Screen.Start; RefreshSongs(); }
 
     void StopAll()
@@ -954,6 +995,41 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(SongTitle));   // "Voice sketch" may now be "Voice sketch in D minor"
     }
 
+    /// Opens any step from the checklist: back to redo one, or ahead to one that's ready.
+    [RelayCommand]
+    void GoToStep(ChecklistItem item)
+    {
+        if (Song is not { } s || IsBusy) return;
+        StopAll();
+        if (Producer.GuideGoTo(s, item.Step))
+        {
+            Screen = Screen.Guide;
+            RefreshSong();
+        }
+    }
+
+    /// Studio → the guided steps, to redo one. The song stays as it is until a step is kept again.
+    [RelayCommand]
+    void OpenGuide()
+    {
+        if (Song is not { Guide: { } g } s) return;
+        StopAll();
+        if (g.Step == GuideStep.Capture && g.Mark(GuideStep.Capture) == GuideMark.Accepted) Producer.GuideGoTo(s, GuideStep.Cleanup);
+        Screen = Screen.Guide;
+        RefreshSong();
+    }
+
+    /// Guide → back to the studio, for a song that was finished before.
+    [RelayCommand]
+    void BackToStudio()
+    {
+        if (Song is not { } s) return;
+        StopAll();
+        Screen = Screen.Studio;
+        Dirty = s.Versions.Count == 0 || s.TakeChangedSinceVersion;
+        RefreshSong();
+    }
+
     [RelayCommand]
     void ChooseOption(GuideOptionItem o)
     {
@@ -983,8 +1059,10 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (Song is not { } s || GuideOptions.FirstOrDefault(o => o.IsChosen) is not { } o) return;
         StopAll();
-        await Run(s.Guide?.Step == GuideStep.Master ? "Mastering your track" : "Locking it in", ct => Producer.GuideAcceptAsync(s, o.Id, ct));
-        if (s.Guide?.Finished == true) { Screen = Screen.Studio; LastSummary = "Your track is finished and exported. Keep shaping it here."; }
+        var last = s.Guide?.Step == GuideStep.Master;
+        await Run(last ? $"Rendering the whole song{(Producer.Engine is FlStudioEngine ? " in FL Studio" : "")} and mastering it" : "Locking it in",
+            ct => Producer.GuideAcceptAsync(s, o.Id, ct));
+        if (last && s.Guide?.Finished == true) { Screen = Screen.Studio; Dirty = false; LastSummary = "Your track is finished and exported. Keep shaping it here, or go back to any step."; }
     }
 
     [RelayCommand]
@@ -992,8 +1070,9 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (Song is not { } s) return;
         StopAll();
-        await Run($"Skipping {s.Guide?.Step.Title().ToLowerInvariant()}", ct => Producer.GuideSkipAsync(s, ct));
-        if (s.Guide?.Finished == true) { Screen = Screen.Studio; LastSummary = "Your track is exported. Keep shaping it here."; }
+        var last = s.Guide?.Step == GuideStep.Master;
+        await Run(last ? "Rendering the whole song and exporting it" : $"Skipping {s.Guide?.Step.Title().ToLowerInvariant()}", ct => Producer.GuideSkipAsync(s, ct));
+        if (last && s.Guide?.Finished == true) { Screen = Screen.Studio; Dirty = false; LastSummary = "Your track is exported. Keep shaping it here, or go back to any step."; }
     }
 
     // ---------- studio ----------
