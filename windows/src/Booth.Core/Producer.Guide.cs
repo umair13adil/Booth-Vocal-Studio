@@ -107,7 +107,7 @@ public sealed partial class Producer
         var g = song.Guide;
         if (g?.Analysis is null || g.VocalFile is not { } f || !File.Exists(f)) return g?.Analysis;
         var fresh = VocalAnalyzer.Analyze(f);
-        a = g.Analysis with { Pitch = fresh.Pitch, Energy = fresh.Energy, FrameSeconds = fresh.FrameSeconds };
+        a = g.Analysis with { Pitch = fresh.Pitch, Energy = fresh.Energy, Onset = fresh.Onset, FrameSeconds = fresh.FrameSeconds };
         analyses[song.Id] = a;
         return a;
     }
@@ -216,7 +216,7 @@ public sealed partial class Producer
     static double BpmOf(string id) =>
         double.TryParse(id.AsSpan(2), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
 
-    static string CompactNames(List<Chord> chords, MusicalKey key)
+    internal static string CompactNames(List<Chord> chords, MusicalKey key)
     {
         var names = new List<string>();
         foreach (var c in chords.Take(48))

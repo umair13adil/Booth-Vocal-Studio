@@ -106,6 +106,42 @@ The model must support tool (function) calling, because Ask Booth changes the so
 Claude is what Booth is built and tested with; other strong tool-calling models work too, small local models less
 reliably.
 
+## Three ideas for my vocal
+
+Start screen > **Three ideas for my vocal** (or **Three ideas** in the studio, for a song that already has a take).
+Bring a vocal or sing one, and Booth makes three different productions of it to compare:
+
+- **Closest match**: everything you picked, fitted to how you sing.
+- **Different feel**: the same genre, with the band playing it another way.
+- **Surprise**: may leave your genre, unless you lock it.
+
+Booth first listens for tempo, key, range, lines, how many notes you sing, held notes, how much you swell, the tone of
+your voice, room noise, whether there is a steady beat, and which tune comes back (the chorus). You can correct the
+tempo and key, check them against a click, or say you sang without a beat (held chords, no drums). Then pick any of
+mood, type, ambience, style and genre. Anything left on **Let Booth decide** follows your voice, and a locked choice
+holds for all three.
+
+The same 20 or so seconds of each idea are rendered and matched in loudness, and switching between them (or pressing
+1, 2, 3) keeps your place. **Use this one** makes it your song as a new version, rendered in full. Until then nothing in
+the song changes. **More like this** gives three close variations, and **Three new ideas** never repeats one you heard
+(until there are none left).
+
+It runs on fixed rules on this PC: no AI provider, no tokens, and the same vocal with the same choices gives the same ideas.
+With FL Studio the three clips are written as three projects in one folder and rendered in one launch
+(`FL64 /R /Ewav /F"folder"`). A clip that doesn't come out of that is rendered on its own.
+
+The sounds to choose from are listed in `FlSounds.cs`; ones your FL Studio doesn't have are left out. How loud they are
+against each other is a first guess until you measure it on your PC (close FL Studio first):
+
+```powershell
+dotnet run --project tools\Booth.FlProbe -- sounds C:\temp\booth-sounds --save
+dotnet run --project tools\Booth.FlProbe -- ideas C:\temp\booth-ideas "C:\path\to\a vocal.wav"
+```
+
+`sounds` measures every sound and writes `%APPDATA%\Booth\fl-levels.json`, which Booth uses from then on. `ideas` makes
+three ideas for each vocal you give it (or for a made-up one), says what it heard, and times one launch against three.
+This mode has not been run on a real FL Studio yet.
+
 ## Song names
 
 Same as the Mac: leave the name empty and Booth names the song from the vocal file you bring in
@@ -139,6 +175,9 @@ provider, model and (DPAPI-encrypted) keys.
   <tr>
     <td><img src="../docs/screenshots/windows-drums.png" alt="Drum sound"><br><b>Drum sound.</b> FL Studio kits, pattern, swing, feel, fills.</td>
     <td><img src="../docs/screenshots/windows-settings.png" alt="Settings"><br><b>Settings.</b> Engine and Ask Booth provider.</td>
+  </tr>
+  <tr>
+    <td><img src="../docs/screenshots/windows-ideas.png" alt="Three ideas"><br><b>Three ideas for my vocal.</b> What Booth heard, what you want, and three productions to compare.</td>
   </tr>
 </table>
 

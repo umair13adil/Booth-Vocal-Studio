@@ -66,6 +66,17 @@
             </Button>
           </StackPanel>
 
+          <!-- Ideas for a song that already plays: back to it -->
+          <Panel Grid.Column="4" IsVisible="{Binding IsIdeas}">
+            <Button Classes="lg" Command="{Binding CloseIdeasCommand}" IsVisible="{Binding IdeasFromStudio}" IsEnabled="{Binding !IsBusy}"
+                    ToolTip.Tip="Back to your song, just as you left it">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconSliders}"/>
+                <TextBlock Text="Back to studio" FontSize="14"/>
+              </StackPanel>
+            </Button>
+          </Panel>
+
           <!-- Studio: version tabs, open, master -->
           <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsStudio}">
             <Border Background="{StaticResource Stage}" CornerRadius="999" Padding="4" BorderBrush="{StaticResource Line}" BorderThickness="1">
@@ -81,6 +92,13 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </Border>
+            <Button Classes="lg" Command="{Binding OpenIdeasCommand}" IsVisible="{Binding CanHaveIdeas}" IsEnabled="{Binding !IsBusy}"
+                    ToolTip.Tip="Hear three different productions of this vocal. Your song stays as it is until you keep one.">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconSparkles}" Foreground="{StaticResource Lilac}"/>
+                <TextBlock Text="Three ideas" FontSize="14"/>
+              </StackPanel>
+            </Button>
             <Button Classes="lg" Command="{Binding OpenGuideCommand}" IsVisible="{Binding HasGuide}" IsEnabled="{Binding !IsBusy}"
                     ToolTip.Tip="Go back to any step (cleanup, sound, tempo, chords, band, mix) and redo it">
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -104,6 +122,7 @@
         <v:RecordView IsVisible="{Binding IsRecord}"/>
         <v:GuideView IsVisible="{Binding IsGuide}"/>
         <v:StudioView IsVisible="{Binding IsStudio}"/>
+        <v:IdeasView IsVisible="{Binding IsIdeas}"/>
       </Panel>
     </DockPanel>
 

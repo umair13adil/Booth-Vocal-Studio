@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Booth.Core.Ideas;
 using Booth.Core.Music;
 
 namespace Booth.Core.Model;
@@ -45,6 +46,8 @@ public sealed class Lane
     public string? PluginId { get; set; }
     public double LevelDb { get; set; }
     public bool Muted { get; set; }
+
+    public Lane Copy() => (Lane)MemberwiseClone();
 }
 
 /// The singer-facing sound of the vocal chain. Each macro is 0...1.
@@ -82,6 +85,8 @@ public sealed class SongVersion
     public required VocalSound Vocal { get; set; }
     public Dictionary<string, double> Levels { get; set; } = [];
     public Dictionary<string, bool> Mutes { get; set; } = [];
+    /// Every lane as it was, instruments included. Missing in versions made before Booth kept it.
+    public List<Lane>? Lanes { get; set; }
     /// Rendered preview WAV.
     public string? Preview { get; set; }
     /// The DAW project saved for this version (FL Studio .flp, or Ardour snapshot name).
@@ -118,6 +123,8 @@ public sealed class Song
     public string? MasterStyle { get; set; }
     /// Guided, vocal-first session state (Sing it raw / Sing over a song / Use a vocal I have).
     public GuideState? Guide { get; set; }
+    /// "Three ideas for my vocal": the singer's choices and the ideas made so far.
+    public IdeasState? Ideas { get; set; }
     /// The song sheet the band was built from (pasted from Gemini, ChatGPT, Claude...).
     public string? Sheet { get; set; }
     /// How Booth tidies the raw take: "raw", "level" (even out the level) or "rumble" (level + 90 Hz high-pass).

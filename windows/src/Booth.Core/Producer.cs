@@ -350,12 +350,27 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
             Number = n, Label = label, Arrangement = song.Arrangement, Vocal = song.Vocal,
             Levels = song.Lanes.ToDictionary(l => l.Role.ToString(), l => l.LevelDb),
             Mutes = song.Lanes.ToDictionary(l => l.Role.ToString(), l => l.Muted),
+            Lanes = song.Lanes.Select(l => l.Copy()).ToList(),
             Preview = preview, Project = projectCopy, Take = song.CurrentTake?.Number,
         };
         song.Versions.Add(version);
         song.CurrentVersion = n;
         Library.Save(song);
         return version;
+    }
+
+    /// Gives the song these lanes' instruments, levels and mutes. A lane keeps its own track in the DAW, and one the song has
+    /// but `lanes` doesn't is muted, not removed.
+    static void SetLanes(Song song, IEnumerable<Lane> lanes)
+    {
+        var wanted = lanes.ToList();
+        foreach (var lane in song.Lanes.Where(l => l.Role is not (LaneRole.Vocal or LaneRole.Backing) && wanted.All(w => w.Role != l.Role)))
+            lane.Muted = true;
+        foreach (var w in wanted)
+        {
+            if (song.LaneFor(w.Role) is not { } lane) { song.Lanes.Add(w.Copy()); continue; }
+            (lane.Sound, lane.PluginId, lane.LevelDb, lane.Muted) = (w.Sound, w.PluginId, w.LevelDb, w.Muted);
+        }
     }
 
     public async Task RestoreAsync(Song song, SongVersion v, CancellationToken ct = default)
@@ -367,6 +382,7 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
             if (v.Levels.TryGetValue(lane.Role.ToString(), out var db)) lane.LevelDb = db;
             if (v.Mutes.TryGetValue(lane.Role.ToString(), out var m)) lane.Muted = m;
         }
+        if (v.Lanes is { } saved) SetLanes(song, saved);
         await Engine.SyncAsync(song, Mix(song), Log, ct);
         song.CurrentVersion = v.Number;
         LastSummary = $"Back to v{v.Number} ({v.Label}).";

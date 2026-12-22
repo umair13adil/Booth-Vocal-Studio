@@ -61,18 +61,20 @@ public sealed class AudioIO : IDisposable
         reader = new AudioFileReader(file);
         if (from is { } f && f < reader.TotalTime) reader.CurrentTime = f;
         reader.Volume = volume;
-        output = new WaveOutEvent { DesiredLatency = 120 };
+        var mine = output = new WaveOutEvent { DesiredLatency = 120 };
         output.Init(reader);
-        output.PlaybackStopped += (_, _) => Stopped?.Invoke();
+        // Only the end of what's playing now counts: a file stopped to play another one reports late, after the new one started.
+        output.PlaybackStopped += (_, _) => { if (ReferenceEquals(output, mine)) Stopped?.Invoke(); };
         output.Play();
         PlayingFile = file;
     }
 
     public void StopPlayback()
     {
-        output?.Stop();
-        output?.Dispose();
+        var old = output;
         output = null;
+        old?.Stop();
+        old?.Dispose();
         reader?.Dispose();
         reader = null;
         PlayingFile = null;

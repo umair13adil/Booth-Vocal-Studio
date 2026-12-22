@@ -269,6 +269,12 @@ public sealed record Arrangement
     public bool Stripped { get; init; }
     public double? Tempo { get; init; }
     public List<Chord>? CustomChords { get; init; }
+    /// One held chord per bar instead of the genre's keyboard pattern (free-time vocals, very calm ideas).
+    public bool HeldKeys { get; init; }
+    /// The string pad plays in every sung part, not only the big ones.
+    public bool PadThroughout { get; init; }
+    /// Lowest note of the keyboard voicings, to keep the chords out of the singer's range. Unset = Booth's usual E3.
+    public int? KeysLow { get; init; }
     /// A drum pattern from a song sheet; replaces the drum style when set.
     public Groove? Groove { get; init; }
 
@@ -311,7 +317,8 @@ public sealed record Arrangement
         Sections.SequenceEqual(other.Sections) && ProgressionVariant == other.ProgressionVariant &&
         ChorusLift == other.ChorusLift && DrumStyle == other.DrumStyle && Kit == other.Kit &&
         Swing == other.Swing && Feel == other.Feel && Fills == other.Fills && Strings == other.Strings &&
-        Stripped == other.Stripped && Tempo == other.Tempo && Equals(Groove, other.Groove) &&
+        Stripped == other.Stripped && Tempo == other.Tempo &&
+        HeldKeys == other.HeldKeys && PadThroughout == other.PadThroughout && KeysLow == other.KeysLow && Equals(Groove, other.Groove) &&
         (CustomChords ?? []).SequenceEqual(other.CustomChords ?? []);
 
     public override int GetHashCode() => HashCode.Combine(Key, Bpm, Genre, ProgressionVariant, Kit, DrumStyle);
@@ -379,8 +386,14 @@ public static class Arranger
             var sec = SectionAt(bar, a);
             var energy = sec.IsBig ? 1.0 : sec.Kind == SectionKind.Verse ? 0.75 : 0.6;
             var vel = (int)(70 * energy + 20);
-            var notes = Voicing(chord, a.Key);
+            var notes = Voicing(chord, a.Key, a.KeysLow ?? 52);
             var human = a.Feel * 0.03;
+            if (a.HeldKeys)
+            {
+                for (var j = 0; j < notes.Length; j++)
+                    ev.Add(new NoteEvent(bar, 1 + j * 0.03, notes[j], vel - 8 - j * 4, 3.9));
+                continue;
+            }
             switch (a.Genre)
             {
                 case Genre.Lofi:
@@ -567,9 +580,10 @@ public static class Arranger
         for (var i = 0; i < chords.Length; i++)
         {
             var bar = i + 1;
-            if (!SectionAt(bar, a).IsBig) continue;
+            var sec = SectionAt(bar, a);
+            if (!sec.IsBig && !(a.PadThroughout && sec.Kind != SectionKind.Intro)) continue;
             var v = Voicing(chords[i], a.Key, 60);
-            for (var j = 0; j < v.Length; j++) ev.Add(new NoteEvent(bar, 1, v[j], 62 - j * 3, 3.95));
+            for (var j = 0; j < v.Length; j++) ev.Add(new NoteEvent(bar, 1, v[j], (sec.IsBig ? 62 : 50) - j * 3, 3.95));
         }
         return Shape(ev, a, Part.Pad);
     }
