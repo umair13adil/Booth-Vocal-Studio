@@ -1,0 +1,213 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             xmlns:ag="using:Booth.Core.Agent"
+             x:Class="Booth.App.Views.SetupView"
+             x:DataType="app:SetupViewModel"
+             Background="{StaticResource Ground}" KeyboardNavigation.TabNavigation="Cycle">
+  <Grid ColumnDefinitions="300,*">
+    <!-- Where you are -->
+    <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+      <DockPanel Margin="24,32,24,24">
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="12" Margin="0,0,0,36">
+          <app:BoothMark Width="36" Height="36"/>
+          <TextBlock Classes="display" FontSize="28" Text="Booth" VerticalAlignment="Center"/>
+        </StackPanel>
+        <Button DockPanel.Dock="Bottom" Classes="md clear" Content="Skip setup" HorizontalAlignment="Left" Command="{Binding CloseCommand}"
+                IsVisible="{Binding !IsReady}" ToolTip.Tip="You can run it later from Settings"/>
+        <ItemsControl ItemsSource="{Binding Steps}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="app:SetupStepItem">
+              <Border Classes="row" Classes.sel="{Binding Now}" Margin="-14,0,-14,4">
+                <StackPanel Orientation="Horizontal" Spacing="12">
+                  <Panel Width="16" Height="16" VerticalAlignment="Center">
+                    <PathIcon Data="{StaticResource IconCheck}" Foreground="{StaticResource Mint}" IsVisible="{Binding Done}"/>
+                    <Ellipse Width="8" Height="8" Fill="{StaticResource Lilac}" IsVisible="{Binding Now}"/>
+                  </Panel>
+                  <TextBlock FontSize="15" Text="{Binding Title}"/>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </DockPanel>
+    </Border>
+
+    <DockPanel Grid.Column="1" Margin="56,48,56,32">
+      <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="12" Margin="0,24,0,0">
+        <Button Classes="primary" Content="{Binding NextLabel}" Command="{Binding NextCommand}"/>
+        <Button Classes="lg clear" Height="48" Content="Back" FontSize="15" Command="{Binding BackCommand}" IsVisible="{Binding CanGoBack}"/>
+      </StackPanel>
+
+      <ScrollViewer>
+        <Panel MaxWidth="760" HorizontalAlignment="Left">
+          <!-- Welcome -->
+          <StackPanel Spacing="18" IsVisible="{Binding IsWelcome}">
+            <TextBlock Classes="display" FontSize="52" Text="Sing it. Booth builds the band." TextWrapping="Wrap"/>
+            <TextBlock Classes="mist" FontSize="18" LineHeight="28" TextWrapping="Wrap"
+                       Text="First, let's make sure Booth can play, hear you and be heard. You can skip anything and come back to it in Settings."/>
+          </StackPanel>
+
+          <!-- FL Studio (or Ardour) -->
+          <StackPanel Spacing="18" IsVisible="{Binding IsStudio}">
+            <TextBlock Classes="display" FontSize="44" Text="Your studio"/>
+            <TextBlock Classes="mist" FontSize="17" TextWrapping="Wrap" Text="Booth uses a music studio program on this PC to play the band and save your song as a real project."/>
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <Button Classes="lg" Classes.on="{Binding UsesFl}" Content="FL Studio" FontSize="15" Command="{Binding PickEngineCommand}" CommandParameter="flstudio"/>
+              <Button Classes="lg" Classes.on="{Binding UsesArdour}" Content="Ardour" FontSize="15" Command="{Binding PickEngineCommand}" CommandParameter="ardour"/>
+            </StackPanel>
+            <Border Classes="card" Padding="22">
+              <Grid ColumnDefinitions="Auto,*">
+                <Ellipse Width="12" Height="12" Margin="0,8,16,0" VerticalAlignment="Top" Fill="{Binding StudioReady, Converter={x:Static app:Converters.GoodScore}}"/>
+                <StackPanel Grid.Column="1" Spacing="10">
+                  <TextBlock Classes="semi" FontSize="20" Text="{Binding StudioTitle}"/>
+                  <TextBlock Classes="mist" FontSize="15" LineHeight="22" Text="{Binding StudioText}" TextWrapping="Wrap"/>
+                  <WrapPanel Margin="0,6,0,0" IsVisible="{Binding !StudioReady}">
+                    <Button Classes="lg on" Margin="0,0,10,0" Content="Choose FL64.exe" Click="ChooseFl" IsVisible="{Binding NeedsFl}"/>
+                    <Button Classes="lg" Margin="0,0,10,0" Content="Get FL Studio" Command="{Binding GetFlCommand}" IsVisible="{Binding NeedsFl}"/>
+                    <Button Classes="lg" Content="Look again" Command="{Binding CheckStudioCommand}" IsEnabled="{Binding !CheckingStudio}"/>
+                  </WrapPanel>
+                </StackPanel>
+              </Grid>
+            </Border>
+            <TextBlock Classes="haze" FontSize="14" TextWrapping="Wrap" IsVisible="{Binding !StudioReady}"
+                       Text="You can continue without it: Jam live has its own band. The other ways to start a song need it."/>
+          </StackPanel>
+
+          <!-- Mic and headphones -->
+          <StackPanel Spacing="18" IsVisible="{Binding IsSound}">
+            <TextBlock Classes="display" FontSize="44" Text="Mic and headphones"/>
+            <Border Classes="card" Padding="22">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="semi" FontSize="20" Text="Your mic"/>
+                  <PathIcon Grid.Column="1" Data="{StaticResource IconCheck}" Width="20" Height="20" Foreground="{StaticResource Mint}" IsVisible="{Binding MicPassed}"/>
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto">
+                  <ComboBox Classes="form" ItemsSource="{Binding Mics}" SelectedItem="{Binding SelectedMic}" PlaceholderText="No microphone found"
+                            AutomationProperties.Name="Microphone"/>
+                  <Button Grid.Column="1" Classes="md" Margin="10,0,0,0" Content="Look again" Command="{Binding LookForMicsCommand}"/>
+                </Grid>
+                <ProgressBar Minimum="0" Maximum="1" Value="{Binding Level}" Height="20" CornerRadius="6"
+                             Foreground="{Binding MicBrush}" Background="{StaticResource Stage}"/>
+                <TextBlock FontSize="15" Text="{Binding MicText}" TextWrapping="Wrap"/>
+                <Button Classes="md" Content="Open Windows' microphone settings" HorizontalAlignment="Left" Command="{Binding MicPrivacyCommand}" IsVisible="{Binding MicBlocked}"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="card" Padding="22">
+              <StackPanel Spacing="12">
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Classes="semi" FontSize="20" Text="Your headphones"/>
+                  <PathIcon Grid.Column="1" Data="{StaticResource IconCheck}" Width="20" Height="20" Foreground="{StaticResource Mint}" IsVisible="{Binding HeardSound}"/>
+                </Grid>
+                <TextBlock Classes="mist" FontSize="15" TextWrapping="Wrap" Text="Wear headphones when you record, so the band doesn't leak into your mic. Play a sound and check you hear it in them."/>
+                <WrapPanel>
+                  <Button Classes="lg deep" Margin="0,0,10,0" Padding="18,0" Command="{Binding PlaySoundCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <PathIcon Data="{StaticResource IconPlay}"/>
+                      <TextBlock Text="Play a sound" FontSize="15"/>
+                    </StackPanel>
+                  </Button>
+                  <Button Classes="lg" Margin="0,0,10,0" Content="I hear it" Command="{Binding HeardItCommand}" IsVisible="{Binding PlayedSound}"/>
+                  <Button Classes="lg" Content="I don't: open sound settings" Command="{Binding SoundSettingsCommand}" IsVisible="{Binding PlayedSound}"/>
+                </WrapPanel>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- Ask Booth -->
+          <StackPanel Spacing="18" IsVisible="{Binding IsAsk}">
+            <TextBlock Classes="display" FontSize="44" Text="Ask Booth"/>
+            <TextBlock Classes="mist" FontSize="17" TextWrapping="Wrap" Text="Type what you want, like “drums lighter in verse 2”, and an AI makes the change. Where should that AI run?"/>
+            <WrapPanel>
+              <Button Classes="lg" Classes.on="{Binding AskLocal}" Margin="0,0,10,10" Content="On this PC, free and private" FontSize="15" Command="{Binding PickAskCommand}" CommandParameter="local"/>
+              <Button Classes="lg" Classes.on="{Binding AskCloud}" Margin="0,0,10,10" Content="In the cloud, with my own key" FontSize="15" Command="{Binding PickAskCommand}" CommandParameter="cloud"/>
+              <Button Classes="lg" Classes.on="{Binding AskLater}" Margin="0,0,0,10" Content="Later" FontSize="15" Command="{Binding PickAskCommand}" CommandParameter="later"/>
+            </WrapPanel>
+
+            <Border Classes="card" Padding="22" IsVisible="{Binding AskLocal}">
+              <StackPanel Spacing="12">
+                <StackPanel Spacing="8" IsVisible="{Binding Main.LocalModels.Count}">
+                  <TextBlock Classes="semi" FontSize="18" Text="Already on this PC"/>
+                  <ComboBox Classes="form" ItemsSource="{Binding Main.LocalModels}" SelectedItem="{Binding Main.SettingsLocalModel}" AutomationProperties.Name="Model on this PC">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="ag:LocalModel"><TextBlock Text="{Binding Label}"/></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </StackPanel>
+                <TextBlock Classes="semi" FontSize="18" Text="Recommended for this computer"/>
+                <TextBlock Classes="haze" FontSize="13" Text="{Binding Main.MachineText}" TextWrapping="Wrap"/>
+                <Grid ColumnDefinitions="*,Auto">
+                  <ComboBox Classes="form" ItemsSource="{Binding Main.Offers}" SelectedItem="{Binding Main.SelectedOffer}" AutomationProperties.Name="Model to download">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="ag:ModelOffer">
+                        <TextBlock Text="{Binding Label}" Opacity="{Binding Fits, Converter={x:Static app:Converters.FitsOpacity}}"/>
+                      </DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                  <Panel Grid.Column="1" Margin="10,0,0,0">
+                    <Button Classes="md on" Content="{Binding Main.DownloadButtonLabel}" Command="{Binding DownloadModelCommand}" IsVisible="{Binding !Main.Downloading}"/>
+                    <Button Classes="md" Content="Stop" Command="{Binding Main.CancelDownloadCommand}" IsVisible="{Binding Main.Downloading}"/>
+                  </Panel>
+                </Grid>
+                <ProgressBar Minimum="0" Maximum="100" Value="{Binding Main.DownloadPercent}" IsIndeterminate="{Binding Main.DownloadIndeterminate}"
+                             IsVisible="{Binding Main.Downloading}" Height="6"/>
+                <TextBlock Classes="mist" FontSize="14" Text="{Binding Main.DownloadText}" TextWrapping="Wrap" IsVisible="{Binding Main.DownloadText, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <TextBlock Classes="haze" FontSize="13" Text="{Binding Main.LocalNote}" TextWrapping="Wrap"/>
+                <TextBlock Classes="haze" FontSize="13" Text="You can continue while it downloads." IsVisible="{Binding Main.Downloading}"/>
+              </StackPanel>
+            </Border>
+
+            <Border Classes="card" Padding="22" IsVisible="{Binding AskCloud}">
+              <StackPanel Spacing="12">
+                <ComboBox Classes="form" ItemsSource="{Binding Main.Providers}" SelectedItem="{Binding Main.SettingsProvider}" AutomationProperties.Name="AI provider">
+                  <ComboBox.ItemTemplate>
+                    <DataTemplate x:DataType="ag:LlmProvider"><TextBlock Text="{Binding Name}"/></DataTemplate>
+                  </ComboBox.ItemTemplate>
+                </ComboBox>
+                <TextBlock Classes="haze" FontSize="13" Text="{Binding Main.ProviderHelp}" TextWrapping="Wrap"/>
+                <TextBox Text="{Binding Main.SettingsBaseUrl}" Watermark="Base URL, e.g. https://my-server/v1" IsVisible="{Binding Main.ProviderIsCustom}"/>
+                <TextBox Text="{Binding Main.SettingsModel}" Watermark="Model name" IsVisible="{Binding Main.ProviderIsCustom}"/>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox Text="{Binding Main.SettingsApiKey}" PasswordChar="•" Watermark="{Binding Main.KeyWatermark}" IsVisible="{Binding Main.ProviderNeedsKey}"/>
+                  <Button Grid.Column="1" Classes="md" Margin="10,0,0,0" Content="Check it works" Command="{Binding Main.LoadModelsCommand}"/>
+                </Grid>
+                <TextBlock Classes="mist" FontSize="14" Text="{Binding Main.ModelsNote}" TextWrapping="Wrap" IsVisible="{Binding Main.ModelsNote, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+                <TextBlock Classes="haze" FontSize="13" TextWrapping="Wrap"
+                           Text="The provider charges you for what you use. Your key is encrypted for your Windows account and only sent to them. Asks go with the song's title, key, chords, levels and lyrics; your recordings stay on this PC."/>
+              </StackPanel>
+            </Border>
+
+            <TextBlock Classes="haze" FontSize="15" TextWrapping="Wrap" IsVisible="{Binding AskLater}"
+                       Text="Recording, the guided steps and the one-tap changes all work without it."/>
+          </StackPanel>
+
+          <!-- Ready -->
+          <StackPanel Spacing="14" IsVisible="{Binding IsReady}">
+            <TextBlock Classes="display" FontSize="44" Text="{Binding ReadyTitle}" Margin="0,0,0,6"/>
+            <ItemsControl ItemsSource="{Binding Results}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="app:SetupResult">
+                  <Border Classes="card" Padding="20,16" Margin="0,0,0,10">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <Panel Width="20" Margin="0,0,16,0" VerticalAlignment="Center">
+                        <PathIcon Data="{StaticResource IconCheck}" Width="18" Height="18" Foreground="{StaticResource Mint}" IsVisible="{Binding Ok}"/>
+                        <Ellipse Width="10" Height="10" Stroke="{StaticResource Haze}" StrokeThickness="2" IsVisible="{Binding !Ok}"/>
+                      </Panel>
+                      <StackPanel Grid.Column="1" Spacing="3">
+                        <TextBlock Classes="semi" FontSize="17" Text="{Binding Title}" TextWrapping="Wrap"/>
+                        <TextBlock Classes="mist" FontSize="14" Text="{Binding Text}" TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <Button Grid.Column="2" Classes="md" Margin="16,0,0,0" Content="Set up" IsVisible="{Binding !Ok}"
+                              Command="{Binding $parent[UserControl].((app:SetupViewModel)DataContext).VisitCommand}" CommandParameter="{Binding}"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Panel>
+      </ScrollViewer>
+    </DockPanel>
+  </Grid>
+</UserControl>

@@ -43,7 +43,7 @@ public sealed class JamAudio : IDisposable
 
         Directory.CreateDirectory(Path.GetDirectoryName(vocalFile)!);
         VocalFile = vocalFile;
-        input = new WaveInEvent { WaveFormat = new WaveFormat(MicRate, 16, 1), BufferMilliseconds = 20 };
+        input = new WaveInEvent { DeviceNumber = AudioIO.MicDevice, WaveFormat = new WaveFormat(MicRate, 16, 1), BufferMilliseconds = 20 };
         writer = new WaveFileWriter(vocalFile, input.WaveFormat);
         filled = 0;
         input.DataAvailable += OnMic;
