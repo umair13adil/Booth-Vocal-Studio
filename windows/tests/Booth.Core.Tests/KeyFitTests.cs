@@ -209,6 +209,46 @@ public class KeyFitTests : IDisposable
         Assert.Null(s.CurrentTake!.Key);
     }
 
+    static bool ClickPlays(SongMix m) => m.Lanes.Any(l => l.Role == LaneRole.Click && !l.Muted);
+
+    [Fact]
+    public async Task AFailedMoveLeavesTheSongInTheDawNotTheGuide()
+    {
+        var (p, s, _) = await NewSong();
+        Sung(p, s);
+        await p.BuildBandAsync(s);
+        var e = new FailingEngine();
+        await Assert.ThrowsAsync<IOException>(() => new Producer(e, root).SetKeyAsync(s, new MusicalKey(9, true)));
+        Assert.Equal(DMinor, e.LastMix!.Arrangement.Key);
+        Assert.NotNull(e.LastMix.VocalFile);
+        Assert.False(ClickPlays(e.LastMix));
+    }
+
+    [Fact]
+    public async Task AFailedMoveBeforeAnyBandLeavesTheOldGuideInTheDaw()
+    {
+        var (_, s, _) = await NewSong();
+        var e = new FailingEngine();
+        await Assert.ThrowsAsync<IOException>(() => new Producer(e, root).SetKeyAsync(s, new MusicalKey(9, true)));
+        Assert.Equal(DMinor, e.LastMix!.Arrangement.Key);
+        Assert.True(ClickPlays(e.LastMix));
+    }
+
+    [Fact]
+    public async Task ThereAndBackLeavesTheSongInTheDawNotTheGuide()
+    {
+        var (p, s, e) = await NewSong();
+        Sung(p, s);
+        await p.BuildBandAsync(s);
+        await p.SetKeyAsync(s, new MusicalKey(9, true));
+        Assert.Null(e.LastMix!.VocalFile);   // sung in the old key
+        Assert.False(ClickPlays(e.LastMix));
+        await p.SetKeyAsync(s, DMinor);
+        Assert.Equal(DMinor, e.LastMix!.Arrangement.Key);
+        Assert.NotNull(e.LastMix.VocalFile);
+        Assert.False(ClickPlays(e.LastMix));
+    }
+
     [Fact]
     public async Task AnOldTakeDoesNotFitTheNewKeyUntilSungAgain()
     {
@@ -272,6 +312,7 @@ public class KeyFitTests : IDisposable
     sealed class FailingEngine : IStudioEngine
     {
         readonly FakeEngine inner = new();
+        public SongMix? LastMix => inner.LastMix;
         public string Id => inner.Id;
         public string DisplayName => inner.DisplayName;
         public EngineFeatures Features => inner.Features;
