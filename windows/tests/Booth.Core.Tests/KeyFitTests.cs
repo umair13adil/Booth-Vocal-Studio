@@ -209,6 +209,57 @@ public class KeyFitTests : IDisposable
         Assert.Null(s.CurrentTake!.Key);
     }
 
+    [Fact]
+    public async Task TheGuideIsMadeAgainOnlyWhenTheSongMovedOn()
+    {
+        var (p, s, e) = await NewSong();
+        Sung(p, s);
+        await p.BuildBandAsync(s);
+        Assert.False(p.GuideOutOfDate(s));
+        // Sounds and levels don't make the singer wait.
+        p.SetLevel(s, LaneRole.Keys, -9);
+        s.Arrangement = s.Arrangement with { Swing = 0.1, Fills = 0.9 };
+        Assert.False(p.GuideOutOfDate(s));
+
+        var first = s.Arrangement;
+        s.Arrangement = first with { ProgressionVariant = 1 };
+        Assert.True(p.GuideOutOfDate(s));
+        s.Arrangement = first;   // back to the version the guide was made from
+        Assert.False(p.GuideOutOfDate(s));
+
+        s.Arrangement = first with { ProgressionVariant = 1 };
+        Library.Save(s);
+        Assert.True(p.GuideOutOfDate(Library.Load(root)[0]));   // still known when the song is opened again
+        var renders = e.Renders;
+        await p.FreshGuideAsync(s);
+        await p.FreshGuideAsync(s);
+        Assert.Equal(renders + 1, e.Renders);
+        Assert.False(p.GuideOutOfDate(Library.Load(root)[0]));
+        Assert.NotNull(e.LastMix!.VocalFile);   // the DAW has the song again, not the guide
+        Assert.False(ClickPlays(e.LastMix));
+
+        // A key change makes the guide itself, so there is nothing left to do.
+        await p.SetKeyAsync(s, new MusicalKey(9, true));
+        Assert.False(p.GuideOutOfDate(s));
+        s.GuideMade = null;   // a song from before Booth kept track
+        Assert.False(p.GuideOutOfDate(s));
+    }
+
+    [Fact]
+    public async Task ARefusedGuideRenderIsTriedAgainNextTime()
+    {
+        var (p, s, _) = await NewSong();
+        Sung(p, s);
+        await p.BuildBandAsync(s);
+        s.Arrangement = s.Arrangement with { ProgressionVariant = 1 };
+        var e = new FailingEngine();
+        var closed = new Producer(e, root);
+        await Assert.ThrowsAsync<IOException>(() => closed.FreshGuideAsync(s));
+        Assert.True(closed.GuideOutOfDate(s));
+        Assert.NotNull(e.LastMix!.VocalFile);
+        Assert.False(ClickPlays(e.LastMix));
+    }
+
     static bool ClickPlays(SongMix m) => m.Lanes.Any(l => l.Role == LaneRole.Click && !l.Muted);
 
     [Fact]
