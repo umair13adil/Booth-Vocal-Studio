@@ -56,17 +56,21 @@ including edits you just made there. The playhead follows FL.
 Set up once:
 
 1. Install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) and add two ports named exactly
-   `Booth` and `Booth Reply`.
+   `Booth` and `Booth Reply`. Turn on loopMIDI's Autostart: the ports must exist before FL Studio starts.
 2. Copy the folder `windows\scripts\fl-studio\BoothTransport` into
    `Documents\Image-Line\FL Studio\Settings\Hardware\` and restart FL Studio.
 3. In FL Studio, **Options > MIDI Settings**: under Input pick `Booth`, enable it, set Controller type to
    **Booth Transport (user)** and give it a port number no other device uses. Under Output pick `Booth Reply` and give
-   it the **same** port number.
+   it the **same** port number. Don't enable `Booth Reply` as an input or `Booth` as an output.
 
 Booth plays its own render instead (and says why) when FL has another project open, when the script doesn't answer, or
 when Booth changed the song after FL opened it. This only controls playback: Booth still can't change a project that is
 open in FL, and FL must still be closed while Booth renders. Booth's volume slider doesn't change FL's volume, and
 comparing versions always plays Booth's renders.
+
+Booth writes the whole project again whenever you change the song in Booth, so edits you saved in FL are replaced. To
+keep them, save the project under another name in FL.
+
 Turn it off or rename the ports with `FlLivePlay`, `FlMidiPort` and `FlMidiReplyPort` in `settings.json`.
 
 The project writer is a C# port of the format work in
