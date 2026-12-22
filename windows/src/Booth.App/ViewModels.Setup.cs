@@ -221,9 +221,7 @@ public sealed partial class SetupViewModel : ObservableObject
     partial void OnSelectedMicChanged(string? value)
     {
         if (fillingMics || value is null) return;
-        AudioIO.PreferredMic = Main.Settings.Mic = value;
-        Main.Settings.Save();
-        Main.MicPicked();
+        Main.MicPicker.Pick(value);
         ListenAgain();
     }
 
@@ -351,8 +349,6 @@ public sealed partial class MainViewModel
         ConfigureEngine();
         await CheckEngineAsync();
     }
-
-    internal void MicPicked() => OnPropertyChanged(nameof(MicLine));
 
     internal void PrepareAskForm() => LoadSettingsForm();
 

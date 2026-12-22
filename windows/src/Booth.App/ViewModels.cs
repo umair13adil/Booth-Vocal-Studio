@@ -310,7 +310,8 @@ public sealed partial class MainViewModel : ObservableObject
     public MusicalKey[] Keys { get; } = MusicalKey.All.ToArray();
     public OneTap[] OneTaps { get; } = Enum.GetValues<OneTap>();
     public PitchBuffer Pitch => Audio.Pitch;
-    public string MicLine => $"Headphones on · {AudioIO.MicName}";
+    /// The mic button on the screens where Booth listens.
+    public MicPickerViewModel MicPicker { get; }
 
     public MainViewModel()
     {
@@ -342,6 +343,7 @@ public sealed partial class MainViewModel : ObservableObject
         Audio.Volume = (float)(Settings.Volume / 100);
         _ = CheckEngineAsync();
         AudioIO.PreferredMic = Settings.Mic;
+        MicPicker = new MicPickerViewModel(this);
         Setup = new SetupViewModel(this);
     }
 

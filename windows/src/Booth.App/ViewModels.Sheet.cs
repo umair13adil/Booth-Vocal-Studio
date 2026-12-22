@@ -141,6 +141,14 @@ public sealed partial class MainViewModel
         RaiseSoundCheck();
     }
 
+    /// Another mic: what the sound check heard from the last one doesn't count.
+    internal void MicSwitched()
+    {
+        goodMicFrames = loudFrames = 0;
+        MicLevel = 0;
+        RaiseSoundCheck();
+    }
+
     void OnMicLevel(float peak)
     {
         MicLevel = peak;

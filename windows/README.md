@@ -38,6 +38,14 @@ at the same page. Singers who already use Booth don't get it after an update; **
 
 ![Setup assistant: mic and headphones](../docs/screenshots/windows-setup.png)
 
+## Switching mics
+
+The mic button at the top of every screen where Booth listens (Record, the sound check, the guided take, Jam) shows
+which mic it hears and switches it: the list has a live level, picks up mics plugged in since, and the choice is kept
+for next time. It's locked during a take or a jam.
+
+![The mic list on the Record screen](../docs/screenshots/windows-mic.png)
+
 ## How Booth drives FL Studio
 
 FL Studio's Python API only runs inside FL as MIDI-controller or piano-roll scripts. It can't add instruments,

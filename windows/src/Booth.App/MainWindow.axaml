@@ -44,13 +44,20 @@
 
           <!-- Record: which mic -->
           <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="14" IsVisible="{Binding IsRecord}">
-            <TextBlock Classes="mist" FontSize="14" Text="{Binding MicLine}" VerticalAlignment="Center"/>
+            <TextBlock Classes="mist" FontSize="14" Text="Headphones on" VerticalAlignment="Center"/>
+            <v:MicButton DataContext="{Binding MicPicker}"/>
             <Button Classes="md" Content="Sound check" Command="{Binding OpenSoundCheckCommand}" IsVisible="{Binding SongHasSheet}"/>
           </StackPanel>
-          <Button Grid.Column="4" Classes="md" Content="Skip to recording" Command="{Binding SkipSoundCheckCommand}" IsVisible="{Binding IsSoundCheck}"/>
+          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="14" IsVisible="{Binding IsSoundCheck}">
+            <v:MicButton DataContext="{Binding MicPicker}"/>
+            <Button Classes="md" Content="Skip to recording" Command="{Binding SkipSoundCheckCommand}"/>
+          </StackPanel>
 
           <!-- Guide: back to the studio (a finished song being redone), open in the DAW -->
           <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsGuide}">
+            <Panel IsVisible="{Binding GuideCapture}">
+              <v:MicButton DataContext="{Binding MicPicker}" IsVisible="{Binding $parent[Window].((app:MainViewModel)DataContext).GuideRecords}"/>
+            </Panel>
             <Button Classes="lg" Command="{Binding BackToStudioCommand}" IsVisible="{Binding GuideDone}" IsEnabled="{Binding !IsBusy}"
                     ToolTip.Tip="Back to the finished song. Steps you redid show up when you render the whole song again.">
               <StackPanel Orientation="Horizontal" Spacing="8">
