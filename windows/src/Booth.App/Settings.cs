@@ -15,6 +15,10 @@ public sealed class Settings
     public int ArdourPort { get; set; } = 4820;
     public string LibraryRoot { get; set; } = Library.DefaultRoot;
     public bool RenderPreviews { get; set; } = true;
+    /// Play the song in FL Studio itself when it is open there. Does nothing until both MIDI ports exist (see README).
+    public bool FlLivePlay { get; set; } = true;
+    public string FlMidiPort { get; set; } = "Booth";
+    public string FlMidiReplyPort { get; set; } = "Booth Reply";
 
     /// Ask Booth runs on "cloud" (a provider below) or "local" (a model on this PC, found by LocalAI).
     public string AiMode { get; set; } = "cloud";

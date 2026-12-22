@@ -152,6 +152,22 @@ public class FlStudioEngineTests : IDisposable
     };
 
     [Fact]
+    public async Task KnowsWhenAnOpenFlHasTheOldProject()
+    {
+        var a = Arrangement.For(Genre.Lofi, new MusicalKey(9, true), 85);
+        var song = new Song { Title = "Rainy", SessionName = "Rainy", Folder = dir, Arrangement = a, Vocal = VocalSound.Preset("Clean") };
+        var engine = Engine();
+        engine.Install.RunningPids = () => [];
+        await engine.SyncAsync(song, Mix(a), new StepLog());
+        engine.Install.RunningPids = () => [7];   // opened after Booth wrote the project
+        Assert.False(engine.OpenFlIsBehind(song));
+        await engine.SyncAsync(song, Mix(a), new StepLog());
+        Assert.True(engine.OpenFlIsBehind(song));
+        engine.Install.RunningPids = () => [8];   // closed and opened again
+        Assert.False(engine.OpenFlIsBehind(song));
+    }
+
+    [Fact]
     public void LofiSongUsesChilloutInstrumentsAndFpc()
     {
         var a = Arrangement.For(Genre.Lofi, new MusicalKey(9, true), 85);

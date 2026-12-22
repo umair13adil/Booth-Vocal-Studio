@@ -129,9 +129,18 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudio
         Directory.CreateDirectory(ProjectFolder(song));
         var file = ProjectFile(song);
         project.Save(file);
+        behind[file] = install.RunningPids();
         log.Step("flp_write", $"{Path.GetFileName(file)} · {mix.Lanes.Count(l => !l.Muted)} parts · {mix.Arrangement.ExactBpm:0.##} BPM");
         return Task.FromResult(file);
     }
+
+    /// Project file → the FL Studios that were already open when Booth last wrote it.
+    /// Static, because saving Booth's settings makes a new engine.
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, IReadOnlyList<int>> behind = new(StringComparer.OrdinalIgnoreCase);
+
+    /// Booth rewrote this song's project while FL Studio was open, and hasn't opened it there since.
+    public bool OpenFlIsBehind(Song song) =>
+        behind.TryGetValue(ProjectFile(song), out var pids) && pids.Intersect(install.RunningPids()).Any();
 
     public async Task<string> RenderAsync(Song song, string outputWav, IStepLog log, CancellationToken ct = default)
     {
@@ -211,6 +220,7 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudio
         var file = ProjectFile(song);
         if (!File.Exists(file)) throw new FileNotFoundException("Build the song first", file);
         install.Open(file);
+        behind.TryRemove(file, out _);
         return Task.CompletedTask;
     }
 
