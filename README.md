@@ -15,6 +15,13 @@
 </p>
 
 <p align="center">
+  <a href="#seven-ways-to-start">Ways to start</a> · <a href="#before-you-sing">Before you sing</a> ·
+  <a href="#your-production-team">Production team</a> · <a href="#the-studio">Studio</a> ·
+  <a href="#ask-booth-on-your-computer-or-in-the-cloud">Ask Booth</a> · <a href="#where-booth-runs-and-where-its-going">Mac and Windows</a> ·
+  <a href="#screens">Screens</a> · <a href="#build-from-source">Build</a>
+</p>
+
+<p align="center">
   <img src="docs/screenshots/studio.png" alt="Booth studio screen" width="900">
 </p>
 
@@ -41,11 +48,13 @@ way a good session band does: they listen to you first, then play around you.
 | 🎛️ **A real DAW underneath, nothing locked in** | Every song is an ordinary [Ardour](https://ardour.org) session or **FL Studio** `.flp` project. **Open in Ardour** or **Open in FL Studio** shows the exact same project, every track and part editable, ready for you or a producer to take further. |
 | 🧑‍🎤 **A production team, in singer words** | Five roles guide you one step at a time and talk like musicians, not manuals: "a bit warmer", "lift the chorus", "vocal up front". Every option has a **Preview** rendered with *your own take*, so you choose with your ears. |
 | 🔒 **Private by design** | **Ask Booth** can run on a free AI model on your own computer. Booth reads your machine, recommends a model that fits, downloads and starts it for you, and shows a 🔒 line proving every ask stays on `127.0.0.1`. Prefer the cloud? Switch to Claude (and on Windows, OpenAI, Gemini and more) any time. |
-| 📝 **From idea to song, any way it arrives** | Hum it, sing it raw, sing over a backing track, bring a vocal you already have, paste a song sheet from Gemini, ChatGPT or Claude, or jam it live. Six ways in, one finished track out. |
-| 🎯 **In your key** (Windows) | **Fit to my voice** learns your range once, hears the tune, points out the notes that sit too high or low, and moves the band to a key you can sing. |
+| 📝 **From idea to song, any way it arrives** | Hum it, sing it raw, sing over a backing track, bring a vocal you already have, paste a song sheet from Gemini, ChatGPT or Claude, or jam it live. Seven ways in, one finished track out. |
+| 🎯 **Shaped around you** 🪟 | Booth finds a key that suits your range, writes words that fit the tune you hummed, stacks harmonies made from your own voice, and remembers how you like to work. |
 | 🕰️ **Fearless experimenting** | Every change is a new version with real audio. Compare v3 with v1, undo anything, and never lose the take you loved. |
 
-## Six ways to start
+🪟 marks what is on Windows only for now. Everything else is on both Mac and Windows.
+
+## Seven ways to start
 
 <p align="center"><img src="docs/screenshots/start-modes.png" alt="Ways to start a song in Booth" width="820"></p>
 
@@ -55,9 +64,24 @@ way a good session band does: they listen to you first, then play around you.
 | **Sing it raw** | No click, no chords. Just sing. Booth's team then finds the tempo and key in your take and builds the song around it, step by step. |
 | **Sing over a song** | Bring a backing track and test your vocals against it. Booth lines everything up and mixes you in. |
 | **Use a vocal I have** | Drop in a vocal you recorded anywhere, even on your phone. Booth cleans it up and produces it. |
-| **Three ideas for my vocal** (Windows) | Bring a vocal and say what you want, or let Booth decide. Booth makes three different songs around it to compare, and you keep one. |
+| **Three ideas for my vocal** 🪟 | Bring or sing a vocal, pick a mood, style and genre or let Booth decide, and compare three different productions of it: the closest match, a different feel and a surprise. Adds jazz, funk, rock and house to the five genres below. Keep one and it becomes your song. |
 | **From a song sheet** | Paste a sheet with key, tempo, groove, sections and one chord per bar. Booth shows what it read, builds a band that follows every cue, runs a sound check and takes you straight into recording, with the lyric to sing now and the next one shown bar by bar. |
 | **Jam live** | Sing freely and Booth's band follows you in real time. Tap **Hold**, **Build** or **Drop** to steer it, then **Keep this jam** to turn your best bars into a song. |
+
+## Before you sing
+
+Booth helps with the part most studios skip: getting the song ready for *your* voice. 🪟 All of this is on Windows only for now.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/screenshots/windows-fit.png" alt="Fit to my voice"><br><b>Fit to my voice.</b> Booth learns your range once, hears the tune, points out the notes that sit too high or low, and moves the band to a key you can sing.</td>
+    <td width="50%"><img src="docs/screenshots/windows-lyrics.png" alt="Help me write"><br><b>Help me write.</b> Hum a tune on "da da da". Booth counts the syllables in every line and writes three ideas that fit, in English, or in Urdu or Hindi in Roman letters. The humming never leaves your PC. (Sample words.)</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/windows-booth-screen.png" alt="The vocal booth"><br><b>Vocal booth sheet.</b> Booth marks where to breathe, hold, push and sing softly. In the booth the words fill the screen and light up with the beat while you record, and a take log tracks which take has the good lines.</td>
+    <td><img src="docs/screenshots/windows-my-lyrics.png" alt="Your lyrics"><br><b>Your lyrics.</b> Save words once and sing them in any song. Each song and take keeps the words it was sung with until you ask for the new ones.</td>
+  </tr>
+</table>
 
 ## Your production team
 
@@ -69,7 +93,7 @@ previews render only a few bars, and the whole song is rendered once, when you f
 | Step | Role | What it does |
 |---|---|---|
 | Clean up the take | Audio specialist | Keep it raw, even out the level, or filter out rumble. |
-| Your vocal sound | Mix engineer | Six vocal sounds, or shape it yourself: tone, smoothness, echo and space. On Windows, also gentle tuning and harmonies made from your own voice. |
+| Your vocal sound | Mix engineer | Six vocal sounds, or shape it yourself: tone, smoothness, echo and space. |
 | Find the tempo | Music producer | Listens to your phrasing, offers the likely tempos and slides your take onto the beat. Or keep it free-time. |
 | Chords for your melody | Music composer | Detects your key and picks chords bar by bar from the notes you sang: *follows your melody*, *simple and open*, *richer with 7ths*. |
 | Build the band | Music producer | Just keys, a band in one of five genres (lo-fi, acoustic, R&B, pop ballad, Afrobeats), or a full band with strings. |
@@ -83,17 +107,13 @@ Once there's a band, the Studio is where the song gets finished:
 * **One-tap changes:** *More upbeat*, *Chorus lift*, *Add strings*, *Warmer*, and more. Each makes a new version.
 * **Pick your sounds:** drum kits, patterns, swing and fills; instruments for every lane; a vocal effects chain with
   an *Advanced* drawer one click deeper when you want it.
-* **Help me write** (Windows for now): hum a tune on "da da da" and Booth counts the syllables of every line, then
-  writes three ideas that fit it, in English, or in Urdu or Hindi in Roman letters. Change any word and Booth keeps counting.
-  The humming is measured on your PC and never sent anywhere.
-* **Your lyrics, apart from your songs** (Windows for now): save words once and sing them in any song. Each song and take
-  keeps the words it was sung with until you ask for the new ones.
-* **Vocal booth sheet** (Windows for now): put in your lyrics and Booth marks where to breathe, hold, push and sing softly,
-  with a cue for every part. Then go into the booth: the words fill the screen and light up with the beat while you record.
-  A take log keeps track of which take has the good lines.
+* **Tuning and harmonies** 🪟**:** tune your take from *Natural*, which keeps your vibrato and slides, to *Tight*, and add
+  doubles or harmonies above and below, all made from your own voice. No plugins, and your recording is never changed.
 * **Ask Booth:** say what you want in plain words ("make the drums lighter in the verse") and Booth does it, then
   tells you what it changed like a session musician would.
 * **A player built for singers:** play, loop a part, jump between verse and chorus, and a clickable map of the song.
+* **Play live from FL Studio** 🪟**:** with the song open in FL Studio, Booth's player can drive FL itself, so you hear edits
+  you just made there. Optional, with a [one-time setup](windows/README.md#play-live-from-an-open-fl-studio).
 * **Master & export:** one tap to a finished, normalized WAV and M4A.
 
 ## Ask Booth: on your computer or in the cloud
@@ -110,11 +130,17 @@ leaves your machine, and Booth checks that on every call. Everything else in Boo
 Ask Booth is careful with cloud spending too: simple asks are handled locally for free, there's a monthly token
 budget, and Booth asks before anything expensive.
 
-## Booth remembers how you work
+## Easy from the first minute
 
-On Windows, Booth learns your usual genre, tempo, key, mood, drums and vocal sound from your past songs. New songs start
-that way, and its recommendations lean towards what you keep. It's worked out on your computer without AI, and you can
-see it, switch it off or erase it ([details](windows/README.md#what-booth-remembers)).
+🪟 Windows only for now:
+
+* **Setup assistant:** the first time Booth opens, it finds FL Studio, checks your mic and headphones, and helps you choose
+  where Ask Booth's AI runs. A **mic button** on every recording screen shows which mic Booth hears and switches it.
+* **Walkthroughs:** the first time you use a feature, a short animation shows how it works. Skip any of them, or turn them
+  all off.
+* **Booth remembers how you work:** your usual genre, tempo, key, mood, drums and vocal sound, learned from your past songs.
+  New songs start that way, and recommendations lean towards what you keep. It's worked out on your computer without AI, and
+  you can see it, switch it off or erase it ([details](windows/README.md#what-booth-remembers)).
 
 ## Where Booth runs, and where it's going
 
@@ -123,13 +149,23 @@ see it, switch it off or erase it ([details](windows/README.md#what-booth-rememb
 | **Ardour** | ✅ Mac app, driving an [Ardour fork](https://github.com/umair13adil/ardour) over MCP | ✅ Ardour engine over MCP |
 | **FL Studio** | planned | ✅ writes and renders real `.flp` projects ([details](windows/README.md)) |
 
+| Feature | macOS | Windows |
+|---|---|---|
+| Record, sing raw, sing over a song, use a vocal, song sheet, jam live | ✅ | ✅ |
+| Guided steps, Studio, versions, Ask Booth, mastering | ✅ | ✅ |
+| Three ideas, with jazz, funk, rock and house | not yet | ✅ |
+| Fit to my voice, tuning and harmonies | not yet | ✅ |
+| Help me write, your lyrics, vocal booth sheet | not yet | ✅ |
+| Setup assistant, mic button, walkthroughs, Booth remembers | not yet | ✅ |
+| Redo any guided step, delete songs | not yet | ✅ |
+
 **Coming up**
 
 * 🍎 **Mac App Store**: Booth is coming to the Mac App Store soon, for a one-click install.
 * 📱 **iPhone and iPad**: a Booth app for iOS is planned, so you can catch an idea the moment you hear it.
 * 🎚️ **More DAWs**: Reaper first, then Ableton Live and Bitwig. Booth talks to each DAW through one engine
   interface, so a new DAW doesn't change the app.
-* FL Studio on the Mac, and Linux.
+* The Windows-only features above on the Mac, FL Studio on the Mac, and Linux.
 
 ## Screens
 
@@ -150,9 +186,18 @@ see it, switch it off or erase it ([details](windows/README.md#what-booth-rememb
     <td><img src="docs/screenshots/drums.png" alt="Drum sound picker"><br><b>Drum sound.</b> Four kits plus pattern, swing, feel and fills.</td>
     <td><img src="docs/screenshots/windows-studio.png" alt="Booth for Windows"><br><b>Booth for Windows.</b> The same app, driving FL Studio.</td>
   </tr>
+  <tr>
+    <td><img src="docs/screenshots/windows-ideas.png" alt="Three ideas for my vocal"><br><b>Three ideas for my vocal.</b> 🪟 The same part of your song, three ways, equally loud.</td>
+    <td><img src="docs/screenshots/windows-vocal.png" alt="Tuning and harmonies"><br><b>Tuning and harmonies.</b> 🪟 Made from your own take.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/windows-memory-start.png" alt="A new song set up the way you usually work"><br><b>Booth remembers.</b> 🪟 A new song, set up the way you usually work.</td>
+    <td><img src="docs/screenshots/windows-setup.png" alt="Setup assistant"><br><b>Setup assistant.</b> 🪟 Mic and headphones checked before the first take.</td>
+  </tr>
 </table>
 
-All screenshots are of the real app driving a real DAW engine.
+The Mac screenshots show the app driving a real Ardour. The Windows ones show the real app with sample songs, without FL
+Studio attached. More in [windows/README.md](windows/README.md#screens).
 
 ## Song names
 
@@ -181,6 +226,8 @@ changes it again.
 * **Jam band** runs inside Booth for low latency (AVAudioEngine on Mac, WASAPI on Windows) and hands kept bars to the
   DAW as MIDI plus your vocal.
 * **Booth Drums** is a small synthesized drum instrument (Ardour Lua DSP) with four kits.
+* **Voice tools** 🪟 (range, syllable counting, tuning, harmonies) and the rules behind *Three ideas* and *Booth remembers*
+  run on your PC without AI.
 * **Versions** are DAW snapshots plus a rendered preview, so *Compare* plays real audio and *Undo* is real.
 
 ## Build from source
@@ -209,7 +256,11 @@ self-contained `Booth.exe`.
 
 ## Current limits
 
-* Pitch correction needs the free x42 Autotune plugin; Booth shows your pitch but doesn't correct it yet.
+* The newest Windows features (three ideas, fit to my voice, tuning and harmonies, lyrics tools, setup, walkthroughs, Booth
+  remembers, live playback from FL Studio) pass automated tests but are still being tried out with real singers, microphones
+  and FL Studio. Expect rough edges.
+* On the Mac, Booth shows your pitch but doesn't correct it yet; pitch correction there will need the free x42 Autotune plugin.
+* Tuning and harmonies need one voice at a time, and aren't in the guided steps yet; add them in the Studio afterwards.
 * The tempo finder assumes a steady tempo in 4/4. Rubato takes get the closest steady tempo, or stay free-time.
 * Chords stay in the detected key (no borrowed or secondary chords yet).
 * On FL Studio, Booth sets levels through note velocity; mixer and effect control are on the way.

@@ -1,21 +1,31 @@
 # Booth for Windows
 
-The Windows variant of Booth: the same singer-first app, with the same screens and look as the Mac app, driving
-**FL Studio** (or Ardour). Booth works today with 2 DAWs (Ardour and FL Studio) on 2 platforms (macOS and Windows);
-more DAWs are planned.
-.NET 8, [Avalonia](https://avaloniaui.net) for the UI, NAudio for the microphone and playback.
+The Windows variant of Booth: the same singer-first app, with the same look as the Mac app, driving **FL Studio** (or
+Ardour). .NET 8, [Avalonia](https://avaloniaui.net) for the UI, NAudio for the microphone and playback. For what Booth is
+and why, start with the [main README](../README.md).
 
-Everything from the Mac app is here: the four ways to start (record to Booth's chords, sing it raw, sing over a song,
-use a vocal you have), the guided eight-step flow with Booth's five roles, a Preview on every option and the
-checklist of what the track needs; the Record screen with bar counter, song sections, live pitch lane, lyrics and
-takes; the Studio with versions, compare, the lane timeline, one-tap changes, Ask Booth and mastering; and the drum,
-instrument and vocal-sound pickers.
+Everything from the Mac app is here: recording to Booth's chords, singing raw, singing over a song, bringing a vocal, song
+sheets and live jamming; the guided flow with Booth's five roles; the Studio with versions, one-tap changes, Ask Booth and
+mastering. These are on Windows only for now:
+
+| | |
+|---|---|
+| **Getting going** | [Setup assistant](#first-run) · [mic button](#switching-mics) · [walkthroughs](#walkthroughs) · [What Booth remembers](#what-booth-remembers) |
+| **Before you record** | [Fit to my voice](#fit-to-my-voice) · [Help me write](#help-me-write-words-for-a-hummed-tune) · [Your lyrics](#your-lyrics-a-list-of-their-own) · [Vocal booth sheet](#vocal-booth-sheet-words-that-move-with-the-beat) |
+| **Producing** | [Three ideas for my vocal](#three-ideas-for-my-vocal) · [Tuning and harmonies](#tuning-and-harmonies) · redo any guided step · delete songs |
+| **FL Studio** | [How Booth drives it](#how-booth-drives-fl-studio) · [live playback](#play-live-from-an-open-fl-studio) · [what works and what doesn't](#what-works-with-fl-studio-and-what-doesnt) |
+| **Reference** | [Build](#build) · [Ask Booth providers](#ask-booth-with-any-ai-provider) · [song names](#song-names) · [settings](#settings) · [screens](#screens) |
+
+The features in the first three rows, and live playback, have automated tests but haven't all been tried yet with a real
+FL Studio, microphone and singer.
 
 ```
 windows/
-  src/Booth.Core      music, song model, engines (FL Studio, Ardour), vocal analyzer, guided flow,
-                      vocal chain, mastering, Ask Booth (Claude, OpenAI, Gemini, any OpenAI-compatible API)
-  src/Booth.App       the app (Start, Record, Guide, Studio; sound, vocal and settings sheets)
+  src/Booth.Core      music, song model, engines (FL Studio, Ardour), vocal analyzer, guided flow, vocal chain,
+                      tuning, lyrics, mastering, Ask Booth (local models, Claude, OpenAI, Gemini, any OpenAI-compatible API)
+  src/Booth.App       the app (Start, Record, Guide, Studio, Jam; sound, vocal and settings sheets)
+  scripts/fl-studio   the MIDI script for live playback from FL Studio
+  tools/Booth.FlProbe checks Booth's FL engine against the FL Studio on this PC
   tests/              arranger, .flp writer, FL Studio engine, guided flow, analyzer and audio tests
 ```
 
@@ -46,130 +56,39 @@ for next time. It's locked during a take or a jam.
 
 ![The mic list on the Record screen](../docs/screenshots/windows-mic.png)
 
-## How Booth drives FL Studio
+## Walkthroughs
 
-FL Studio's Python API only runs inside FL as MIDI-controller or piano-roll scripts. It can't add instruments,
-import audio, place playlist clips or render, and the community FL Studio MCP servers inherit those limits. So Booth
-goes around the open app:
+The first time you use a feature, Booth plays a short animated walkthrough of it: two or three moving pictures with a
+line or two each. **Skip** (or Esc) closes it and Booth carries on with what you clicked. Each one plays once.
+*Turn off all walkthroughs* stops them; **Settings → Walkthroughs** turns them back on and lets you watch any of them again.
+With Windows' animation effects turned off, the pictures are still and wait for you. They never open while you record.
 
-1. **Booth writes the `.flp` itself.** It starts from one of FL Studio's own templates for the genre
-   (Chillout for lo-fi, HipHop-Trap for R&B, ...), clears it, and writes one pattern per part (keys, bass, drums,
-   pad) plus playlist clips across the whole song. Instruments come from the template's own channels; when a template
-   lacks one, Booth copies that channel (plugin and settings) from another stock template. Drum kits come from an FPC
-   (General MIDI notes) or from single-hit Samplers.
-2. **Booth records and shapes your vocal.** It records the mic itself, runs its vocal chain (tone EQ, compressor,
-   tempo-synced echo, reverb: the same four macros as the Mac app) and puts the result in the project as a Sampler
-   channel on playlist track 1.
-3. **FL Studio renders it headless:** `FL64.exe /R /Ewav song.flp`. Booth plays the result as the version preview,
-   and *Master & export* masters the render in Booth (glue compression, tone, peaks at -1 dB).
-4. **Open in FL Studio** opens the same project with every channel, pattern and clip editable.
+![A walkthrough](../docs/screenshots/windows-walkthrough.gif)
 
-### Play live from an open FL Studio
+To add one for a new feature, add it to `Booth.Core/Tours/TourCatalog.cs` and name the button command or the view that
+opens the feature; the feature's own code doesn't change. `TourStage.cs` draws the pictures. What's been seen is in
+`%APPDATA%\Booth\tours.json`.
 
-Optional. Without it, Play in Booth always plays Booth's own render. With it, when the song is open in FL Studio,
-the studio's Play, Stop, seek, skip and part loop drive FL Studio in Song mode, so you hear the project as it is in FL,
-including edits you just made there. The playhead follows FL.
+## What Booth remembers
 
-Set up once:
+Booth learns how you work from the songs you've already made, so a new one starts closer to where you usually end up.
+It counts what your songs have in common; no AI is involved. A habit needs at least two songs that agree, and newer
+and finished songs count more.
 
-1. Install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) and add two ports named exactly
-   `Booth` and `Booth Reply`. Turn on loopMIDI's Autostart: the ports must exist before FL Studio starts.
-2. Copy the folder `windows\scripts\fl-studio\BoothTransport` into
-   `Documents\Image-Line\FL Studio\Settings\Hardware\` and restart FL Studio.
-3. In FL Studio, **Options > MIDI Settings**: under Input pick `Booth`, enable it, set Controller type to
-   **Booth Transport (user)** and give it a port number no other device uses. Under Output pick `Booth Reply` and give
-   it the **same** port number. Don't enable `Booth Reply` as an input or `Booth` as an output.
+* **New song:** genre, tempo, key, strings, drums, vocal sound, tuning and way of starting are filled in. Change any of
+  them, or press **Start fresh this time**.
+* **Recommendations:** the guided steps suggest what you kept before, marked **Your usual**, and **Do N steps my usual
+  way** does them in one go and stops before mastering. *Three ideas for my vocal* fills in your usual mood, ambience
+  and style, and ranks the closest idea by your habits as well as your voice. The third idea ignores them, so it can
+  still surprise you. *Fit to my voice* can start from the notes heard in your past takes.
+* **What Booth remembers** (from the start screen) lists every habit and the songs it came from, with a switch for each.
+  To leave out one song, right-click it in your list. **Forget everything** starts over.
 
-Booth plays its own render instead (and says why) when FL has another project open, when the script doesn't answer, or
-when Booth changed the song after FL opened it. This only controls playback: Booth still can't change a project that is
-open in FL, and FL must still be closed while Booth renders. Booth's volume slider doesn't change FL's volume, and
-comparing versions always plays Booth's renders.
+**Where it's kept:** the habits are worked out from your songs folder each time. `%APPDATA%\Booth\memory.json` holds only
+your switches, the songs to leave out, and measurements of your voice (range, tone, how steady). No audio, no lyrics.
 
-Booth writes the whole project again whenever you change the song in Booth, so edits you saved in FL are replaced. To
-keep them, save the project under another name in FL.
-
-Turn it off or rename the ports with `FlLivePlay`, `FlMidiPort` and `FlMidiReplyPort` in `settings.json`.
-
-The project writer is a C# port of the format work in
-[Project5pi MIDI for Claude](https://github.com/ProjectFlowmar/project5pi-midi-for-claude) (MIT), which documents the
-`.flp` event layout up to FL Studio 2026.
-
-### What works with FL Studio, and what doesn't
-
-| | FL Studio | Ardour (Mac app) |
-|---|---|---|
-| Build the band (keys, bass, drums, strings) from FL's stock instruments | yes | yes |
-| One-tap changes, versions, compare and go back | yes (each version is a saved `.flp` + preview) | yes |
-| Your vocal in the song | yes, recorded by Booth, placed as a Sampler clip | yes |
-| Vocal sound (tone, smooth, echo, space) | yes, processed in Booth before FL | ACE plugins in Ardour |
-| Tuning and harmonies in your own voice | yes, made in Booth before FL | not yet |
-| Lane levels and mutes | yes (levels move note velocity relative to the template's mix) | faders |
-| Drum kits | from FL templates' FPC or samplers | Booth Drums |
-| Render and master | yes, FL renders; Booth masters | yes |
-| Load a specific third-party plugin by name | no (FL can't load plugins from outside) | yes |
-| Move FL's mixer faders or add mixer effects | no, not from a project file yet | yes |
-| Play, stop and seek inside the open DAW | optional, see [Play live from an open FL Studio](#play-live-from-an-open-fl-studio) | yes |
-| Record inside the DAW | no, Booth records; FL must be **closed** while Booth renders | yes |
-| Ask Booth | Booth's own tools; Claude, OpenAI, Gemini and more | Booth's tools plus Ardour's MCP tools; Claude only |
-| Guided flow previews | clean-up, sound and tempo instant; chords, band, mix and master render only the preview's bars in FL, and a preview you've heard before plays at once. The whole song renders once, when you finish | rendered by Ardour |
-| Redo any guided step | yes: click a step in the checklist (or **Redo a step** in the studio) | not yet |
-| Delete a song | yes, after you confirm (right-click or the bin icon in Your songs) | not yet |
-| Fit the song to your range (**Fit to my voice**) | yes, before you record or after a take | not yet |
-
-Pin your own instruments in `%APPDATA%\Booth\fl-kit.json`, e.g.
-`{ "base": "My Template", "keys": "My Template/Rhodes", "drums": "Trap" }`.
-
-### Checking against a real FL Studio
-
-`tools\Booth.FlProbe` runs Booth's FL engine against the FL Studio on this PC (close FL Studio first):
-
-```powershell
-dotnet run --project tools\Booth.FlProbe -- templates
-dotnet run --project tools\Booth.FlProbe -- e2e C:\temp\booth-e2e Lofi Rnb Ballad
-```
-
-`templates` lists every FL template with its FL version, PPQ, playlist item size and channels.
-`e2e` builds an 8-bar song per genre with a test-tone vocal, renders it with `FL64 /R`, then renders
-each part alone and prints the length and RMS level for each bar, so a silent or missing part shows up.
-Last checked with FL Studio 2024 (24.1.1.4285): all five genres render, and every part plays.
-
-## Tuning and harmonies
-
-**Vocal sound** in the studio has a Tuning slider and harmonies made from your own take. Everything runs on this PC;
-no AI and no plugins.
-
-- **Tuning** goes from Off through Natural to Tight. Booth finds each note you sang and moves it towards the note of
-  the song's key (or of the chord playing) that you were nearest to. Natural keeps vibrato and slides; Tight flattens
-  them for the hard-tuned sound. A note held squarely between the scale's notes is taken as meant and left there, and
-  a take sung evenly flat or sharp is allowed for.
-- **Harmonies**: *Double me* (two more of you on the same notes), *Above*, *Below*, or both, in the choruses or the
-  whole song. Held notes land on the song's chord tones and follow the chords, so new chords make new harmonies.
-- They are part of a version: go back to an older one and its tuning comes back too. Your recorded take is never changed.
-- They need one voice at a time. A take with the band bleeding into the microphone, or two people singing, won't tune well.
-- The harmonies are mixed into the vocal clip, not a separate channel in FL Studio.
-
-The code is `PitchTrack` (finds the pitch), `VoiceShifter` (moves it, keeping the vowels) and `VoiceTuner` (picks the
-notes) in `Booth.Core/Audio`.
-
-## Ask Booth with any AI provider
-
-Pick the provider in **Settings** (gear at the bottom of the song list), paste its API key and choose a model
-(**Load models** lists what your key can use). Keys are stored per provider, encrypted with Windows DPAPI, and are
-only sent to that provider. Booth also reads the usual environment variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
-`GEMINI_API_KEY`, `OPENROUTER_API_KEY`, ...).
-
-| Provider | How Booth talks to it | Default model |
-|---|---|---|
-| Anthropic Claude | Anthropic SDK, with automatic fallback if a request is declined | `claude-opus-5-5` |
-| OpenAI | Chat Completions with tool calling | `gpt-6.3-astra` |
-| Google Gemini | Gemini's OpenAI-compatible endpoint | `gemini-3.8-flash` |
-| OpenRouter, Groq, Mistral, DeepSeek, xAI | their OpenAI-compatible endpoints | pick one |
-| Ollama | `http://localhost:11434/v1`, no key | pick one |
-| Custom | any OpenAI-compatible base URL | pick one |
-
-The model must support tool (function) calling, because Ask Booth changes the song through Booth's tools.
-Claude is what Booth is built and tested with; other strong tool-calling models work too, small local models less
-reliably.
+**Ask Booth:** a local model gets a short line about your habits. A cloud AI gets none of it unless you tick the box on
+that page, and even then only the music habits, never how your voice sounds.
 
 ## Three ideas for my vocal
 
@@ -212,15 +131,6 @@ three ideas for each vocal you give it (or for a made-up one), says what it hear
 `-- e2e C:\temp\booth-e2e Jazz Funk Rock House` renders a short song in each new genre and measures every part alone.
 This mode has not been run on a real FL Studio yet.
 
-## Song names
-
-Same as the Mac: leave the name empty and Booth names the song from the vocal file you bring in
-(`dil_e_nadaan-vocal_take3_FINAL.m4a` → **Dil e Nadaan**), the backing track (**Midnight Rain (my version)**), the
-vibe, the key it hears, the sheet or the jam. Click the name at the top of any song screen, or right-click a song in
-**Your songs** → **Rename…**, to rename it any time. Only the name changes: the song folder and the FL Studio
-project keep theirs. The rules live in `Booth.Core/Model/SongNamer.cs` (port of `SongNamer.swift`; the tests check
-the same names on both).
-
 ## Fit to my voice
 
 On the Record screen and in the sound check. Booth finds the notes that sit too high or low for you and suggests a better
@@ -241,25 +151,6 @@ that start from your own vocal don't need it (they're already in the key you san
 track. The code is `SungNotes`, `KeyFitter` and `Producer.Key.cs` in `Booth.Core`.
 
 ![Fit to my voice](../docs/screenshots/windows-fit.png)
-
-## Walkthroughs
-
-The first time you use a feature, Booth plays a short animated walkthrough of it: two or three moving pictures with a
-line or two each. **Skip** (or Esc) closes it and Booth carries on with what you clicked. Each one plays once.
-*Turn off all walkthroughs* stops them; **Settings → Walkthroughs** turns them back on and lets you watch any of them again.
-With Windows' animation effects turned off, the pictures are still and wait for you. They never open while you record.
-
-![A walkthrough](../docs/screenshots/windows-walkthrough.gif)
-
-To add one for a new feature, add it to `Booth.Core/Tours/TourCatalog.cs` and name the button command or the view that
-opens the feature; the feature's own code doesn't change. `TourStage.cs` draws the pictures. What's been seen is in
-`%APPDATA%\Booth\tours.json`.
-
-## Settings
-
-`%APPDATA%\Booth\settings.json`: engine (`flstudio` or `ardour`), FL64.exe path (found in Program Files when empty),
-extra template folders, Ardour MCP port, songs folder (`Music\Booth` by default), previews on/off, the Ask Booth
-provider, model and (DPAPI-encrypted) keys.
 
 ## Help me write: words for a hummed tune
 
@@ -327,33 +218,156 @@ A vocal sheet pasted under "From a song sheet" starts a song with the same parts
 
 (Sample lyrics, marked by Booth's own rules.)
 
-## What Booth remembers
+## Tuning and harmonies
 
-Booth learns how you work from the songs you've already made, so a new one starts closer to where you usually end up.
-It counts what your songs have in common; no AI is involved. A habit needs at least two songs that agree, and newer
-and finished songs count more.
+**Vocal sound** in the studio has a Tuning slider and harmonies made from your own take. Everything runs on this PC;
+no AI and no plugins.
 
-* **New song:** genre, tempo, key, strings, drums, vocal sound, tuning and way of starting are filled in. Change any of
-  them, or press **Start fresh this time**.
-* **Recommendations:** the guided steps suggest what you kept before, marked **Your usual**, and **Do N steps my usual
-  way** does them in one go and stops before mastering. *Three ideas for my vocal* fills in your usual mood, ambience
-  and style, and ranks the closest idea by your habits as well as your voice. The third idea ignores them, so it can
-  still surprise you. *Fit to my voice* can start from the notes heard in your past takes.
-* **What Booth remembers** (from the start screen) lists every habit and the songs it came from, with a switch for each.
-  To leave out one song, right-click it in your list. **Forget everything** starts over.
+- **Tuning** goes from Off through Natural to Tight. Booth finds each note you sang and moves it towards the note of
+  the song's key (or of the chord playing) that you were nearest to. Natural keeps vibrato and slides; Tight flattens
+  them for the hard-tuned sound. A note held squarely between the scale's notes is taken as meant and left there, and
+  a take sung evenly flat or sharp is allowed for.
+- **Harmonies**: *Double me* (two more of you on the same notes), *Above*, *Below*, or both, in the choruses or the
+  whole song. Held notes land on the song's chord tones and follow the chords, so new chords make new harmonies.
+- They are part of a version: go back to an older one and its tuning comes back too. Your recorded take is never changed.
+- They need one voice at a time. A take with the band bleeding into the microphone, or two people singing, won't tune well.
+- The harmonies are mixed into the vocal clip, not a separate channel in FL Studio.
 
-**Where it's kept:** the habits are worked out from your songs folder each time. `%APPDATA%\Booth\memory.json` holds only
-your switches, the songs to leave out, and measurements of your voice (range, tone, how steady). No audio, no lyrics.
+The code is `PitchTrack` (finds the pitch), `VoiceShifter` (moves it, keeping the vowels) and `VoiceTuner` (picks the
+notes) in `Booth.Core/Audio`.
 
-**Ask Booth:** a local model gets a short line about your habits. A cloud AI gets none of it unless you tick the box on
-that page, and even then only the music habits, never how your voice sounds.
+## Ask Booth with any AI provider
+
+**On this computer (free, private).** Settings finds Ollama, LM Studio, llama.cpp and model files already on the PC,
+recommends a model that suits its memory and graphics card, and downloads, starts and tests it for you. In this mode no
+ask leaves the PC.
+
+**In the cloud.** Pick the provider in **Settings** (gear at the bottom of the song list), paste its API key and choose a model
+(**Load models** lists what your key can use). Keys are stored per provider, encrypted with Windows DPAPI, and are
+only sent to that provider. Booth also reads the usual environment variables (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`,
+`GEMINI_API_KEY`, `OPENROUTER_API_KEY`, ...).
+
+| Provider | How Booth talks to it | Default model |
+|---|---|---|
+| Anthropic Claude | Anthropic SDK, with automatic fallback if a request is declined | `claude-opus-5-5` |
+| OpenAI | Chat Completions with tool calling | `gpt-6.3-astra` |
+| Google Gemini | Gemini's OpenAI-compatible endpoint | `gemini-3.8-flash` |
+| OpenRouter, Groq, Mistral, DeepSeek, xAI | their OpenAI-compatible endpoints | pick one |
+| Ollama | `http://localhost:11434/v1`, no key | pick one |
+| Custom | any OpenAI-compatible base URL | pick one |
+
+The model must support tool (function) calling, because Ask Booth changes the song through Booth's tools.
+Claude is what Booth is built and tested with; other strong tool-calling models work too, small local models less
+reliably.
+
+## Song names
+
+Same as the Mac: leave the name empty and Booth names the song from the vocal file you bring in
+(`dil_e_nadaan-vocal_take3_FINAL.m4a` → **Dil e Nadaan**), the backing track (**Midnight Rain (my version)**), the
+vibe, the key it hears, the sheet or the jam. Click the name at the top of any song screen, or right-click a song in
+**Your songs** → **Rename…**, to rename it any time. Only the name changes: the song folder and the FL Studio
+project keep theirs. The rules live in `Booth.Core/Model/SongNamer.cs` (port of `SongNamer.swift`; the tests check
+the same names on both).
+
+## How Booth drives FL Studio
+
+FL Studio's Python API only runs inside FL as MIDI-controller or piano-roll scripts. It can't add instruments,
+import audio, place playlist clips or render, and the community FL Studio MCP servers inherit those limits. So Booth
+goes around the open app:
+
+1. **Booth writes the `.flp` itself.** It starts from one of FL Studio's own templates for the genre
+   (Chillout for lo-fi, HipHop-Trap for R&B, ...), clears it, and writes one pattern per part (keys, bass, drums,
+   pad) plus playlist clips across the whole song. Instruments come from the template's own channels; when a template
+   lacks one, Booth copies that channel (plugin and settings) from another stock template. Drum kits come from an FPC
+   (General MIDI notes) or from single-hit Samplers.
+2. **Booth records and shapes your vocal.** It records the mic itself, runs its vocal chain (tone EQ, compressor,
+   tempo-synced echo, reverb: the same four macros as the Mac app) and puts the result in the project as a Sampler
+   channel on playlist track 1.
+3. **FL Studio renders it headless:** `FL64.exe /R /Ewav song.flp`. Booth plays the result as the version preview,
+   and *Master & export* masters the render in Booth (glue compression, tone, peaks at -1 dB).
+4. **Open in FL Studio** opens the same project with every channel, pattern and clip editable.
+
+The project writer is a C# port of the format work in
+[Project5pi MIDI for Claude](https://github.com/ProjectFlowmar/project5pi-midi-for-claude) (MIT), which documents the
+`.flp` event layout up to FL Studio 2026.
+
+### Play live from an open FL Studio
+
+Optional. Without it, Play in Booth always plays Booth's own render. With it, when the song is open in FL Studio,
+the studio's Play, Stop, seek, skip and part loop drive FL Studio in Song mode, so you hear the project as it is in FL,
+including edits you just made there. The playhead follows FL.
+
+Set up once:
+
+1. Install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) and add two ports named exactly
+   `Booth` and `Booth Reply`. Turn on loopMIDI's Autostart: the ports must exist before FL Studio starts.
+2. Copy the folder `windows\scripts\fl-studio\BoothTransport` into
+   `Documents\Image-Line\FL Studio\Settings\Hardware\` and restart FL Studio.
+3. In FL Studio, **Options > MIDI Settings**: under Input pick `Booth`, enable it, set Controller type to
+   **Booth Transport (user)** and give it a port number no other device uses. Under Output pick `Booth Reply` and give
+   it the **same** port number. Don't enable `Booth Reply` as an input or `Booth` as an output.
+
+Booth plays its own render instead (and says why) when FL has another project open, when the script doesn't answer, or
+when Booth changed the song after FL opened it. This only controls playback: Booth still can't change a project that is
+open in FL, and FL must still be closed while Booth renders. Booth's volume slider doesn't change FL's volume, and
+comparing versions always plays Booth's renders.
+
+Booth writes the whole project again whenever you change the song in Booth, so edits you saved in FL are replaced. To
+keep them, save the project under another name in FL.
+
+Turn it off or rename the ports with `FlLivePlay`, `FlMidiPort` and `FlMidiReplyPort` in `settings.json`.
+
+### What works with FL Studio, and what doesn't
+
+| | FL Studio | Ardour (Mac app) |
+|---|---|---|
+| Build the band (keys, bass, drums, strings) from FL's stock instruments | yes | yes |
+| One-tap changes, versions, compare and go back | yes (each version is a saved `.flp` + preview) | yes |
+| Your vocal in the song | yes, recorded by Booth, placed as a Sampler clip | yes |
+| Vocal sound (tone, smooth, echo, space) | yes, processed in Booth before FL | ACE plugins in Ardour |
+| Tuning and harmonies in your own voice | yes, made in Booth before FL | not yet |
+| Lane levels and mutes | yes (levels move note velocity relative to the template's mix) | faders |
+| Drum kits | from FL templates' FPC or samplers | Booth Drums |
+| Render and master | yes, FL renders; Booth masters | yes |
+| Load a specific third-party plugin by name | no (FL can't load plugins from outside) | yes |
+| Move FL's mixer faders or add mixer effects | no, not from a project file yet | yes |
+| Play, stop and seek inside the open DAW | optional, see [Play live from an open FL Studio](#play-live-from-an-open-fl-studio) | yes |
+| Record inside the DAW | no, Booth records; FL must be **closed** while Booth renders | yes |
+| Ask Booth | Booth's own tools; local models, Claude, OpenAI, Gemini and more | Booth's tools plus Ardour's MCP tools; local models or Claude |
+| Guided flow previews | clean-up, sound and tempo instant; chords, band, mix and master render only the preview's bars in FL, and a preview you've heard before plays at once. The whole song renders once, when you finish | rendered by Ardour |
+| Redo any guided step | yes: click a step in the checklist (or **Redo a step** in the studio) | not yet |
+| Delete a song | yes, after you confirm (right-click or the bin icon in Your songs) | not yet |
+| Fit the song to your range (**Fit to my voice**) | yes, before you record or after a take | not yet |
+
+Pin your own instruments in `%APPDATA%\Booth\fl-kit.json`, e.g.
+`{ "base": "My Template", "keys": "My Template/Rhodes", "drums": "Trap" }`.
+
+### Checking against a real FL Studio
+
+`tools\Booth.FlProbe` runs Booth's FL engine against the FL Studio on this PC (close FL Studio first):
+
+```powershell
+dotnet run --project tools\Booth.FlProbe -- templates
+dotnet run --project tools\Booth.FlProbe -- e2e C:\temp\booth-e2e Lofi Rnb Ballad
+```
+
+`templates` lists every FL template with its FL version, PPQ, playlist item size and channels.
+`e2e` builds an 8-bar song per genre with a test-tone vocal, renders it with `FL64 /R`, then renders
+each part alone and prints the length and RMS level for each bar, so a silent or missing part shows up.
+Last checked with FL Studio 2024 (24.1.1.4285): all five genres render, and every part plays.
+
+## Settings
+
+`%APPDATA%\Booth\settings.json`: engine (`flstudio` or `ardour`), FL64.exe path (found in Program Files when empty),
+extra template folders, Ardour MCP port, songs folder (`Music\Booth` by default), previews on/off, the Ask Booth
+provider, model and (DPAPI-encrypted) keys.
 
 ## Screens
 
 <table>
   <tr>
     <td width="50%"><img src="../docs/screenshots/windows-start.png" alt="Start"><br><b>Start.</b> Name, vibe, genre, key and tempo.</td>
-    <td width="50%"><img src="../docs/screenshots/windows-start-modes.png" alt="Four ways to start"><br><b>Four ways to start.</b></td>
+    <td width="50%"><img src="../docs/screenshots/windows-start-modes.png" alt="Ways to start"><br><b>Ways to start.</b></td>
   </tr>
   <tr>
     <td><img src="../docs/screenshots/windows-record.png" alt="Record"><br><b>Record.</b> Bar counter, sections, live pitch, lyrics and takes.</td>
