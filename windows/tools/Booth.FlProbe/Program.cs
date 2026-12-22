@@ -1,8 +1,10 @@
 using System.Diagnostics;
+using System.Text.Json;
 using Booth.Core;
 using Booth.Core.Audio;
 using Booth.Core.Engine;
 using Booth.Core.FLStudio;
+using Booth.Core.Ideas;
 using Booth.Core.Model;
 using Booth.Core.Music;
 
@@ -12,6 +14,9 @@ using Booth.Core.Music;
 //   flp <file.flp>            dump one project
 //   jam <out> [vocal.wav]     a simulated live jam (synthetic singer, or a vocal file): renders what the live band
 //                             played to band.wav, then keeps 8 bars as a song through FL Studio
+//   sounds <out> [--save]     how loud each sound of the three ideas is, all in one FL launch. Writes fl-levels.json;
+//                             --save also puts it where Booth reads it
+//   ideas <out> [vocal.wav..] three ideas for each vocal (or a made-up one), timed: one launch against three
 
 var install = new FlStudioInstall();
 var cmd = args.Length > 0 ? args[0] : "templates";
@@ -21,7 +26,9 @@ switch (cmd)
     case "flp": Dump(args[1], FlpProject.Load(args[1])); break;
     case "e2e": await EndToEnd(args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "booth-e2e"), args.Skip(2).ToArray()); break;
     case "jam": await Jam(args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "booth-jam"), args.Length > 2 ? args[2] : null); break;
-    default: Console.WriteLine("usage: templates | flp <file> | e2e <out> [genres] | jam <out> [vocal.wav]"); break;
+    case "sounds": await Sounds(args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "booth-sounds"), args.Contains("--save")); break;
+    case "ideas": await Ideas(args.Length > 1 ? args[1] : Path.Combine(Path.GetTempPath(), "booth-ideas"), args.Skip(2).ToArray()); break;
+    default: Console.WriteLine("usage: templates | flp <file> | e2e <out> [genres] | jam <out> [vocal.wav] | sounds <out> [--save] | ideas <out> [vocal.wav ...]"); break;
 }
 
 void Templates()
@@ -220,4 +227,112 @@ async Task Jam(string root, string? vocal)
         var r = WavFile.Read(prev);
         Console.WriteLine($"Preview {prev}: {r.Seconds:0.0} s, peak {r.Peak():0.00}");
     }
+}
+
+async Task Sounds(string root, bool save)
+{
+    Directory.CreateDirectory(root);
+    var engine = new FlStudioEngine(install, new FlKit());
+    var check = await engine.CheckAsync();
+    Console.WriteLine($"Engine check: {check.Ready} · {check.Message}");
+    if (!check.Ready) return;
+    var sounds = await engine.IdeaSoundsAsync();
+    foreach (var s in FlSounds.All.Where(s => sounds.All(x => x.Id != s.Id)))
+        Console.WriteLine($"  not used: {s.Id} (missing here, or the same as another one)");
+
+    const double level = -8;
+    var arr = Arrangement.For(Genre.Lofi, new MusicalKey(9, true), 90) with { Sections = [new Section("Chorus", 1, 8, SectionKind.Chorus)], Strings = true };
+    async Task<List<(IdeaSound Sound, double Lufs)>> Measure(string name, Func<IdeaSound, double> trim)
+    {
+        var song = new Song { Title = "Sounds", Folder = Path.Combine(root, name), Arrangement = arr, Vocal = VocalSound.Preset("Clean") };
+        Directory.CreateDirectory(song.Folder);
+        var jobs = sounds.Select(s =>
+        {
+            var a = s.Role == LaneRole.Drums ? arr with { Kit = Enum.GetValues<DrumKit>().First(k => IdeaSound.KitId(k) == s.Id) } : arr;
+            var notes = s.Role switch { LaneRole.Keys => Arranger.Keys(a), LaneRole.Bass => Arranger.Bass(a), LaneRole.Pad => Arranger.Pad(a), _ => Arranger.Drums(a) };
+            return new ClipJob(new SongMix { Title = s.Name, Arrangement = a, Lanes = [new MixLane(s.Role, s.Name, notes, level + trim(s), false, s.Role == LaneRole.Drums ? null : s.Id)] },
+                Path.Combine(root, name, string.Concat(s.Id.Select(c => char.IsLetterOrDigit(c) ? c : '-')) + ".wav"));
+        }).ToList();
+        var log = new StepLog();
+        log.Added += x => { if (x.Tool != "flp_write") Console.WriteLine($"  · {x.Tool}: {x.Detail}"); };
+        var sw = Stopwatch.StartNew();
+        await engine.RenderClipsAsync(song, jobs, 0, 16, log);
+        Console.WriteLine($"{name}: {jobs.Count} sounds in {sw.Elapsed.TotalSeconds:0.0} s");
+        return sounds.Select((s, i) => (s with { TrimDb = trim(s) }, Loudness.Integrated(WavFile.Read(jobs[i].OutputWav)))).ToList();
+    }
+
+    var first = await Measure("as-is", _ => 0);
+    var trims = FlSounds.Trims(first);
+    // Levels are note velocities, so a trim doesn't always change the loudness by exactly as much: measure again.
+    var second = await Measure("trimmed", s => trims.GetValueOrDefault(s.Id));
+    trims = FlSounds.Trims(second);
+    foreach (var (a, b) in first.Zip(second))
+        Console.WriteLine($"  {a.Sound.Role,-6} {a.Sound.Id,-24} {a.Lufs,6:0.0} LUFS as it is, {b.Lufs,6:0.0} with {b.Sound.TrimDb,5:0.0} dB{(a.Lufs <= Loudness.Silence ? "   SILENT" : "")}");
+    var file = Path.Combine(root, FlKit.LevelsFile);
+    File.WriteAllText(file, JsonSerializer.Serialize(trims, new JsonSerializerOptions { WriteIndented = true }));
+    var booth = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Booth", FlKit.LevelsFile);
+    if (save) { Directory.CreateDirectory(Path.GetDirectoryName(booth)!); File.Copy(file, booth, overwrite: true); }
+    Console.WriteLine(save ? $"Saved to {booth}" : $"Wrote {file}. Run again with --save to use it in Booth.");
+}
+
+async Task Ideas(string root, string[] vocals)
+{
+    Directory.CreateDirectory(root);
+    var kit = FlKit.LoadOrDefault(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Booth", "fl-kit.json"));
+    var engine = new FlStudioEngine(install, kit);
+    var check = await engine.CheckAsync();
+    Console.WriteLine($"Engine check: {check.Ready} · {check.Message}");
+    if (!check.Ready) return;
+    if (vocals.Length == 0)
+    {
+        // A made-up singer at 92 BPM: a low verse, then a higher and louder chorus, twice.
+        const int rate = 44100;
+        const double beat = 60 / 92.0;
+        int[] verse = [57, 57, 60, 59, 57, 60, 62, 60, 59, 59, 60, 62, 60, 59, 57, 0], chorus = [69, 67, 64, 67, 69, 72, 71, 69, 67, 65, 64, 65, 67, 69, 69, 0];
+        int[] tune = [.. verse, .. chorus, .. verse, .. chorus];
+        var x = new float[(int)((tune.Length * beat + 2) * rate)];
+        for (var i = 0; i < x.Length; i++)
+        {
+            var t = (double)i / rate - 1;
+            var n = (int)(t / beat);
+            if (t < 0 || n >= tune.Length || tune[n] == 0) continue;
+            var into = t - n * beat;
+            var env = Math.Min(1, into / 0.02) * Math.Clamp((beat * 0.9 - into) / 0.04, 0, 1);
+            var ph = 2 * Math.PI * 440 * Math.Pow(2, (tune[n] - 69) / 12.0) * into;
+            x[i] = (float)((tune[n] > 63 ? 0.4 : 0.2) * env * (Math.Sin(ph) + 0.4 * Math.Sin(2 * ph) + 0.2 * Math.Sin(3 * ph)));
+        }
+        vocals = [Path.Combine(root, "made-up vocal.wav")];
+        WavFile.Write(vocals[0], new AudioBuffer(rate, [x]), 24);
+    }
+    var producer = new Producer(engine, root);
+    foreach (var vocal in vocals)
+    {
+        Console.WriteLine($"\n######## {Path.GetFileName(vocal)}");
+        var song = producer.StartIdeas(Path.GetFileNameWithoutExtension(vocal));
+        var take = producer.NextTakeFile(song);
+        File.Copy(vocal, take, overwrite: true);
+        producer.AddTake(song, take, Path.GetFileName(vocal));
+        var sw = Stopwatch.StartNew();
+        await producer.ListenForIdeasAsync(song);
+        var (state, tr) = (song.Ideas!, song.Ideas!.Traits!);
+        Console.WriteLine($"Listened in {sw.Elapsed.TotalSeconds:0.0} s: {song.Arrangement.ExactBpm:0.0} BPM (also {string.Join(", ", producer.IdeaTempos(song).Skip(1).Select(o => o.Title))}), {song.Arrangement.Key.LongName}, beat {tr.BeatStrength:0.00}{(tr.FreeTime ? " = FREE TIME" : "")}");
+        Console.WriteLine($"  {tr.Phrases.Count} lines, notes {tr.LowNote:0}-{tr.HighNote:0}, {tr.NotesPerSecond:0.0} a second, long {tr.LongNotes:0.00}, slides {tr.Slides:0.00}, swell {tr.DynamicsDb:0} dB, bright {tr.Brightness:0.00}, breathy {tr.Breathiness:0.00}, noise {tr.NoiseBelowVoiceDb:0} dB below");
+        Console.WriteLine($"  {(state.PartsFound ? "chorus found" : "no chorus found")}: {string.Join(", ", song.Arrangement.Sections.Select(x => $"{x.Name} {x.StartBar}-{x.EndBar - 1}"))}; Booth would pick {state.Heard}");
+        sw.Restart();
+        await producer.MakeIdeasAsync(song, new IdeaChoices(), ready: n => Console.WriteLine($"  {sw.Elapsed.TotalSeconds,5:0.0} s: {n} of 3"));
+        Console.WriteLine($"THREE IDEAS in {sw.Elapsed.TotalSeconds:0.0} s ({state.ClipSeconds:0} s each): {producer.Log.Steps.FirstOrDefault(x => x.Tool == "fl_render" && x.Detail.Contains("one launch"))?.Detail ?? "NOT in one launch"}");
+        foreach (var i in state.Ideas) Console.WriteLine($"  {i.Role}: {i.Title} · {string.Join(", ", i.Lanes.Where(l => !l.Muted).Select(l => $"{l.Sound} {l.LevelDb:0} dB"))} · {i.ChordNames}\n    {i.Why}\n    {i.Clip}");
+        sw.Restart();
+        await producer.UseIdeaAsync(song, state.Ideas[0]);
+        Console.WriteLine($"Kept the first: whole song ({song.Seconds:0} s) rendered in {sw.Elapsed.TotalSeconds:0.0} s, {song.Current?.Preview}");
+    }
+
+    // The same three clips with one launch each, to see what the shared launch saves.
+    var last = producer.LoadSongs().First();
+    var clips = Path.Combine(last.Folder, "Booth previews", "clips");
+    foreach (var f in Directory.GetFiles(clips, "clip-*.wav")) File.Delete(f);
+    var single = Stopwatch.StartNew();
+    foreach (var job in producer.IdeaJobs(last, last.Ideas!.Ideas))
+        await engine.RenderClipAsync(last, job.Mix, last.Ideas.ClipStart, last.Ideas.ClipSeconds, Path.Combine(root, "single.wav"), new StepLog());
+    Console.WriteLine($"\nThe same three with a launch each: {single.Elapsed.TotalSeconds:0.0} s");
 }

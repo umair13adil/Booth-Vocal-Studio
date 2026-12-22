@@ -1,3 +1,4 @@
+using Booth.Core.Ideas;
 using Booth.Core.Model;
 using Booth.Core.Music;
 
@@ -53,6 +54,9 @@ public sealed record SongMix
     public double Beats => LengthBeats ?? TotalBars * 4;
 }
 
+/// One clip to render: a version of the song and the file it goes to.
+public sealed record ClipJob(SongMix Mix, string OutputWav);
+
 public sealed record EngineCheck(bool Ready, string Message, IReadOnlyList<string> Details);
 
 public sealed record EngineFeatures(
@@ -92,6 +96,28 @@ public interface IStudioEngine
         Booth.Core.Audio.WavFile.Write(outputWav, MixWindow.Slice(Booth.Core.Audio.WavFile.Read(full), startSeconds, lengthSeconds), 16);
         return outputWav;
     }
+
+    /// Renders the same part of several versions of a song (the three ideas), one file per job, and reports how many are
+    /// ready. By default one after the other; engines that are slow to start can do them all in one go (FL Studio).
+    /// Rendering this way may leave the engine's own project on the last job: check `ClipsKeepProject`.
+    async Task RenderClipsAsync(Song song, IReadOnlyList<ClipJob> jobs, double startSeconds, double lengthSeconds, IStepLog log,
+        Action<int>? ready = null, CancellationToken ct = default)
+    {
+        for (var i = 0; i < jobs.Count; i++)
+        {
+            ready?.Invoke(i);
+            await SyncAsync(song, jobs[i].Mix, log, ct);
+            await RenderClipAsync(song, jobs[i].Mix, startSeconds, lengthSeconds, jobs[i].OutputWav, log, ct);
+        }
+        ready?.Invoke(jobs.Count);
+    }
+
+    /// RenderClipsAsync leaves the song's own project as it was.
+    bool ClipsKeepProject => false;
+
+    /// Instruments this machine really has that suit the three ideas, with their loudness corrections.
+    /// Empty = the engine picks its own instrument for each lane.
+    Task<IReadOnlyList<IdeaSound>> IdeaSoundsAsync(CancellationToken ct = default) => Task.FromResult<IReadOnlyList<IdeaSound>>([]);
 
     /// "Open in FL Studio" / "Open in Ardour".
     Task OpenInDawAsync(Song song, CancellationToken ct = default);

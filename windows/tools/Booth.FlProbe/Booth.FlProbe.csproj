@@ -3,7 +3,9 @@
   <!-- Developer tool: checks Booth's FL Studio engine against the FL Studio installed on this PC.
        Run: dotnet run project tools\Booth.FlProbe, then the arguments
          templates                        dump every FL template
-         e2e OUT_FOLDER [Lofi Rnb ...]    build, render and measure a test song per genre (see README) -->
+         e2e OUT_FOLDER [Lofi Rnb ...]    build, render and measure a test song per genre (see README)
+         sounds OUT_FOLDER [save]         loudness of each sound the three ideas use (the option is dash dash save)
+         ideas OUT_FOLDER [vocal.wav ...] three ideas for each vocal, timed -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>

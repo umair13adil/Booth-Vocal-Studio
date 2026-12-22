@@ -94,8 +94,8 @@ public sealed class BoothAgent
             "Choose the drum kit and how the drummer plays. kit: dusty, 808, tight, brushed. style: lazy, straight, busy, halftime, afro. swing, feel (robot..human) and fills are 0..1.",
             Schema(new
             {
-                kit = new { type = "string", @enum = new[] { "dusty", "808", "tight", "brushed" } },
-                style = new { type = "string", @enum = new[] { "lazy", "straight", "busy", "halftime", "afro" } },
+                kit = new { type = "string", @enum = new[] { "dusty", "808", "tight", "brushed", "rock", "funk" } },
+                style = new { type = "string", @enum = new[] { "lazy", "straight", "busy", "halftime", "afro", "swing", "funky", "fourfloor" } },
                 swing = new { type = "number" }, feel = new { type = "number" }, fills = new { type = "number" },
             }, "kit", "style"),
             input =>
@@ -103,7 +103,8 @@ public sealed class BoothAgent
                 var a = song.Arrangement;
                 var kit = Str(input, "kit") switch
                 {
-                    "dusty" => DrumKit.Dusty, "808" => DrumKit.EightOhEight, "tight" => DrumKit.Tight, "brushed" => DrumKit.Brushed, _ => a.Kit,
+                    "dusty" => DrumKit.Dusty, "808" => DrumKit.EightOhEight, "tight" => DrumKit.Tight, "brushed" => DrumKit.Brushed,
+                    "rock" => DrumKit.Rock, "funk" => DrumKit.Funk, _ => a.Kit,
                 };
                 var style = Enum.TryParse<DrumStyle>(Str(input, "style"), true, out var s) ? s : a.DrumStyle;
                 producer.SetDrums(song, kit, style, Num(input, "swing", a.Swing), Num(input, "feel", a.Feel), Num(input, "fills", a.Fills));

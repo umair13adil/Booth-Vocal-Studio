@@ -107,7 +107,7 @@ public sealed partial class Producer
         var g = song.Guide;
         if (g?.Analysis is null || g.VocalFile is not { } f || !File.Exists(f)) return g?.Analysis;
         var fresh = VocalAnalyzer.Analyze(f);
-        a = g.Analysis with { Pitch = fresh.Pitch, Energy = fresh.Energy, FrameSeconds = fresh.FrameSeconds };
+        a = g.Analysis with { Pitch = fresh.Pitch, Energy = fresh.Energy, Onset = fresh.Onset, FrameSeconds = fresh.FrameSeconds };
         analyses[song.Id] = a;
         return a;
     }
@@ -134,7 +134,7 @@ public sealed partial class Producer
             {
                 var pick = arr.Genre switch
                 {
-                    Genre.Lofi => "Lo-fi intimate", Genre.Ballad => "Big Room", Genre.Rnb or Genre.Afrobeats => "Pop shine", _ => "Warm",
+                    Genre.Lofi => "Lo-fi intimate", Genre.Ballad => "Big Room", Genre.Rnb or Genre.Afrobeats or Genre.Funk or Genre.Rock or Genre.House => "Pop shine", _ => "Warm",
                 };
                 return VocalSound.Presets.Select(p => new GuideOption(p.Name, p.Name, VocalSoundInfo.Blurb(p.Name), p.Name == pick))
                     .Append(new GuideOption("dry", "No effects", "Your dry voice, nothing added.")).ToList();
@@ -187,7 +187,8 @@ public sealed partial class Producer
             case GuideStep.Band:
             {
                 var o = new List<GuideOption> { new("keys", "Just keys", "Piano chords under your voice. Nothing else.") };
-                foreach (var g in GenreInfo.All)
+                // A song made from an idea can be in a genre the guide doesn't offer; keep it on the list.
+                foreach (var g in GenreInfo.Starters.Append(arr.Genre).Distinct())
                     o.Add(new($"g:{g}", $"{g.Title()} band",
                         $"{g.KeysSound()}, bass and a {g.DefaultKit().Name().ToLowerInvariant()} ({g.DefaultDrums().Title().ToLowerInvariant()}).", g == arr.Genre));
                 o.Add(new("full", "Full band + strings", "Your genre's band with a string pad on the choruses."));
@@ -216,7 +217,7 @@ public sealed partial class Producer
     static double BpmOf(string id) =>
         double.TryParse(id.AsSpan(2), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
 
-    static string CompactNames(List<Chord> chords, MusicalKey key)
+    internal static string CompactNames(List<Chord> chords, MusicalKey key)
     {
         var names = new List<string>();
         foreach (var c in chords.Take(48))

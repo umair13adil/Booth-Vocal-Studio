@@ -22,8 +22,8 @@ public static class LocalPlanner
 
     static readonly string[] Changes = ["upbeat", "warmer", "stripped", "new_chords", "lift", "strings", "radio"];
     static readonly string[] Lanes = ["vocal", "keys", "bass", "drums", "pad"];
-    static readonly string[] Kits = ["dusty", "808", "tight", "brushed"];
-    static readonly string[] Styles = ["lazy", "straight", "busy", "halftime", "afro"];
+    static readonly string[] Kits = ["dusty", "808", "tight", "brushed", "rock", "funk"];
+    static readonly string[] Styles = ["lazy", "straight", "busy", "halftime", "afro", "swing", "funky", "fourfloor"];
 
     public static JsonObject Schema()
     {
@@ -67,7 +67,7 @@ public static class LocalPlanner
         - {"do":"change","change":X}: upbeat = busier drums and bass; warmer = darker, roomier vocal; stripped = toggle stripped-back verses; new_chords = next chord progression; lift = toggle the chorus lift; strings = toggle strings on choruses; radio = radio vocal sound.
         - {"do":"level","lane":L,"db":N}: set one lane's level in dB, -40 to +6. Lanes: vocal, keys, bass, drums, pad. "Louder" is about +3 from the current level, "a lot louder" +6, "quieter" -3.
         - {"do":"vocal","tone":T,"smooth":S,"echo":E,"space":P}: vocal sound, each 0..1. tone dark..bright, smooth dynamic..even, echo off..dreamy, space dry..cathedral. Leave out the ones you don't change.
-        - {"do":"drums","kit":K,"style":S,"swing":N,"feel":N,"fills":N}: kit dusty, 808, tight or brushed; style lazy, straight, busy, halftime or afro; swing, feel (robot..human) and fills 0..1. Leave out what you don't change.
+        - {"do":"drums","kit":K,"style":S,"swing":N,"feel":N,"fills":N}: kit dusty, 808, tight, brushed, rock or funk; style lazy, straight, busy, halftime, afro, swing, funky or fourfloor; swing, feel (robot..human) and fills 0..1. Leave out what you don't change.
 
         Rules:
         - Use the song state to see current levels and settings. Only use lanes the song has.

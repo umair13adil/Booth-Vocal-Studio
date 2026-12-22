@@ -3,18 +3,20 @@ using System.Text.Json.Serialization;
 namespace Booth.Core.Music;
 
 // Port of Sources/Booth/Music/Music.swift. Keep the two in step: songs made on either platform
-// use the same chords, grooves and voicings.
+// use the same chords, grooves and voicings. Windows only so far: jazz, funk, rock and house, with the
+// drum styles and kits added for them.
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum Genre { Lofi, Acoustic, Rnb, Ballad, Afrobeats }
+public enum Genre { Lofi, Acoustic, Rnb, Ballad, Afrobeats, Jazz, Funk, Rock, House }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum DrumStyle { Lazy, Straight, Busy, Halftime, Afro }
+public enum DrumStyle { Lazy, Straight, Busy, Halftime, Afro, Swing, Funky, FourFloor }
 
 /// Drum kits. On Ardour they are the Booth Drums Lua instrument's "Kit" control;
-/// on FL Studio each kit picks drum channels from a different stock template.
+/// on FL Studio each kit picks drum channels from a different stock template. The Lua instrument has only the
+/// first four, so Ardour plays the others as the tight kit.
 [JsonConverter(typeof(JsonStringEnumConverter))]
-public enum DrumKit { Dusty = 0, EightOhEight = 1, Tight = 2, Brushed = 3 }
+public enum DrumKit { Dusty = 0, EightOhEight = 1, Tight = 2, Brushed = 3, Rock = 4, Funk = 5 }
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum Quality { Maj, Min, Maj7, Min7, Dom7, Sus2, Sus4, Dim }
@@ -26,25 +28,36 @@ public static class GenreInfo
 {
     public static readonly Genre[] All = Enum.GetValues<Genre>();
 
+    /// The genres the start screen, the guided steps and the jam offer. The three ideas choose from all of them.
+    public static readonly Genre[] Starters = [Genre.Lofi, Genre.Acoustic, Genre.Rnb, Genre.Ballad, Genre.Afrobeats];
+
     public static string Title(this Genre g) => g switch
     {
         Genre.Lofi => "Lo-fi",
         Genre.Acoustic => "Acoustic",
         Genre.Rnb => "R&B",
         Genre.Ballad => "Pop ballad",
+        Genre.Jazz => "Jazz",
+        Genre.Funk => "Funk",
+        Genre.Rock => "Rock",
+        Genre.House => "House",
         _ => "Afrobeats",
     };
 
     public static int DefaultBpm(this Genre g) => g switch
     {
-        Genre.Lofi => 85, Genre.Acoustic => 96, Genre.Rnb => 78, Genre.Ballad => 72, _ => 104,
+        Genre.Lofi => 85, Genre.Acoustic => 96, Genre.Rnb => 78, Genre.Ballad => 72,
+        Genre.Jazz => 110, Genre.Funk => 106, Genre.Rock => 120, Genre.House => 122, _ => 104,
     };
 
     public static DrumStyle DefaultDrums(this Genre g) => g switch
     {
         Genre.Lofi => DrumStyle.Lazy,
-        Genre.Acoustic or Genre.Ballad => DrumStyle.Straight,
+        Genre.Acoustic or Genre.Ballad or Genre.Rock => DrumStyle.Straight,
         Genre.Rnb => DrumStyle.Halftime,
+        Genre.Jazz => DrumStyle.Swing,
+        Genre.Funk => DrumStyle.Funky,
+        Genre.House => DrumStyle.FourFloor,
         _ => DrumStyle.Afro,
     };
 
@@ -52,7 +65,9 @@ public static class GenreInfo
     {
         Genre.Lofi => DrumKit.Dusty,
         Genre.Rnb or Genre.Afrobeats => DrumKit.EightOhEight,
-        Genre.Acoustic => DrumKit.Brushed,
+        Genre.Acoustic or Genre.Jazz => DrumKit.Brushed,
+        Genre.Rock => DrumKit.Rock,
+        Genre.Funk => DrumKit.Funk,
         _ => DrumKit.Tight,
     };
 
@@ -62,22 +77,31 @@ public static class GenreInfo
         Genre.Acoustic => "Soft pluck",
         Genre.Rnb => "Electric keys",
         Genre.Ballad => "Grand keys",
+        Genre.Jazz => "Jazz keys",
+        Genre.Funk => "Funk keys",
+        Genre.Rock => "Rock keys",
+        Genre.House => "House stabs",
         _ => "Bright keys",
     };
 
-    public static string Title(this DrumStyle s) => s == DrumStyle.Halftime ? "Half-time" : s.ToString();
+    public static string Title(this DrumStyle s) => s switch
+    {
+        DrumStyle.Halftime => "Half-time", DrumStyle.FourFloor => "Four on the floor", _ => s.ToString(),
+    };
 
     public static string Name(this DrumKit k) => k switch
     {
         DrumKit.Dusty => "Dusty lo-fi kit",
         DrumKit.EightOhEight => "808 kit",
         DrumKit.Tight => "Tight pop kit",
+        DrumKit.Rock => "Rock kit",
+        DrumKit.Funk => "Funk kit",
         _ => "Brushed kit",
     };
 
     public static string Tag(this DrumKit k) => k switch
     {
-        DrumKit.Dusty => "LO-FI", DrumKit.EightOhEight => "BEATS", DrumKit.Tight => "POP", _ => "SOFT",
+        DrumKit.Dusty => "LO-FI", DrumKit.EightOhEight => "BEATS", DrumKit.Tight => "POP", DrumKit.Rock => "ROCK", DrumKit.Funk => "FUNK", _ => "SOFT",
     };
 
     public static int[] Intervals(this Quality q) => q switch
@@ -269,6 +293,12 @@ public sealed record Arrangement
     public bool Stripped { get; init; }
     public double? Tempo { get; init; }
     public List<Chord>? CustomChords { get; init; }
+    /// One held chord per bar instead of the genre's keyboard pattern (free-time vocals, very calm ideas).
+    public bool HeldKeys { get; init; }
+    /// The string pad plays in every sung part, not only the big ones.
+    public bool PadThroughout { get; init; }
+    /// Lowest note of the keyboard voicings, to keep the chords out of the singer's range. Unset = Booth's usual E3.
+    public int? KeysLow { get; init; }
     /// A drum pattern from a song sheet; replaces the drum style when set.
     public Groove? Groove { get; init; }
 
@@ -311,7 +341,8 @@ public sealed record Arrangement
         Sections.SequenceEqual(other.Sections) && ProgressionVariant == other.ProgressionVariant &&
         ChorusLift == other.ChorusLift && DrumStyle == other.DrumStyle && Kit == other.Kit &&
         Swing == other.Swing && Feel == other.Feel && Fills == other.Fills && Strings == other.Strings &&
-        Stripped == other.Stripped && Tempo == other.Tempo && Equals(Groove, other.Groove) &&
+        Stripped == other.Stripped && Tempo == other.Tempo &&
+        HeldKeys == other.HeldKeys && PadThroughout == other.PadThroughout && KeysLow == other.KeysLow && Equals(Groove, other.Groove) &&
         (CustomChords ?? []).SequenceEqual(other.CustomChords ?? []);
 
     public override int GetHashCode() => HashCode.Combine(Key, Bpm, Genre, ProgressionVariant, Kit, DrumStyle);
@@ -379,8 +410,14 @@ public static class Arranger
             var sec = SectionAt(bar, a);
             var energy = sec.IsBig ? 1.0 : sec.Kind == SectionKind.Verse ? 0.75 : 0.6;
             var vel = (int)(70 * energy + 20);
-            var notes = Voicing(chord, a.Key);
+            var notes = Voicing(chord, a.Key, a.KeysLow ?? 52);
             var human = a.Feel * 0.03;
+            if (a.HeldKeys)
+            {
+                for (var j = 0; j < notes.Length; j++)
+                    ev.Add(new NoteEvent(bar, 1 + j * 0.03, notes[j], vel - 8 - j * 4, 3.9));
+                continue;
+            }
             switch (a.Genre)
             {
                 case Genre.Lofi:
@@ -409,6 +446,28 @@ public static class Arranger
                     foreach (var pos in new[] { 1.0, 1.75, 2.5, 3.5, 4.25 })
                         for (var j = 0; j < notes.Length; j++)
                             ev.Add(new NoteEvent(bar, pos + Jitter(bar * 13 + j + (int)(pos * 4), human), notes[j] + 12, vel - (pos == 1 ? 0 : 14), 0.4));
+                    break;
+                case Genre.Jazz:
+                    // Comping: a chord on the beat, answered on a swung offbeat that moves from bar to bar.
+                    foreach (var (pos, len) in new[] { (1.0, 1.3), ((bar % 2 == 1 ? 2 : 3) + SwingOffset(a), 0.5) })
+                        for (var j = 0; j < notes.Length; j++)
+                            ev.Add(new NoteEvent(bar, pos + Jitter(bar * 19 + j + (int)(pos * 4), human), notes[j], vel - (pos == 1 ? 0 : 12), len));
+                    break;
+                case Genre.Funk:
+                    foreach (var pos in new[] { 1.0, 1.75, 2.5, 3.75, 4.5 })
+                        for (var j = 0; j < notes.Length; j++)
+                            ev.Add(new NoteEvent(bar, pos + Jitter(bar * 23 + j + (int)(pos * 4), human * 0.5), notes[j], vel - (pos == 1 ? 0 : 12), 0.2));
+                    break;
+                case Genre.Rock:
+                    for (var k = 0; k < 4; k++)
+                        for (var j = 0; j < notes.Length; j++)
+                            ev.Add(new NoteEvent(bar, 1 + k + Jitter(bar * 29 + j + k * 4, human * 0.5), notes[j], vel - (k == 0 ? 0 : 10), 0.9));
+                    break;
+                case Genre.House:
+                    // Offbeat stabs, with the first beat kept so the singer hears each chord arrive.
+                    foreach (var pos in new[] { 1.0, 1.5, 2.5, 3.5, 4.5 })
+                        for (var j = 0; j < notes.Length; j++)
+                            ev.Add(new NoteEvent(bar, pos, notes[j], vel - (pos == 1 ? 6 : 0), 0.3));
                     break;
             }
         }
@@ -451,13 +510,38 @@ public static class Arranger
                     foreach (var (pos, n) in new[] { (1.0, root), (2.5, root), (3.0, fifth), (3.75, root + 12), (4.5, fifth) })
                         ev.Add(new NoteEvent(bar, pos, n, vel - (pos == 1 ? 0 : 10), 0.45));
                     break;
+                case Genre.Jazz:
+                {
+                    // Walking: up the chord, then a step below the next root.
+                    var next = 36 + chords[Math.Min(i + 1, chords.Length - 1)].RootIn(a.Key);
+                    if (next > 43) next -= 12;
+                    var tones = chords[i].Quality.Intervals();
+                    int[] walk = [root, root + tones[1], root + tones[2], next - 1];
+                    for (var k = 0; k < 4; k++) ev.Add(new NoteEvent(bar, 1 + k, walk[k], vel - (k % 2) * 6, 0.9));
+                    break;
+                }
+                case Genre.Funk:
+                    foreach (var (pos, n) in new[] { (1.0, root), (1.75, root), (2.5, root + 12), (3.5, root), (4.25, fifth), (4.75, root + 12) })
+                        ev.Add(new NoteEvent(bar, pos, n, vel - (pos == 1 ? 0 : 12), 0.3));
+                    break;
+                case Genre.Rock:
+                    for (var k = 0; k < 8; k++) ev.Add(new NoteEvent(bar, 1 + k * 0.5, root, vel - (k % 2) * 10, 0.45));
+                    break;
+                case Genre.House:
+                    // On the offbeats, between the kicks; the first beat is soft so the chord still has its root.
+                    ev.Add(new NoteEvent(bar, 1, root, vel - 18, 0.4));
+                    for (var k = 0; k < 4; k++) ev.Add(new NoteEvent(bar, 1.5 + k, k == 3 ? root + 12 : root, vel, 0.4));
+                    break;
             }
         }
         return Shape(a.Stripped ? ev.Where(e => e.Beat == 1).ToList() : ev, a, Part.Bass);
     }
 
-    public const int Kick = 36, Rim = 37, Snare = 38, Clap = 39, ClosedHat = 42, OpenHat = 46, Crash = 49;
+    public const int Kick = 36, Rim = 37, Snare = 38, Clap = 39, ClosedHat = 42, OpenHat = 46, Crash = 49, Ride = 51;
     public static readonly int[] Toms = [50, 47, 45, 43];
+
+    /// Where the second eighth of a beat falls: 0.5 is straight, 0.67 is a full triplet swing.
+    static double SwingOffset(Arrangement a) => 0.5 + 0.17 * a.Swing;
 
     public static List<NoteEvent> Drums(Arrangement a)
     {
@@ -494,7 +578,7 @@ public static class Arranger
                 continue;
             }
             if (bar == sec.StartBar && chorus) Hit(bar, 1, Crash, 100);
-            var swingOffset = 0.5 + 0.17 * a.Swing;
+            var swingOffset = SwingOffset(a);
             if (a.Groove is { } g)
             {
                 for (var i = 0; i < g.Kicks.Count; i++) Hit(bar, g.Kicks[i], Kick, i == 0 ? 104 : 90);
@@ -541,8 +625,35 @@ public static class Arranger
                     Hit(bar, 3, Snare, 90);
                     for (var k = 0; k < 8; k++) Hit(bar, 1 + k * 0.5, k == 7 ? OpenHat : ClosedHat, k % 2 == 0 ? 74 : 60);
                     break;
+                case DrumStyle.Swing:
+                {
+                    // Time on the hats in the verses and on the ride in the choruses.
+                    var time = chorus ? Ride : ClosedHat;
+                    for (var k = 0; k < 4; k++) Hit(bar, 1 + k, time, k % 2 == 0 ? 74 : 84);
+                    Hit(bar, 2 + swingOffset, time, 60); Hit(bar, 4 + swingOffset, time, 60);
+                    if (chorus) { Hit(bar, 2, ClosedHat, 60); Hit(bar, 4, ClosedHat, 60); }
+                    Hit(bar, 1, Kick, 72); Hit(bar, 3, Kick, 62);
+                    Hit(bar, 4, Rim, 66); if (bar % 2 == 0) Hit(bar, 2 + swingOffset, Snare, 48);
+                    break;
+                }
+                case DrumStyle.Funky:
+                    Hit(bar, 1, Kick, 108); Hit(bar, 1.5, Kick, 84); Hit(bar, 3.5, Kick, 98); if (bar % 2 == 0) Hit(bar, 3.75, Kick, 82);
+                    Hit(bar, 2, Snare, 106); Hit(bar, 4, Snare, 106);
+                    Hit(bar, 2.75, Snare, 42); Hit(bar, 3.25, Snare, 40);
+                    for (var k = 0; k < 16; k++) Hit(bar, 1 + k * 0.25, ClosedHat, k % 4 == 0 ? 78 : (k % 2 == 0 ? 64 : 46));
+                    break;
+                case DrumStyle.FourFloor:
+                    for (var k = 0; k < 4; k++)
+                    {
+                        Hit(bar, 1 + k, Kick, 108);
+                        Hit(bar, 1.5 + k, OpenHat, 76);
+                        Hit(bar, 1.25 + k, ClosedHat, 44); Hit(bar, 1.75 + k, ClosedHat, 48);
+                    }
+                    Hit(bar, 2, Clap, 98); Hit(bar, 4, Clap, 98);
+                    break;
             }
-            if (chorus && bar % 2 == 0) Hit(bar, 4.5, OpenHat, 70);
+            // Four on the floor already has an open hat there.
+            if (chorus && bar % 2 == 0 && (a.Groove is not null || a.DrumStyle != DrumStyle.FourFloor)) Hit(bar, 4.5, OpenHat, 70);
             if (lastOfSection && a.Fills > 0.15 && sec.Kind != SectionKind.Outro)
             {
                 var n = a.Fills > 0.6 ? 4 : 2;
@@ -551,7 +662,7 @@ public static class Arranger
             // "strip back the hats": only kick and snare in the first bars of the section
             if (inSection <= (sec.Cues?.SparseDrumBars ?? 0))
             {
-                var kept = ev.Skip(barStart).Where(e => e.Note is not (ClosedHat or 44 or OpenHat) && !(e.Note == Rim && e.Velocity < 50)).ToList();
+                var kept = ev.Skip(barStart).Where(e => e.Note is not (ClosedHat or 44 or OpenHat or Ride) && !(e.Note == Rim && e.Velocity < 50)).ToList();
                 ev.RemoveRange(barStart, ev.Count - barStart);
                 ev.AddRange(kept);
             }
@@ -567,9 +678,10 @@ public static class Arranger
         for (var i = 0; i < chords.Length; i++)
         {
             var bar = i + 1;
-            if (!SectionAt(bar, a).IsBig) continue;
+            var sec = SectionAt(bar, a);
+            if (!sec.IsBig && !(a.PadThroughout && sec.Kind != SectionKind.Intro)) continue;
             var v = Voicing(chords[i], a.Key, 60);
-            for (var j = 0; j < v.Length; j++) ev.Add(new NoteEvent(bar, 1, v[j], 62 - j * 3, 3.95));
+            for (var j = 0; j < v.Length; j++) ev.Add(new NoteEvent(bar, 1, v[j], (sec.IsBig ? 62 : 50) - j * 3, 3.95));
         }
         return Shape(ev, a, Part.Pad);
     }

@@ -16,7 +16,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Booth.App;
 
-public enum Screen { Start, Record, Studio, Guide, SoundCheck, Jam }
+public enum Screen { Start, Record, Studio, Guide, SoundCheck, Jam, Ideas }
 public enum Sheet { None, Sound, Vocal, Settings, Confirm }
 
 public static class BoothColors
@@ -314,11 +314,12 @@ public sealed partial class MainViewModel : ObservableObject
 
     public MainViewModel()
     {
-        foreach (var g in GenreInfo.All) GenreChips.Add(new GenreChoice(g, g.Title()) { IsSelected = g == NewGenre });
+        foreach (var g in GenreInfo.Starters) GenreChips.Add(new GenreChoice(g, g.Title()) { IsSelected = g == NewGenre });
         StartModes.Add(new StartModeItem(new("band", "IconMic", "Record my voice", "Sing to a click and guide chords in the key and tempo above. Booth builds the band around your take.")));
         StartModes.Add(new StartModeItem(new("raw", "IconWaveMic", "Sing it raw", "No click, no chords. Sing your version first; Booth finds the tempo and chords from your voice, step by step.")));
         StartModes.Add(new StartModeItem(new("overSong", "IconMusicList", "Sing over a song", "Drop in a backing track and record on top. Booth takes the tempo from the song.")));
         StartModes.Add(new StartModeItem(new("file", "IconWave", "Use a vocal I have", "Voice memo, WAV, M4A or MP3. Booth listens to it and walks you through the rest.")));
+        StartModes.Add(new StartModeItem(new("ideas", "IconSparkles", "Three ideas for my vocal", "Booth studies your voice and makes three different songs around it, from the mood, style and genre you choose. Compare them and keep one.")));
         StartModes.Add(new StartModeItem(new("sheet", "IconMusicList", "From a song sheet", "Paste a song sheet from Gemini, ChatGPT or Claude: key, tempo, rhythm, chords per bar, lyric cues. Booth builds the band to match, runs a sound check, and you record.")));
         StartModes.Add(new StartModeItem(new("jam", "IconSparkle", "Jam live", "Just start singing. Booth's band finds your key and follows you live: chords, groove and energy. Keep the best part as a song.")));
         StartModes[0].IsSelected = true;
@@ -332,6 +333,7 @@ public sealed partial class MainViewModel : ObservableObject
         FxChain.Add(new FxCard(this, "space", "Space", "Booth Reverb", "Dry", "Cathedral", "Puts your voice in a room. Small keeps it close and intimate."));
 
         Jam = new JamViewModel(this);
+        InitIdeas();
         ConfigureEngine();
         RefreshSongs();
         Audio.Stopped += () => Dispatcher.UIThread.Post(() => { if (PlayingInFl) return; Rolling = false; Previewing = null; foreach (var c in Compare) c.Playing = false; });
@@ -382,7 +384,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool HasSongs => Songs.Count > 0;
     public bool HasTakes => Song?.Takes.Count > 0;
     public bool BandMode => StartMode == "band";
-    public string StartLabel => StartMode switch { "jam" => "Start jamming", "file" => "Bring in my vocal", "overSong" => "Choose the song", "sheet" => "Build the band", _ => "Start singing" };
+    public string StartLabel => StartMode switch { "jam" => "Start jamming", "file" or "ideas" => "Bring in my vocal", "overSong" => "Choose the song", "sheet" => "Build the band", _ => "Start singing" };
     public string StringsLabel => NewStrings ? "Strings ✓" : "+ Strings";
     public string BpmText => $"{NewBpm} BPM";
     public string KeyText => $"Key: {NewKey.LongName}";
@@ -539,7 +541,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnNewVibeChanged(string value)
     {
         var l = value.ToLowerInvariant();
-        foreach (var g in GenreInfo.All)
+        foreach (var g in GenreInfo.Starters)
             if (l.Contains(g.Title().ToLowerInvariant()) || (g == Genre.Lofi && l.Contains("lofi"))) { NewGenre = g; break; }
         if (Regex.Match(l, @"(\d{2,3})\s*bpm") is { Success: true } m && int.TryParse(m.Groups[1].Value, out var n)) NewBpm = Math.Clamp(n, 50, 180);
     }
@@ -711,6 +713,12 @@ public sealed partial class MainViewModel : ObservableObject
             await StartFromSheet();
             return;
         }
+        if (StartMode == "ideas")
+        {
+            StopAll();
+            StartIdeas();
+            return;
+        }
         if (StartMode == "jam")
         {
             StopAll();
@@ -772,7 +780,7 @@ public sealed partial class MainViewModel : ObservableObject
         var s = item.Song;
         Song = s;
         // A song with its band and a take opens in the studio, as you left it: no rebuilding, no AI.
-        Screen = s.Guide is { Finished: false } ? Screen.Guide : s.BandReady && s.Takes.Count > 0 ? Screen.Studio : Screen.Record;
+        Screen = ChoosingIdeas(s) ? Screen.Ideas : s.Guide is { Finished: false } ? Screen.Guide : s.BandReady && s.Takes.Count > 0 ? Screen.Studio : Screen.Record;
         Dirty = Screen == Screen.Studio && (s.Versions.Count == 0 || s.TakeChangedSinceVersion);
         if (Screen == Screen.Studio)
             LastSummary = s.Versions.Count == 0 ? "Your band and take are here. Press play to hear them together."

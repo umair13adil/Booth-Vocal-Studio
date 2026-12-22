@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Booth.Core.Audio;
 using Booth.Core.Engine;
+using Booth.Core.Ideas;
 using Booth.Core.Model;
 using Booth.Core.Music;
 
@@ -27,6 +28,10 @@ public sealed class FlKit
         [Genre.Rnb] = ["HipHop-Trap", "Chillout", "Basic"],
         [Genre.Ballad] = ["Chillout", "Chillout-Ambient", "Basic"],
         [Genre.Afrobeats] = ["HipHop-Trap", "EDM-House", "Basic"],
+        [Genre.Jazz] = ["Jazz", "Chillout", "Basic"],
+        [Genre.Funk] = ["Funk", "Chillout", "Basic"],
+        [Genre.Rock] = ["Rock", "Chillout", "Basic"],
+        [Genre.House] = ["EDM-House", "Chillout", "Basic"],
     };
 
     public Dictionary<LaneRole, string[]> ChannelNames { get; init; } = new()
@@ -48,6 +53,8 @@ public sealed class FlKit
         // EDM-House has no full-kit FPC (its drums are BassDrum/Drumpad synths), so the tight kit is Basic's one-shots.
         [DrumKit.Tight] = ["Basic", "Club Basic", "Funk"],
         [DrumKit.Brushed] = ["Jazz", "Funk", "Chillout", "Basic"],
+        [DrumKit.Rock] = ["Rock", "Funk", "Basic"],
+        [DrumKit.Funk] = ["Funk", "Rock", "Basic"],
     };
 
     /// Single-hit sampler names per General MIDI drum note, used when a kit has no FPC.
@@ -60,6 +67,7 @@ public sealed class FlKit
         [Arranger.ClosedHat] = ["Hi-Hats", "HiHat", "Hihat", "Hat", "808 HiHat", "Closed"],
         [Arranger.OpenHat] = ["Open Hat", "OpenHat", "Open"],
         [Arranger.Crash] = ["Crash", "Cymbal", "Ride"],
+        [Arranger.Ride] = ["Ride"],
         [50] = ["Tom", "Hi Tom"], [47] = ["Tom", "Mid Tom"], [45] = ["Tom", "Low Tom"], [43] = ["Tom", "Floor Tom"],
     };
 
@@ -71,20 +79,34 @@ public sealed class FlKit
         [Arranger.Snare] = [Arranger.Clap],
         [Arranger.OpenHat] = [Arranger.ClosedHat],
         [Arranger.Crash] = [Arranger.OpenHat, Arranger.ClosedHat],
+        [Arranger.Ride] = [Arranger.ClosedHat, Arranger.OpenHat],
         [50] = [Arranger.Snare], [47] = [Arranger.Snare], [45] = [Arranger.Snare], [43] = [Arranger.Kick],
     };
 
     /// User pins, role name -> "Template/Channel".
     public Dictionary<string, string> Pins { get; init; } = [];
 
+    /// Loudness corrections in dB per sound, measured on this PC by `Booth.FlProbe sounds` and kept beside fl-kit.json.
+    public Dictionary<string, double> LevelTrims { get; init; } = [];
+
+    public const string LevelsFile = "fl-levels.json";
+
+    static Dictionary<string, double> LoadTrims(string? kitFile)
+    {
+        var f = kitFile is null ? null : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(kitFile))!, LevelsFile);
+        if (f is null || !File.Exists(f)) return [];
+        try { return (JsonSerializer.Deserialize<Dictionary<string, double>>(File.ReadAllText(f)) ?? []).ToDictionary(x => x.Key, x => Math.Clamp(x.Value, -24, 6)); }
+        catch (JsonException) { return []; }
+    }
+
     public static FlKit LoadOrDefault(string? file)
     {
-        var kit = new FlKit();
+        var kit = new FlKit { LevelTrims = LoadTrims(file) };
         if (file is null || !File.Exists(file)) return kit;
         try
         {
             var pins = JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file)) ?? [];
-            return new FlKit { Pins = new Dictionary<string, string>(pins, StringComparer.OrdinalIgnoreCase) };
+            return new FlKit { LevelTrims = kit.LevelTrims, Pins = new Dictionary<string, string>(pins, StringComparer.OrdinalIgnoreCase) };
         }
         catch (JsonException) { return kit; }
     }
@@ -93,8 +115,10 @@ public sealed class FlKit
 /// Booth's FL Studio engine. FL Studio's own scripting can't add instruments, place playlist clips or render,
 /// so Booth writes the .flp itself from FL's stock templates and renders it with FL64.exe /R.
 /// The result opens in FL Studio with every channel, pattern and playlist clip editable.
-public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudioEngine
+public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRenderer? renderer = null) : IStudioEngine
 {
+    readonly IFlRenderer fl = renderer ?? install;
+
     public string Id => "flstudio";
     public string DisplayName => "FL Studio";
 
@@ -145,11 +169,11 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudio
     public async Task<string> RenderAsync(Song song, string outputWav, IStepLog log, CancellationToken ct = default)
     {
         var file = ProjectFile(song);
-        var wav = await install.RenderAsync(file, "wav", ct: ct);
+        var wav = await fl.RenderAsync(file, "wav", ct: ct);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputWav))!);
         File.Copy(wav, outputWav, overwrite: true);
         log.Step("fl_render", $"FL64 /R → {Path.GetFileName(outputWav)}");
-        if (install.LastRenderNote is { } note) log.Step("fl_reopen", note);
+        if (fl.LastRenderNote is { } note) log.Step("fl_reopen", note);
         return outputWav;
     }
 
@@ -170,18 +194,106 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit) : IStudio
         else
         {
             project.Save(flp);
-            var rendered = await install.RenderAsync(flp, "wav", ct: ct);
+            var rendered = await fl.RenderAsync(flp, "wav", ct: ct);
             if (!string.Equals(Path.GetFullPath(rendered), Path.GetFullPath(wav), StringComparison.OrdinalIgnoreCase))
                 File.Copy(rendered, wav, overwrite: true);
             try { File.Delete(flp); } catch (IOException) { }
             log.Step("fl_render", $"FL64 /R → {clipMix.Beats / 4:0} bars only ({lengthSeconds:0} s), not the whole song");
-            if (install.LastRenderNote is { } note) log.Step("fl_reopen", note);
+            if (fl.LastRenderNote is { } note) log.Step("fl_reopen", note);
             Prune(dir, keep: 40);
         }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputWav))!);
         WavFile.Write(outputWav, MixWindow.Slice(WavFile.Read(wav), startSeconds - start, lengthSeconds), 16);
         return outputWav;
     }
+
+    public bool ClipsKeepProject => true;
+
+    /// Renders the same part of several versions of the song in one FL Studio launch: each clip becomes a small project
+    /// in a folder of its own, and FL renders the folder. Clips made before are reused. If FL leaves any out, Booth
+    /// renders those one by one.
+    public async Task RenderClipsAsync(Song song, IReadOnlyList<ClipJob> jobs, double startSeconds, double lengthSeconds, IStepLog log,
+        Action<int>? ready = null, CancellationToken ct = default)
+    {
+        var dir = Path.Combine(song.Folder, "Booth previews", "clips");
+        var clips = new List<(ClipJob Job, string Wav, FlpProject Project, double Start)>();
+        foreach (var job in jobs)
+        {
+            var (mix, start) = MixWindow.Cut(job.Mix, startSeconds, lengthSeconds, dir);
+            var project = Build(mix, new StepLog(), out var wiring);
+            log.Step("flp_write", $"{Path.GetFileNameWithoutExtension(job.OutputWav)} · {string.Join(" · ", wiring.Lanes.Where(l => l.Key != LaneRole.Vocal).Select(l => $"{l.Key}: {l.Value}"))}");
+            clips.Add((job, Path.Combine(dir, $"clip-{MixWindow.Hash(project.ToBytes())}.wav"), project, start));
+        }
+
+        var missing = clips.Where(c => !File.Exists(c.Wav)).DistinctBy(c => c.Wav).ToList();
+        var done = jobs.Count - missing.Count;
+        ready?.Invoke(done);
+        if (missing.Count > 0)
+        {
+            var batch = Path.Combine(dir, "batch-" + Guid.NewGuid().ToString("N")[..8]);
+            Directory.CreateDirectory(batch);
+            try
+            {
+                string Flp(string wav) => Path.Combine(batch, Path.GetFileNameWithoutExtension(wav) + ".flp");
+                foreach (var c in missing) c.Project.Save(Flp(c.Wav));
+                if (missing.Count > 1)
+                {
+                    IReadOnlyList<string> made = [];
+                    try { made = await fl.RenderFolderAsync(batch, n => ready?.Invoke(done + n), TimeSpan.FromMinutes(3), ct); }
+                    catch (TimeoutException) { log.Step("fl_render", "The one-launch render took too long, so Booth renders the clips one by one"); }
+                    foreach (var wav in made)
+                        if (missing.Any(c => Path.GetFileName(c.Wav) == Path.GetFileName(wav))) File.Move(wav, Path.Combine(dir, Path.GetFileName(wav)), overwrite: true);
+                    log.Step("fl_render", $"FL64 /R /F → {made.Count} of {missing.Count} clips in one launch ({lengthSeconds:0} s each)");
+                }
+                foreach (var c in missing.Where(c => !File.Exists(c.Wav)))
+                {
+                    var rendered = await fl.RenderAsync(Flp(c.Wav), "wav", ct: ct);
+                    File.Move(rendered, c.Wav, overwrite: true);
+                    log.Step("fl_render", $"FL64 /R → {Path.GetFileNameWithoutExtension(c.Job.OutputWav)} on its own");
+                    ready?.Invoke(clips.Count(x => File.Exists(x.Wav)));
+                }
+                if (fl.LastRenderNote is { } note) log.Step("fl_reopen", note);
+            }
+            finally
+            {
+                try { Directory.Delete(batch, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+        }
+        foreach (var c in clips)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(c.Job.OutputWav))!);
+            WavFile.Write(c.Job.OutputWav, MixWindow.Slice(WavFile.Read(c.Wav), startSeconds - c.Start, lengthSeconds), 24);
+        }
+        Prune(dir, keep: 40);
+        ready?.Invoke(jobs.Count);
+    }
+
+    /// The sounds in FlSounds that this FL Studio really has. Two entries that turn out to be the same instrument with
+    /// the same settings count once, for the genres of both, so ideas never "differ" only in name.
+    public Task<IReadOnlyList<IdeaSound>> IdeaSoundsAsync(CancellationToken ct = default) => Task.Run<IReadOnlyList<IdeaSound>>(() =>
+    {
+        var trims = kit.LevelTrims;
+        var seen = new Dictionary<string, int>();   // what it sounds like -> its place in the list
+        var o = new List<IdeaSound>();
+        foreach (var s in FlSounds.All)
+        {
+            var sound = trims.TryGetValue(s.Id, out var db) ? s with { TrimDb = db } : s;
+            if (s.Role == LaneRole.Drums) { o.Add(sound); continue; }
+            if (s.Id.Split('/', 2) is not [var template, var channel] || LoadTemplateExact(template) is not { } p) continue;
+            if (p.Channels().FirstOrDefault(c => NameMatches(c, channel)) is not { } ch) continue;
+            var block = p.ChannelBlocks().First(b => b.Id == ch.Id).Block;
+            // Everything that shapes the sound: plugin and its settings, sample, envelopes. Not its name or number.
+            var bytes = block.Where(e => e.Id is not (FlpProject.ChannelNew or FlpProject.ChannelName or FlpProject.RoutedTo) && e.Id >= 192).SelectMany(e => e.Data).ToArray();
+            if (seen.TryAdd($"{s.Role}|{MixWindow.Hash(bytes)}", o.Count)) { o.Add(sound); continue; }
+            var same = seen[$"{s.Role}|{MixWindow.Hash(bytes)}"];
+            o[same] = o[same] with { Suits = [.. o[same].Suits.Union(s.Suits)] };
+        }
+        return o;
+    }, ct);
+
+    /// FindTemplate also accepts part of a name ("Jazz" would match "Jazz Trio"); a listed sound needs the very template.
+    FlpProject? LoadTemplateExact(string name) =>
+        install.FindTemplate(name) is { } t && t.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ? LoadTemplate(name) : null;
 
     /// Keeps the newest clips (and the vocal cuts they play) and removes the rest.
     static void Prune(string dir, int keep)

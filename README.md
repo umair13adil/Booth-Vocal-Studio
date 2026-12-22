@@ -54,6 +54,7 @@ way a good session band does: they listen to you first, then play around you.
 | **Sing it raw** | No click, no chords. Just sing. Booth's team then finds the tempo and key in your take and builds the song around it, step by step. |
 | **Sing over a song** | Bring a backing track and test your vocals against it. Booth lines everything up and mixes you in. |
 | **Use a vocal I have** | Drop in a vocal you recorded anywhere, even on your phone. Booth cleans it up and produces it. |
+| **Three ideas for my vocal** (Windows) | Bring a vocal and say what you want, or let Booth decide. Booth makes three different songs around it to compare, and you keep one. |
 | **From a song sheet** | Paste a sheet with key, tempo, groove, sections and one chord per bar. Booth shows what it read, builds a band that follows every cue, runs a sound check and takes you straight into recording, with the lyric to sing now and the next one shown bar by bar. |
 | **Jam live** | Sing freely and Booth's band follows you in real time. Tap **Hold**, **Build** or **Drop** to steer it, then **Keep this jam** to turn your best bars into a song. |
 

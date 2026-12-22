@@ -23,6 +23,8 @@ public sealed record VocalAnalysis
     /// Sung pitch (MIDI note, fractional) per frame; NaN when unvoiced. Kept in memory only.
     [System.Text.Json.Serialization.JsonIgnore] public float[] Pitch { get; init; } = [];
     [System.Text.Json.Serialization.JsonIgnore] public float[] Energy { get; init; } = [];
+    /// How strongly a note starts in each frame (loudness rises and note changes); the beat is found from this.
+    [System.Text.Json.Serialization.JsonIgnore] public float[] Onset { get; init; } = [];
 
     public string Summary
     {
@@ -119,7 +121,7 @@ public static class VocalAnalyzer
         {
             Duration = n / Rate, VoiceStart = voiceStart, VoiceEnd = voiceEnd, Peak = peak,
             Tempos = tempos, Keys = keys, InTune = voiced.Count == 0 ? 0 : inKey * 100 / voiced.Count,
-            FrameSeconds = fs, Pitch = pitch, Energy = energy,
+            FrameSeconds = fs, Pitch = pitch, Energy = energy, Onset = onset,
         };
     }
 
