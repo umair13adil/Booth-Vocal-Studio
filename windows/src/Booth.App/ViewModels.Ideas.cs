@@ -27,7 +27,10 @@ public sealed partial class IdeaRow : ObservableObject
 {
     public IdeaField Field { get; }
     public string Title => Field.ToString();
-    public string About { get; }
+    readonly string about;
+    /// Only a locked genre holds for all three ideas, so its line follows the lock.
+    public string About => Field != IdeaField.Genre || Value is null ? about
+        : Locked ? "All three ideas stay in it" : "The surprise idea may leave it";
     public ObservableCollection<IdeaChip> Chips { get; } = [];
     /// What Booth would pick from the voice alone.
     [ObservableProperty] string hears = "";
@@ -35,7 +38,7 @@ public sealed partial class IdeaRow : ObservableObject
 
     public IdeaRow(IdeaField field, string about, IEnumerable<(object, string)> answers)
     {
-        (Field, About) = (field, about);
+        (Field, this.about) = (field, about);
         Chips.Add(new IdeaChip(this, null, "Let Booth decide") { IsSelected = true });
         foreach (var (v, t) in answers) Chips.Add(new IdeaChip(this, v, t));
     }
@@ -67,7 +70,7 @@ public sealed partial class IdeaRow : ObservableObject
     [RelayCommand] void ToggleLock() => Locked = CanLock && !Locked;
     partial void OnLockedChanged(bool value) => Raise();
     partial void OnHearsChanged(string value) => Raise();
-    void Raise() { foreach (var n in new[] { nameof(CanLock), nameof(ShowsHears), nameof(LockLabel), nameof(LockTip), nameof(IsUsual) }) OnPropertyChanged(n); }
+    void Raise() { foreach (var n in new[] { nameof(About), nameof(CanLock), nameof(ShowsHears), nameof(LockLabel), nameof(LockTip), nameof(IsUsual) }) OnPropertyChanged(n); }
 }
 
 /// One of the three ideas, with its own play button.
@@ -124,7 +127,7 @@ public sealed partial class MainViewModel
         IdeaRows.Add(new IdeaRow(IdeaField.Type, "How big the production is", All<Production>(p => p.Title())));
         IdeaRows.Add(new IdeaRow(IdeaField.Ambience, "The space around your voice", All<Ambience>(a => a.Title())));
         IdeaRows.Add(new IdeaRow(IdeaField.Style, "How the band plays", All<Feel>(f => f.Title())));
-        IdeaRows.Add(new IdeaRow(IdeaField.Genre, "Locked, all three stay in it", All<Genre>(g => g.Title())));
+        IdeaRows.Add(new IdeaRow(IdeaField.Genre, "The kind of song it becomes", All<Genre>(g => g.Title())));
         PropertyChanged += OnIdeasDependency;
     }
 
