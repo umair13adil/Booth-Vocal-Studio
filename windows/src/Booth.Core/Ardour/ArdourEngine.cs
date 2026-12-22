@@ -216,7 +216,8 @@ public sealed class ArdourEngine(McpClient mcp) : IStudioEngine
         return (r?["plugins"] as JsonArray ?? [])
             .Where(p => p?["isInstrument"]?.GetValue<bool>() == true && p?["name"]?.GetValue<string>() != "ACE DTMF Phone")
             .Select(p => new InstrumentChoice(p!["pluginId"]!.GetValue<string>(), p["name"]!.GetValue<string>(),
-                $"{p["creator"]?.GetValue<string>() ?? ""} · {p["typeLabel"]?.GetValue<string>() ?? ""}"))
+                $"{p["creator"]?.GetValue<string>() ?? ""} · {p["typeLabel"]?.GetValue<string>() ?? ""}",
+                InstrumentKinds.Of(p["name"]!.GetValue<string>())))
             .ToList();
     }
 

@@ -227,6 +227,9 @@ public sealed partial class InstrumentCard(InstrumentChoice choice, bool now) : 
     [ObservableProperty] bool isSelected;
 }
 
+/// One heading in the sound picker and the instruments under it.
+public sealed record InstrumentGroup(string Title, IReadOnlyList<InstrumentCard> Cards);
+
 public sealed partial class FxCard(MainViewModel owner, string id, string name, string plugin, string lo, string hi, string about) : ObservableObject
 {
     public string Id { get; } = id;
@@ -308,6 +311,8 @@ public sealed partial class MainViewModel : ObservableObject
     public ObservableCollection<ChecklistItem> Checklist { get; } = [];
     public ObservableCollection<KitCard> Kits { get; } = [];
     public ObservableCollection<InstrumentCard> Instruments { get; } = [];
+    /// The same cards, by kind: the ones that suit the lane first.
+    public ObservableCollection<InstrumentGroup> InstrumentGroups { get; } = [];
     public ObservableCollection<StyleChoice> DrumStyles { get; } = [];
     public ObservableCollection<TextChoice> VocalPresets { get; } = [];
     public ObservableCollection<FxCard> FxChain { get; } = [];
@@ -517,7 +522,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
     partial void OnBusyChanged(string? value)
     {
-        foreach (var n in new[] { nameof(IsBusy), nameof(BusyNote), nameof(HasBusyNote), nameof(ShowToast), nameof(CanStart), nameof(CanUndo), nameof(CanKeep), nameof(CanDoUsual), nameof(CanUsePlayer), nameof(CanMakeSheet), nameof(CanEnterBooth) })
+        foreach (var n in new[] { nameof(IsBusy), nameof(BusyNote), nameof(HasBusyNote), nameof(ShowToast), nameof(CanStart), nameof(CanUndo), nameof(CanKeep), nameof(CanDoUsual), nameof(CanUsePlayer), nameof(CanMakeSheet), nameof(CanEnterBooth), nameof(SoundWait), nameof(SoundWaits), nameof(CanUseSound) })
             OnPropertyChanged(n);
         Jam.EngineChanged();
     }
@@ -1344,11 +1349,18 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] double feel;
     [ObservableProperty] double fills;
     Arrangement? auditionUndo;
+    bool soundNeedsFlClosed;
     public bool SoundIsDrums => SoundRole == LaneRole.Drums;
     public string SoundTitle => SoundRole == LaneRole.Drums ? "Drum sound" : $"{SoundRole.Title()} sound";
     public string SoundIntro => SoundRole == LaneRole.Drums
         ? "Pick a kit and how the drummer plays. Preview renders your chorus with it; nothing changes until you press Use."
         : $"Instruments {EngineName} has on this PC. Pick one to swap it in.";
+    /// Why a new sound can't go into the song right now. At the top, because the busy note covers the bottom of the sheet.
+    public string? SoundWait => IsBusy ? "Booth is still working on the last change. You can use a new sound when it's done."
+        : soundNeedsFlClosed ? "FL Studio is open. Save your work there and close it, so Booth can put the new sound in your song."
+        : null;
+    public bool SoundWaits => SoundWait is not null;
+    public bool CanUseSound => !IsBusy && (SoundIsDrums || Instruments.Any(i => i.IsSelected));
     public string SoundFooter => Producer.Engine is FlStudioEngine ? "From the instruments in FL Studio's templates on this PC." : "From the instruments Ardour found on this PC.";
     public string UseLabel => SoundRole == LaneRole.Drums
         ? $"Use {Kits.FirstOrDefault(k => k.IsSelected)?.Name ?? "this kit"}"
@@ -1359,6 +1371,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (Song is not { } s || !lane.CanPickSound) return;
         StopAll();
+        Error = null;   // its toast would sit on the Use button
         SoundRole = lane.Lane.Role;
         var a = s.Arrangement;
         auditionUndo = a;
@@ -1368,14 +1381,24 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var d in DrumStyles) d.IsSelected = d.Value == a.DrumStyle;
         Swing = a.Swing * 100; Feel = a.Feel * 100; Fills = a.Fills * 100;
         Instruments.Clear();
-        foreach (var n in new[] { nameof(SoundIsDrums), nameof(SoundTitle), nameof(SoundIntro), nameof(SoundFooter), nameof(UseLabel) }) OnPropertyChanged(n);
+        InstrumentGroups.Clear();
+        soundNeedsFlClosed = Producer.Engine is FlStudioEngine && FlStudioInstall.IsRunning();
+        foreach (var n in new[] { nameof(SoundIsDrums), nameof(SoundTitle), nameof(SoundIntro), nameof(SoundFooter), nameof(SoundWait), nameof(SoundWaits), nameof(UseLabel), nameof(CanUseSound) }) OnPropertyChanged(n);
         Sheet = Sheet.Sound;
         if (SoundRole != LaneRole.Drums)
         {
             try
             {
                 var list = await Task.Run(() => Producer.Engine.InstrumentsAsync(SoundRole));
-                foreach (var c in list) Instruments.Add(new InstrumentCard(c, c.Id == lane.Lane.PluginId || c.Name == lane.Lane.Sound) { IsSelected = c.Id == lane.Lane.PluginId });
+                var now = list.FirstOrDefault(c => c.Id == lane.Lane.PluginId) ?? list.FirstOrDefault(c => c.Name == lane.Lane.Sound);
+                foreach (var (kind, sounds) in InstrumentKinds.Grouped(SoundRole, list))
+                {
+                    var cards = sounds.Select(c => new InstrumentCard(c, c == now) { IsSelected = c == now }).ToList();
+                    foreach (var c in cards) Instruments.Add(c);
+                    InstrumentGroups.Add(new InstrumentGroup(kind.Title(), cards));
+                }
+                OnPropertyChanged(nameof(UseLabel));
+                OnPropertyChanged(nameof(CanUseSound));
             }
             catch (Exception e) { Error = e.Message; }
         }
@@ -1383,7 +1406,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand] void PickKit(KitCard k) { foreach (var x in Kits) x.IsSelected = x == k; OnPropertyChanged(nameof(UseLabel)); }
     [RelayCommand] void PickStyle(StyleChoice d) { foreach (var x in DrumStyles) x.IsSelected = x == d; }
-    [RelayCommand] void PickInstrument(InstrumentCard c) { foreach (var x in Instruments) x.IsSelected = x == c; OnPropertyChanged(nameof(UseLabel)); }
+    [RelayCommand] void PickInstrument(InstrumentCard c) { foreach (var x in Instruments) x.IsSelected = x == c; OnPropertyChanged(nameof(UseLabel)); OnPropertyChanged(nameof(CanUseSound)); }
 
     void ApplyDrumChoice(Song s)
     {
@@ -1414,13 +1437,14 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     async Task UseSound()
     {
-        if (Song is not { } s) return;
+        if (Song is not { } s || IsBusy) return;
         StopAll();
         Sheet = Sheet.None;
         if (SoundRole == LaneRole.Drums)
         {
             ApplyDrumChoice(s);
             MarkDirty();
+            RefreshSong();   // the new name shows now, not after the render
             var label = $"{s.Arrangement.Kit.Name().ToLowerInvariant()}, {s.Arrangement.DrumStyle.Title().ToLowerInvariant()}";
             await Run("Changing the drums", ct => Producer.CommitVersionAsync(s, label, ct));
         }
@@ -1428,6 +1452,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             Producer.SetInstrument(s, SoundRole, pick.Choice);
             MarkDirty();
+            RefreshSong();
             await Run($"Swapping the {SoundRole.Title().ToLowerInvariant()} sound", ct => Producer.CommitVersionAsync(s, $"{SoundRole.Title().ToLowerInvariant()} on {pick.Name}", ct));
         }
     }

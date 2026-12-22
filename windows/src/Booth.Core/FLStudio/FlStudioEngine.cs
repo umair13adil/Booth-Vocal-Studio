@@ -306,11 +306,9 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
             if (s.Role == LaneRole.Drums) { o.Add(sound); continue; }
             if (s.Id.Split('/', 2) is not [var template, var channel] || LoadTemplateExact(template) is not { } p) continue;
             if (p.Channels().FirstOrDefault(c => NameMatches(c, channel)) is not { } ch) continue;
-            var block = p.ChannelBlocks().First(b => b.Id == ch.Id).Block;
-            // Everything that shapes the sound: plugin and its settings, sample, envelopes. Not its name or number.
-            var bytes = block.Where(e => e.Id is not (FlpProject.ChannelNew or FlpProject.ChannelName or FlpProject.RoutedTo) && e.Id >= 192).SelectMany(e => e.Data).ToArray();
-            if (seen.TryAdd($"{s.Role}|{MixWindow.Hash(bytes)}", o.Count)) { o.Add(sound); continue; }
-            var same = seen[$"{s.Role}|{MixWindow.Hash(bytes)}"];
+            var key = $"{s.Role}|{SoundOf(p, ch)}";
+            if (seen.TryAdd(key, o.Count)) { o.Add(sound); continue; }
+            var same = seen[key];
             o[same] = o[same] with { Suits = [.. o[same].Suits.Union(s.Suits)] };
         }
         return o;
@@ -327,28 +325,49 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
             try { f.Delete(); } catch (IOException) { }
     }
 
+    /// Everything that shapes a channel's sound: plugin and its settings, sample, envelopes. Not its name or number.
+    static string SoundOf(FlpProject p, FlpChannel ch)
+    {
+        var block = p.ChannelBlocks().First(b => b.Id == ch.Id).Block;
+        return MixWindow.Hash(block.Where(e => e.Id is not (FlpProject.ChannelNew or FlpProject.ChannelName or FlpProject.RoutedTo) && e.Id >= 192).SelectMany(e => e.Data).ToArray());
+    }
+
+    /// Copies FL Studio saves by itself, next to the singer's own templates.
+    static bool IsBackup(string template) =>
+        template.Contains("(autosaved", StringComparison.OrdinalIgnoreCase) || template.Contains("(overwritten", StringComparison.OrdinalIgnoreCase);
+
     /// Melodic instruments in FL Studio's templates (anything but drum kits and one-shot samples), as "Template/Channel".
+    /// Channels that share a name but not a sound ("Keyboard 1" in Jazz, Funk and Rock) are all listed, under names that tell them apart.
     public Task<IReadOnlyList<InstrumentChoice>> InstrumentsAsync(LaneRole role, CancellationToken ct = default)
     {
-        var o = new List<InstrumentChoice>();
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var names = kit.ChannelNames.GetValueOrDefault(role) ?? [];
-        foreach (var t in install.Templates())
+        var known = FlSounds.All.Where(s => s.Role != LaneRole.Drums).OrderBy(s => s.Role == role ? 0 : 1)
+            .DistinctBy(s => s.Id, StringComparer.OrdinalIgnoreCase).ToDictionary(s => s.Id, s => s.Name, StringComparer.OrdinalIgnoreCase);
+        var found = new List<(string Template, FlpChannel Channel, string Sound)>();
+        foreach (var t in install.Templates().Where(t => !IsBackup(t.Name)).DistinctBy(t => t.Name, StringComparer.OrdinalIgnoreCase))
         {
+            ct.ThrowIfCancellationRequested();
             if (LoadTemplate(t.Name) is not { } p) continue;
             foreach (var c in p.Channels())
             {
                 if (c.Plugin.Length == 0 || c.Plugin.Equals("FPC", StringComparison.OrdinalIgnoreCase)) continue;
                 if (c.Plugin.Contains("Drum", StringComparison.OrdinalIgnoreCase) || c.Plugin.Equals("Sampler", StringComparison.OrdinalIgnoreCase)) continue;
-                var key = $"{c.Plugin}|{c.Label}";
-                if (!seen.Add(key)) continue;
-                o.Add(new InstrumentChoice($"{t.Name}/{c.Label}", c.Label, $"{c.Plugin} · from {t.Name}"));
+                found.Add((t.Name, c, SoundOf(p, c)));
             }
         }
+        string Id((string Template, FlpChannel Channel, string Sound) f) => $"{f.Template}/{f.Channel.Label}";
+        // The same sound under the same name counts once, from the template Booth has a name for.
+        var kept = found.OrderBy(f => known.ContainsKey(Id(f)) ? 0 : 1)
+            .DistinctBy(f => $"{f.Channel.Plugin}|{f.Channel.Label}|{f.Sound}", StringComparer.OrdinalIgnoreCase)
+            .DistinctBy(Id, StringComparer.OrdinalIgnoreCase).ToList();
+        var shared = kept.GroupBy(f => f.Channel.Label, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         // Channels named for this lane first (a "Piano" for keys, a "Sub" for bass).
-        IReadOnlyList<InstrumentChoice> sorted = o
-            .OrderBy(i => names.Any(n => i.Name.Contains(n, StringComparison.OrdinalIgnoreCase)) ? 0 : 1)
-            .ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        var names = kit.ChannelNames.GetValueOrDefault(role) ?? [];
+        IReadOnlyList<InstrumentChoice> sorted = kept
+            .OrderBy(f => names.Any(n => f.Channel.Label.Contains(n, StringComparison.OrdinalIgnoreCase)) ? 0 : 1)
+            .Select(f => new InstrumentChoice(Id(f),
+                known.GetValueOrDefault(Id(f)) ?? (shared.Contains(f.Channel.Label) ? $"{f.Channel.Label} ({f.Template})" : f.Channel.Label),
+                $"{f.Channel.Plugin} · from {f.Template}", InstrumentKinds.Of(f.Channel.Label, f.Channel.Plugin)))
+            .ToList();
         return Task.FromResult(sorted);
     }
 

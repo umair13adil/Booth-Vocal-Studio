@@ -7,6 +7,12 @@
         Title="Booth" Icon="/Assets/booth.ico"
         Width="1440" Height="920" MinWidth="1100" MinHeight="720"
         Background="{StaticResource Ground}">
+  <Window.Styles>
+    <!-- Below 1400 wide these header buttons keep their icon and tooltip only, so Master and export always fits -->
+    <Style Selector="Window.narrow TextBlock.roomy"><Setter Property="IsVisible" Value="False"/></Style>
+    <Style Selector="TextBlock.tab"><Setter Property="MaxWidth" Value="150"/></Style>
+    <Style Selector="Window.narrow TextBlock.tab"><Setter Property="MaxWidth" Value="100"/></Style>
+  </Window.Styles>
   <Panel>
     <!-- Start: sidebar + "What are we making?" -->
     <v:StartView IsVisible="{Binding IsStart}"/>
@@ -17,44 +23,46 @@
 
     <DockPanel IsVisible="{Binding IsSongScreen}">
       <Border DockPanel.Dock="Top" Height="76" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="20,0,28,0">
-        <Grid ColumnDefinitions="Auto,Auto,Auto,*,Auto" VerticalAlignment="Center">
+        <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
           <Button Classes="plain" Width="40" Height="40" Command="{Binding GoHomeCommand}" ToolTip.Tip="Your songs">
             <PathIcon Data="{StaticResource IconChevronLeft}" Width="18" Height="18" Foreground="{StaticResource Paper}"/>
           </Button>
-          <!-- The song name: click to rename it, any time -->
-          <Button Grid.Column="1" Classes="plain" Margin="8,0,0,0" Padding="8,4" VerticalAlignment="Center" IsVisible="{Binding NotRenaming}"
-                  Command="{Binding BeginRenameCommand}" ToolTip.Tip="Rename this song">
-            <StackPanel Orientation="Horizontal" Spacing="10">
-              <TextBlock Classes="display" FontSize="26" Text="{Binding SongTitle}" VerticalAlignment="Center"/>
-              <PathIcon Data="{StaticResource IconPencil}" Width="14" Height="14" Foreground="{StaticResource Haze}" VerticalAlignment="Center"/>
-            </StackPanel>
-          </Button>
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="16,0,0,0" VerticalAlignment="Center" IsVisible="{Binding Renaming}">
-            <TextBox Text="{Binding RenameText}" Width="340" Height="44" FontSize="20" FontFamily="{StaticResource Display}" Padding="12,0"
+          <!-- The song name: click to rename it, any time. It gives way, so the buttons on the right always fit. -->
+          <DockPanel Grid.Column="1" Margin="0,0,16,0" IsVisible="{Binding NotRenaming}">
+            <Button Classes="plain" Margin="8,0,0,0" Padding="8,4" VerticalAlignment="Center"
+                    Command="{Binding BeginRenameCommand}" ToolTip.Tip="{Binding SongTitle, StringFormat='Rename {0}'}">
+              <DockPanel>
+                <PathIcon DockPanel.Dock="Right" Data="{StaticResource IconPencil}" Width="14" Height="14" Margin="10,0,0,0" Foreground="{StaticResource Haze}" VerticalAlignment="Center"/>
+                <TextBlock Classes="display" FontSize="26" Text="{Binding SongTitle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+              </DockPanel>
+            </Button>
+            <TextBlock Classes="mono haze" FontSize="14" Text="{Binding SongMeta}" Margin="16,4,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+          <Grid Grid.Column="1" ColumnDefinitions="*,Auto,Auto" MaxWidth="520" Margin="16,0" VerticalAlignment="Center" IsVisible="{Binding Renaming}">
+            <TextBox Text="{Binding RenameText}" Height="44" FontSize="20" FontFamily="{StaticResource Display}" Padding="12,0"
                      VerticalContentAlignment="Center" Watermark="Song name" Classes="rename" IsVisible="{Binding Renaming}">
               <TextBox.KeyBindings>
                 <KeyBinding Gesture="Enter" Command="{Binding CommitRenameCommand}"/>
                 <KeyBinding Gesture="Escape" Command="{Binding CancelRenameCommand}"/>
               </TextBox.KeyBindings>
             </TextBox>
-            <Button Classes="md" Content="Save" Command="{Binding CommitRenameCommand}"/>
-            <Button Classes="plain md" Content="Cancel" Command="{Binding CancelRenameCommand}"/>
-          </StackPanel>
-          <TextBlock Grid.Column="2" Classes="mono haze" FontSize="14" Text="{Binding SongMeta}" Margin="16,4,0,0" VerticalAlignment="Center"/>
+            <Button Grid.Column="1" Classes="md" Margin="8,0" Content="Save" Command="{Binding CommitRenameCommand}"/>
+            <Button Grid.Column="2" Classes="plain md" Content="Cancel" Command="{Binding CancelRenameCommand}"/>
+          </Grid>
 
           <!-- Record: which mic -->
-          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="14" IsVisible="{Binding IsRecord}">
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" IsVisible="{Binding IsRecord}">
             <TextBlock Classes="mist" FontSize="14" Text="Headphones on" VerticalAlignment="Center"/>
             <v:MicButton DataContext="{Binding MicPicker}"/>
             <Button Classes="md" Content="Sound check" Command="{Binding OpenSoundCheckCommand}" IsVisible="{Binding SongHasSheet}"/>
           </StackPanel>
-          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="14" IsVisible="{Binding IsSoundCheck}">
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="14" IsVisible="{Binding IsSoundCheck}">
             <v:MicButton DataContext="{Binding MicPicker}"/>
             <Button Classes="md" Content="Skip to recording" Command="{Binding SkipSoundCheckCommand}"/>
           </StackPanel>
 
           <!-- Guide: back to the studio (a finished song being redone), open in the DAW -->
-          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsGuide}">
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsGuide}">
             <Panel IsVisible="{Binding GuideCapture}">
               <v:MicButton DataContext="{Binding MicPicker}" IsVisible="{Binding $parent[Window].((app:MainViewModel)DataContext).GuideRecords}"/>
             </Panel>
@@ -74,7 +82,7 @@
           </StackPanel>
 
           <!-- Ideas for a song that already plays: back to it -->
-          <Panel Grid.Column="4" IsVisible="{Binding IsIdeas}">
+          <Panel Grid.Column="2" IsVisible="{Binding IsIdeas}">
             <Button Classes="lg" Command="{Binding CloseIdeasCommand}" IsVisible="{Binding IdeasFromStudio}" IsEnabled="{Binding !IsBusy}"
                     ToolTip.Tip="Back to your song, just as you left it">
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -85,15 +93,15 @@
           </Panel>
 
           <!-- Studio: version tabs, open, master -->
-          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsStudio}">
-            <Border Background="{StaticResource Stage}" CornerRadius="999" Padding="4" BorderBrush="{StaticResource Line}" BorderThickness="1">
+          <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsStudio}">
+            <Border Background="{StaticResource Stage}" CornerRadius="999" Padding="4" BorderBrush="{StaticResource Line}" BorderThickness="1" IsVisible="{Binding NotRenaming}">
               <ItemsControl ItemsSource="{Binding VersionTabs}">
                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="app:VersionTab">
                     <Button Classes="plain md" Classes.on="{Binding IsCurrent}" Padding="16,0" Height="36" CornerRadius="999"
                             Command="{Binding $parent[Window].((app:MainViewModel)DataContext).RestoreVersionCommand}" CommandParameter="{Binding}">
-                      <TextBlock Text="{Binding Label}" FontSize="14" Foreground="{Binding $parent[Button].Foreground}"/>
+                      <TextBlock Classes="tab" Text="{Binding Label}" FontSize="14" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Label}" Foreground="{Binding $parent[Button].Foreground}"/>
                     </Button>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>
@@ -103,14 +111,14 @@
                     ToolTip.Tip="Hear three different productions of this vocal. Your song stays as it is until you keep one.">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <PathIcon Data="{StaticResource IconSparkles}" Foreground="{StaticResource Lilac}"/>
-                <TextBlock Text="Three ideas" FontSize="14"/>
+                <TextBlock Classes="roomy" Text="Three ideas" FontSize="14"/>
               </StackPanel>
             </Button>
             <Button Classes="lg" Command="{Binding OpenGuideCommand}" IsVisible="{Binding HasGuide}" IsEnabled="{Binding !IsBusy}"
                     ToolTip.Tip="Go back to any step (cleanup, sound, tempo, chords, band, mix) and redo it">
               <StackPanel Orientation="Horizontal" Spacing="8">
                 <PathIcon Data="{StaticResource IconPrevPart}"/>
-                <TextBlock Text="Redo a step" FontSize="14"/>
+                <TextBlock Classes="roomy" Text="Redo a step" FontSize="14"/>
               </StackPanel>
             </Button>
             <Button Classes="lg" Command="{Binding OpenInDawCommand}">
