@@ -43,6 +43,9 @@ public sealed class Settings
     /// The language "Help me write" last wrote in.
     public LyricLanguage LyricLanguage { get; set; }
 
+    /// Text size on the booth screen, 1 = normal.
+    public double BoothTextSize { get; set; } = 1;
+
     /// Older settings files kept one Anthropic key here.
     public string? ApiKeyProtected { get; set; }
 

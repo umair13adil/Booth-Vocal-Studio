@@ -122,13 +122,22 @@
 
         <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto" Margin="0,0,0,12">
           <TextBlock Classes="eyebrow" Text="LYRICS" VerticalAlignment="Center"/>
-          <Button Grid.Column="1" Classes="md lilacline" Command="{Binding OpenLyricsCommand}" IsEnabled="{Binding !Recording}"
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <Button Classes="md" Command="{Binding OpenBoothSheetCommand}" IsEnabled="{Binding !Recording}"
+                  ToolTip.Tip="Your lyrics marked up for singing, moving with the beat while you record">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconMic}" Foreground="{StaticResource Paper}"/>
+                <TextBlock Text="Booth sheet" FontSize="14"/>
+              </StackPanel>
+            </Button>
+            <Button Classes="md lilacline" Command="{Binding OpenLyricsCommand}" IsEnabled="{Binding !Recording}"
                   ToolTip.Tip="Hum a tune and Booth finds words that fit it">
             <StackPanel Orientation="Horizontal" Spacing="8">
               <PathIcon Data="{StaticResource IconSparkle}" Foreground="{StaticResource Lilac}"/>
               <TextBlock Text="Help me write" FontSize="14"/>
             </StackPanel>
           </Button>
+          </StackPanel>
         </Grid>
         <v:LyricLinkBar DockPanel.Dock="Bottom" Margin="0,12,0,0"/>
         <TextBox Text="{Binding LyricsText}" AcceptsReturn="True" TextWrapping="Wrap" FontSize="16" Padding="16"

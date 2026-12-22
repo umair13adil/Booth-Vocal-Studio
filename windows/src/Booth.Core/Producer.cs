@@ -57,13 +57,14 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
     }
 
     /// Start screen → a new song with keys and a click to sing to, synced to the engine and rendered as a guide.
-    public async Task<Song> StartSongAsync(string title, string vibe, Genre genre, MusicalKey key, int bpm, CancellationToken ct = default)
+    public async Task<Song> StartSongAsync(string title, string vibe, Genre genre, MusicalKey key, int bpm, CancellationToken ct = default, List<Section>? form = null)
     {
         Directory.CreateDirectory(LibraryRoot);
         var (songTitle, auto) = NameFor(title, () => SongNamer.Provisional("band", vibe, genre, key));
         var name = Library.Slug(songTitle, LibraryRoot);
         var v = vibe.ToLowerInvariant();
         var arrangement = Arrangement.For(genre, key, bpm) with { ChorusLift = v.Contains("lift"), Strings = v.Contains("string") };
+        if (form is not null) arrangement = arrangement with { Sections = form };
         var song = new Song
         {
             Title = songTitle,

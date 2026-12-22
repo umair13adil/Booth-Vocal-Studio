@@ -208,6 +208,12 @@
                    FontFamily="{StaticResource Mono}" VerticalContentAlignment="Top"
                    Watermark="Paste the whole sheet: Key, Tempo, Rhythm Feel, then sections like [Intro — 8 Bars] with chord rows | Dm | Bb | Gm | A7 |"/>
           <TextBlock Classes="coral" FontSize="14" Text="{Binding SheetError}" TextWrapping="Wrap" IsVisible="{Binding HasSheetError}"/>
+          <Border Classes="card" Padding="20" IsVisible="{Binding HasVocalSheet}">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="semi" FontSize="18" Text="That's a vocal booth sheet"/>
+              <TextBlock Classes="mist" FontSize="14" Text="{Binding VocalSheetLine}" TextWrapping="Wrap" LineHeight="21"/>
+            </StackPanel>
+          </Border>
           <Border Classes="card" Padding="20" IsVisible="{Binding HasSheetPlan}">
             <StackPanel Spacing="12">
               <StackPanel Orientation="Horizontal" Spacing="12">
