@@ -30,21 +30,41 @@ public static class FlSounds
 
         new("Chillout/Strings", "Soft strings", LaneRole.Pad, [Genre.Ballad, Genre.Acoustic, Genre.Jazz, Genre.Funk], 0.45),
         new("Chillout/Pad 2", "Chillout pad", LaneRole.Pad, [Genre.Lofi], 0.25),
-        new("HipHop-Trap/Pad", "Trap pad", LaneRole.Pad, [Genre.Rnb, Genre.Afrobeats], 0.35),
+        // EDM-House's own "Pad" is silent on a real render, so House plays this one.
+        new("HipHop-Trap/Pad", "Trap pad", LaneRole.Pad, [Genre.Rnb, Genre.Afrobeats, Genre.House], 0.35),
         new("Rock/Strings", "Rock strings", LaneRole.Pad, [Genre.Rock], 0.5),
-        new("EDM-House/Pad", "House pad", LaneRole.Pad, [Genre.House], 0.5),
 
         .. Enum.GetValues<DrumKit>().Select(k => new IdeaSound(IdeaSound.KitId(k), k.Name(), LaneRole.Drums, [], 0.5)),
     ];
 
-    /// The trims that make every sound equally loud, from how loud each was measured at the same lane level with its
-    /// current trim: the middle keyboard is the reference, because the voice is balanced against the keys.
-    public static Dictionary<string, double> Trims(IReadOnlyList<(IdeaSound Sound, double Lufs)> measured)
+    /// How far a sound may be corrected, in dB. Lower than this and the notes are so soft that they change the sound itself.
+    public const double LowestTrim = -12, HighestTrim = 6;
+
+    /// The loudness every sound should have: the middle keyboard's, because the voice is balanced against the keys.
+    /// Null when no keyboard was heard.
+    public static double? Target(IEnumerable<(IdeaSound Sound, double Lufs)> measured)
     {
-        var heard = measured.Where(m => m.Lufs > Audio.Loudness.Silence).ToList();
-        var keys = heard.Where(m => m.Sound.Role == LaneRole.Keys).Select(m => m.Lufs - m.Sound.TrimDb).Order().ToList();
-        if (keys.Count == 0) return [];
-        var target = keys[(keys.Count - 1) / 2];
-        return heard.ToDictionary(m => m.Sound.Id, m => Math.Round(Math.Clamp(m.Sound.TrimDb + target - m.Lufs, -24, 6), 1));
+        var keys = measured.Where(m => m.Sound.Role == LaneRole.Keys && m.Lufs > Audio.Loudness.Silence).Select(m => m.Lufs).Order().ToList();
+        return keys.Count == 0 ? null : keys[(keys.Count - 1) / 2];
     }
+
+    /// Too quiet to hear, even turned up.
+    public static bool Silent(double lufs, double target) => lufs <= Audio.Loudness.Silence || lufs < target - 30;
+
+    /// The trim to measure next. Trims change how hard notes are played, and instruments answer that differently: most get
+    /// about 2 dB louder for each 1 dB, some drum kits hardly change. So the step comes from how this sound answered before.
+    public static double NextTrim(IReadOnlyList<(double Trim, double Lufs)> heard, double target)
+    {
+        var near = heard.OrderBy(h => Math.Abs(h.Lufs - target)).ToList();
+        var from = near[0];
+        var slope = 2.0;
+        // Best is one measurement on each side of the target; otherwise the closest two.
+        var other = near.Skip(1).Where(h => h.Trim != from.Trim).OrderBy(h => (h.Lufs > target) == (from.Lufs > target)).Select(h => ((double Trim, double Lufs)?)h).FirstOrDefault();
+        if (other is { } o) slope = Math.Clamp((o.Lufs - from.Lufs) / (o.Trim - from.Trim), 0.25, 5);
+        return Math.Round(Math.Clamp(from.Trim + (target - from.Lufs) / slope, LowestTrim, HighestTrim), 1);
+    }
+
+    /// The trim to keep: of those that were really measured, the one that came closest.
+    public static double BestTrim(IReadOnlyList<(double Trim, double Lufs)> heard, double target) =>
+        Silent(heard.Max(h => h.Lufs), target) ? FlKit.SilentHere : heard.MinBy(h => Math.Abs(h.Lufs - target)).Trim;
 }

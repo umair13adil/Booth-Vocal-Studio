@@ -83,6 +83,17 @@ public sealed class FlKit
         [50] = [Arranger.Snare], [47] = [Arranger.Snare], [45] = [Arranger.Snare], [43] = [Arranger.Kick],
     };
 
+    /// Where a genre's own template has an instrument of the right name that doesn't work for a song.
+    /// EDM-House's "Bass 1" doesn't sound the notes written for it, and its "Pad" is silent (measured on FL Studio 2024).
+    public Dictionary<(Genre, LaneRole), string> GenreSounds { get; init; } = new()
+    {
+        [(Genre.House, LaneRole.Bass)] = "EDM-House/Sub 1",
+        [(Genre.House, LaneRole.Pad)] = "HipHop-Trap/Pad",
+    };
+
+    /// Kits FL ships much hotter than the others, in dB. The Funk kit alone went 2 dB over full scale.
+    public Dictionary<DrumKit, double> KitTrims { get; init; } = new() { [DrumKit.Funk] = -5 };
+
     /// User pins, role name -> "Template/Channel".
     public Dictionary<string, string> Pins { get; init; } = [];
 
@@ -95,9 +106,12 @@ public sealed class FlKit
     {
         var f = kitFile is null ? null : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(kitFile))!, LevelsFile);
         if (f is null || !File.Exists(f)) return [];
-        try { return (JsonSerializer.Deserialize<Dictionary<string, double>>(File.ReadAllText(f)) ?? []).ToDictionary(x => x.Key, x => Math.Clamp(x.Value, -24, 6)); }
+        try { return (JsonSerializer.Deserialize<Dictionary<string, double>>(File.ReadAllText(f)) ?? []).ToDictionary(x => x.Key, x => x.Value <= SilentHere ? SilentHere : Math.Clamp(x.Value, FlSounds.LowestTrim, FlSounds.HighestTrim)); }
         catch (JsonException) { return []; }
     }
+
+    /// Written for a sound that came out silent here, so ideas leave it out.
+    public const double SilentHere = -99;
 
     public static FlKit LoadOrDefault(string? file)
     {
@@ -171,8 +185,11 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
         var file = ProjectFile(song);
         var wav = await fl.RenderAsync(file, "wav", ct: ct);
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputWav))!);
-        File.Copy(wav, outputWav, overwrite: true);
-        log.Step("fl_render", $"FL64 /R → {Path.GetFileName(outputWav)}");
+        var audio = WavFile.Read(wav);
+        var over = Loudness.KeepUnder(audio);
+        if (over > 0) WavFile.Write(outputWav, audio, 24);
+        else File.Copy(wav, outputWav, overwrite: true);
+        log.Step("fl_render", $"FL64 /R → {Path.GetFileName(outputWav)}{(over > 0 ? $" · peaked at +{over:0.0} dB, turned down" : "")}");
         if (fl.LastRenderNote is { } note) log.Step("fl_reopen", note);
         return outputWav;
     }
@@ -186,6 +203,7 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
         var dir = Path.Combine(song.Folder, "Booth previews", "clips");
         var (clipMix, start) = MixWindow.Cut(mix, startSeconds, lengthSeconds, dir);
         var project = Build(clipMix, new StepLog(), out _);
+        project.KeepPlayedChannels();
         var id = MixWindow.Hash(project.ToBytes());
         var flp = Path.Combine(dir, $"clip-{id}.flp");
         var wav = Path.ChangeExtension(flp, ".wav");
@@ -203,7 +221,9 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
             Prune(dir, keep: 40);
         }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outputWav))!);
-        WavFile.Write(outputWav, MixWindow.Slice(WavFile.Read(wav), startSeconds - start, lengthSeconds), 16);
+        var clip = MixWindow.Slice(WavFile.Read(wav), startSeconds - start, lengthSeconds);
+        Loudness.KeepUnder(clip);
+        WavFile.Write(outputWav, clip, 16);
         return outputWav;
     }
 
@@ -221,6 +241,7 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
         {
             var (mix, start) = MixWindow.Cut(job.Mix, startSeconds, lengthSeconds, dir);
             var project = Build(mix, new StepLog(), out var wiring);
+            project.KeepPlayedChannels();
             log.Step("flp_write", $"{Path.GetFileNameWithoutExtension(job.OutputWav)} · {string.Join(" · ", wiring.Lanes.Where(l => l.Key != LaneRole.Vocal).Select(l => $"{l.Key}: {l.Value}"))}");
             clips.Add((job, Path.Combine(dir, $"clip-{MixWindow.Hash(project.ToBytes())}.wav"), project, start));
         }
@@ -239,7 +260,7 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
                 if (missing.Count > 1)
                 {
                     IReadOnlyList<string> made = [];
-                    try { made = await fl.RenderFolderAsync(batch, n => ready?.Invoke(done + n), TimeSpan.FromMinutes(3), ct); }
+                    try { made = await fl.RenderFolderAsync(batch, n => ready?.Invoke(done + n), FolderTimeout(missing.Count), ct); }
                     catch (TimeoutException) { log.Step("fl_render", "The one-launch render took too long, so Booth renders the clips one by one"); }
                     foreach (var wav in made)
                         if (missing.Any(c => Path.GetFileName(c.Wav) == Path.GetFileName(wav))) File.Move(wav, Path.Combine(dir, Path.GetFileName(wav)), overwrite: true);
@@ -262,11 +283,14 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
         foreach (var c in clips)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(c.Job.OutputWav))!);
-            WavFile.Write(c.Job.OutputWav, MixWindow.Slice(WavFile.Read(c.Wav), startSeconds - c.Start, lengthSeconds), 24);
+            WavFile.Write(c.Job.OutputWav, MixWindow.Slice(WavFile.Read(c.Wav), startSeconds - c.Start, lengthSeconds), 32);   // float: a clip over full scale keeps its true loudness
         }
         Prune(dir, keep: 40);
         ready?.Invoke(jobs.Count);
     }
+
+    /// A clip takes FL Studio 10 to 25 seconds, so this only runs out when it is stuck.
+    public static TimeSpan FolderTimeout(int clips) => TimeSpan.FromMinutes(1.5 + clips);
 
     /// The sounds in FlSounds that this FL Studio really has. Two entries that turn out to be the same instrument with
     /// the same settings count once, for the genres of both, so ideas never "differ" only in name.
@@ -277,6 +301,7 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
         var o = new List<IdeaSound>();
         foreach (var s in FlSounds.All)
         {
+            if (trims.GetValueOrDefault(s.Id) <= FlKit.SilentHere) continue;
             var sound = trims.TryGetValue(s.Id, out var db) ? s with { TrimDb = db } : s;
             if (s.Role == LaneRole.Drums) { o.Add(sound); continue; }
             if (s.Id.Split('/', 2) is not [var template, var channel] || LoadTemplateExact(template) is not { } p) continue;
@@ -420,7 +445,8 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
         foreach (var lane in mix.Lanes)
         {
             if (lane.Role == LaneRole.Vocal) continue;
-            var gain = Math.Pow(10, (lane.LevelDb - DefaultLevel(lane.Role)) / 20.0);
+            var trim = lane.Role.IsDrum() ? kit.KitTrims.GetValueOrDefault(a.Kit) : 0;
+            var gain = Math.Pow(10, (lane.LevelDb + trim - DefaultLevel(lane.Role)) / 20.0);
             var notes = new List<FlpNote>();
             if (lane.Role.IsDrum())
             {
@@ -436,10 +462,11 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
             }
             else
             {
-                var ch = WireInstrument(proj, lane.Role, lane.Source, log, lanesWired);
+                var ch = WireInstrument(proj, a.Genre, lane.Role, lane.Source, log, lanesWired);
                 if (ch is null) continue;
+                var up = lane.Role == LaneRole.Bass && PlaysAnOctaveDown(proj.Channels().First(c => c.Id == ch.Value), lanesWired[lane.Role]) ? 12 : 0;
                 notes.AddRange(lane.Notes.Select(e =>
-                    new FlpNote(Ticks(e.StartBeats), e.Note, Math.Max(1, Ticks(e.Length)), ch.Value, Scale(e.Velocity, gain))));
+                    new FlpNote(Ticks(e.StartBeats), e.Note + up, Math.Max(1, Ticks(e.Length)), ch.Value, Scale(e.Velocity, gain))));
             }
             if (!lane.Muted && notes.Count > 0)
             {
@@ -454,6 +481,12 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
         wiring = new Wiring(baseName, lanesWired, drumMap, fpc);
         return proj;
     }
+
+    /// FL's sampled basses (the DirectWave ones in Jazz, Funk and Rock) sound an octave below the note written, like bass
+    /// guitar parts on paper, and play nothing at all below their lowest string. Booth writes the notes it wants to hear.
+    /// `source` is "template / channel", because the channel itself has been renamed by now.
+    static bool PlaysAnOctaveDown(FlpChannel c, string source) =>
+        c.Plugin.Equals("DirectWave", StringComparison.OrdinalIgnoreCase) && source.Split(" / ")[^1].Contains("Bass", StringComparison.OrdinalIgnoreCase);
 
     static int Scale(int velocity, double gain) => Math.Clamp((int)Math.Round(velocity * gain), 1, 127);
 
@@ -490,13 +523,19 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
     FlSource? Pin(LaneRole role) =>
         kit.Pins.TryGetValue(role.ToString(), out var s) && s.Split('/', 2) is [var t, var c] ? new FlSource(t, c) : null;
 
-    int? WireInstrument(FlpProject proj, LaneRole role, string? source, IStepLog log, Dictionary<LaneRole, string> wired)
+    /// A mixer insert FL's templates leave empty (no effects, full volume, on to the master bus like the rest). A bass from
+    /// EDM-House would otherwise play through Chillout's hi-hat insert, 20 dB quieter, and each sound's loudness would
+    /// depend on the song's genre.
+    static int FreeInsert(LaneRole role) => role switch { LaneRole.Keys => 41, LaneRole.Bass => 42, _ => 43 };
+
+    int? WireInstrument(FlpProject proj, Genre genre, LaneRole role, string? source, IStepLog log, Dictionary<LaneRole, string> wired)
     {
         var names = kit.ChannelNames.GetValueOrDefault(role) ?? [role.TrackName()];
         var chosen = source?.Split('/', 2) is [var st, var sc] ? new FlSource(st, sc) : null;
-        if ((chosen ?? Pin(role)) is { } pin && LoadTemplate(pin.Template) is { } pinT && FindByNames(pinT, [pin.Channel]) is { } pinC)
+        var usual = kit.GenreSounds.GetValueOrDefault((genre, role))?.Split('/', 2) is [var gt, var gc] ? new FlSource(gt, gc) : null;
+        if ((chosen ?? Pin(role) ?? usual) is { } pin && LoadTemplate(pin.Template) is { } pinT && FindByNames(pinT, [pin.Channel]) is { } pinC)
         {
-            var id = proj.CopyChannelFrom(pinT, pinC, "Booth " + role.TrackName());
+            var id = proj.CopyChannelFrom(pinT, pinC, "Booth " + role.TrackName(), insert: FreeInsert(role));
             wired[role] = $"{pin.Template} / {pinC.Label}";
             log.Step("flp_channel", $"{role.TrackName()} · {pin.Template} / {pinC}");
             return id;

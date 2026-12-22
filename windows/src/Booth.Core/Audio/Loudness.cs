@@ -41,6 +41,16 @@ public static class Loudness
         return Lufs(loud.Where(p => Lufs(p) > gate).DefaultIfEmpty(0).Average());
     }
 
+    /// Turns audio that goes over full scale down to -0.5 dBFS, so it doesn't crackle when played. Returns how far over
+    /// it was in dB, or 0 when it was fine and nothing changed.
+    public static double KeepUnder(AudioBuffer b)
+    {
+        var peak = b.Peak();
+        if (peak <= 1) return 0;
+        b.NormalizePeak(-0.5);
+        return 20 * Math.Log10(peak);
+    }
+
     /// Brings every clip to the same loudness: `target`, or as close as all of them can get without going over -1 dBFS.
     /// Returns the loudness they ended up at.
     public static double Match(IReadOnlyList<AudioBuffer> clips, double target = -14)

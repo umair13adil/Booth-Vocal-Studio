@@ -165,12 +165,17 @@ public sealed partial class Producer
     }
 
     /// What to render for each idea, mixed on copies of the song.
-    public List<ClipJob> IdeaJobs(Song song, IEnumerable<Idea> ideas) => ideas.Select(idea =>
+    public List<ClipJob> IdeaJobs(Song song, IEnumerable<Idea> ideas)
     {
-        var copy = song.Clone();
-        PutInSong(copy, idea);
-        return new ClipJob(Mix(copy) with { Title = "Booth idea" }, idea.Clip!);
-    }).ToList();
+        var copies = ideas.Select(idea =>
+        {
+            var copy = song.Clone();
+            PutInSong(copy, idea);
+            return (Song: copy, idea.Clip);
+        }).ToList();
+        MakeVocalsTogether(copies.Select(c => c.Song));
+        return copies.Select(c => new ClipJob(Mix(c.Song) with { Title = "Booth idea" }, c.Clip!)).ToList();
+    }
 
     async Task RenderIdeasAsync(Song song, List<Idea> ideas, Action<int>? ready, CancellationToken ct)
     {
@@ -178,7 +183,7 @@ public sealed partial class Producer
         var folder = Path.Combine(song.Folder, "Booth previews", "ideas");
         Directory.CreateDirectory(folder);
         foreach (var idea in ideas) idea.Clip = Path.Combine(folder, $"{idea.Id}.wav");
-        var jobs = IdeaJobs(song, ideas);
+        var jobs = await Task.Run(() => IdeaJobs(song, ideas), ct);
         try
         {
             await Engine.RenderClipsAsync(song, jobs, state.ClipStart, state.ClipSeconds, Log, ready, ct);

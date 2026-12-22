@@ -116,7 +116,8 @@ the song changes. **More like this** gives three close variations, and **Three n
 
 It runs on fixed rules on this PC: no AI provider, no tokens, and the same vocal with the same choices gives the same ideas.
 With FL Studio the three clips are written as three projects in one folder and rendered in one launch
-(`FL64 /R /Ewav /F"folder"`). A clip that doesn't come out of that is rendered on its own.
+(`FL64 /R /Ewav /F"folder"`), holding only the instruments they play. A clip that doesn't come out of that is rendered on
+its own.
 
 The sounds to choose from are listed in `FlSounds.cs`; ones your FL Studio doesn't have are left out. How loud they are
 against each other is a first guess until you measure it on your PC (close FL Studio first):
@@ -128,8 +129,10 @@ dotnet run --project tools\Booth.FlProbe -- ideas C:\temp\booth-ideas "C:\path\t
 
 `sounds` measures every sound and writes `%APPDATA%\Booth\fl-levels.json`, which Booth uses from then on. `ideas` makes
 three ideas for each vocal you give it (or for a made-up one), says what it heard, and times one launch against three.
+Close FL Studio first; `sounds` takes up to ten minutes, because it measures again until every sound is about as loud as the keys. Sounds that turn out silent are left out of the ideas.
 `-- e2e C:\temp\booth-e2e Jazz Funk Rock House` renders a short song in each new genre and measures every part alone.
-This mode has not been run on a real FL Studio yet.
+First run on a real FL Studio on 2026-12-22: the ideas render, and after the fixes that run
+led to, three take about 30 seconds. Nobody has judged the ideas by ear yet.
 
 ## Fit to my voice
 

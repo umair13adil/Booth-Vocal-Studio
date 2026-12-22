@@ -143,7 +143,7 @@ public static class WavFile
         for (var f = 0; f < buf.Length; f++)
             for (var c = 0; c < ch; c++)
             {
-                var v = Math.Clamp(buf.Channels[c][f], -1f, 1f);
+                var v = bits == 32 ? buf.Channels[c][f] : Math.Clamp(buf.Channels[c][f], -1f, 1f);   // float has room above full scale
                 var s = d.AsSpan(o);
                 switch (bits)
                 {

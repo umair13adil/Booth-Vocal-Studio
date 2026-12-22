@@ -191,19 +191,41 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
     /// Booth's own vocal chain applied to the chosen take, at the vocal lane's level.
     public string? ProcessedVocal(Song song)
     {
+        if (VocalPath(song) is not { } output) return null;
+        if (VocalIsMade(song, output)) return output;
+        MakeVocal(song, output);
+        Log.Step("vocal_chain", $"Take {song.CurrentTake!.Number} · {song.Vocal.Name}");
+        if (!song.Tuning.IsOff) Log.Step("vocal_tuning", song.Tuning.Summary);
+        return output;
+    }
+
+    /// Makes the vocals of several versions of a song at once, each on its own processor core: a long take needs a few
+    /// seconds per vocal sound. Tuned vocals are left for `ProcessedVocal`, because they share what Booth heard in the take.
+    void MakeVocalsTogether(IEnumerable<Song> songs)
+    {
+        var todo = songs.Where(s => s.Tuning.IsOff).Select(s => (Song: s, Path: VocalPath(s))).Where(x => x.Path is not null && !VocalIsMade(x.Song, x.Path))
+            .DistinctBy(x => x.Path).ToList();
+        if (todo.Count < 2) return;
+        Parallel.ForEach(todo, x => MakeVocal(x.Song, x.Path!));
+        Log.Step("vocal_chain", $"Take {todo[0].Song.CurrentTake!.Number} · {string.Join(", ", todo.Select(x => x.Song.Vocal.Name))}");
+    }
+
+    static bool VocalIsMade(Song song, string output) =>
+        File.Exists(output) && File.GetLastWriteTimeUtc(output) >= File.GetLastWriteTimeUtc(song.CurrentTake!.File!);
+
+    void MakeVocal(Song song, string output) =>
+        WavFile.Write(output, ShapeVocal(song, song.CurrentTake!.File!, song.Vocal, song.Tuning, Options(song, song.LaneFor(LaneRole.Vocal)?.LevelDb ?? 0)).Vocal, 24);
+
+    /// Where the processed vocal goes: its name says everything it depends on. Null without a take.
+    string? VocalPath(Song song)
+    {
         var take = song.CurrentTake;
         if (take?.File is not { } raw || !File.Exists(raw)) return null;
         var lane = song.LaneFor(LaneRole.Vocal);
         var v = song.Vocal;
         var fx = song.VocalEffects ? $"{v.Tone:0.00}-{v.Smooth:0.00}-{v.Echo:0.00}-{v.Space:0.00}" : "dry";
         var key = $"{take.Number}-{song.VocalCleanup}-{fx}-{lane?.LevelDb ?? 0:0.0}-{song.Arrangement.ExactBpm:0.0}{TuningKey(song)}";
-        var output = Path.Combine(BoothFolder(song), "Vocal", $"vocal {key}.wav");
-        if (File.Exists(output) && File.GetLastWriteTimeUtc(output) >= File.GetLastWriteTimeUtc(raw)) return output;
-        var (processed, _) = ShapeVocal(song, raw, v, song.Tuning, Options(song, lane?.LevelDb ?? 0));
-        WavFile.Write(output, processed, 24);
-        Log.Step("vocal_chain", $"Take {take.Number} · {v.Name}");
-        if (!song.Tuning.IsOff) Log.Step("vocal_tuning", song.Tuning.Summary);
-        return output;
+        return Path.Combine(BoothFolder(song), "Vocal", $"vocal {key}.wav");
     }
 
     public static VocalChain.Options Options(Song song, double levelDb) => new(song.Arrangement.ExactBpm, levelDb,

@@ -35,6 +35,8 @@ public sealed class IdeaClipsTests : IDisposable
         /// How many of a folder's songs come out before FL stops.
         public int Finishes = int.MaxValue;
         public bool Hangs;
+        public TimeSpan? Allowed;
+        public readonly List<FlpProject> Projects = [];
         public string? LastRenderNote => null;
 
         static string Write(string flp)
@@ -49,6 +51,8 @@ public sealed class IdeaClipsTests : IDisposable
         public Task<IReadOnlyList<string>> RenderFolderAsync(string folder, Action<int>? ready = null, TimeSpan? timeout = null, CancellationToken ct = default)
         {
             Folders++;
+            Allowed = timeout;
+            Projects.AddRange(Directory.GetFiles(folder, "*.flp").Select(FlpProject.Load));
             if (Hangs) throw new TimeoutException("FL Studio took too long.");
             var made = Directory.GetFiles(folder, "*.flp").Take(Finishes).Select(Write).ToList();
             ready?.Invoke(made.Count);
@@ -145,14 +149,82 @@ public sealed class IdeaClipsTests : IDisposable
     }
 
     [Fact]
-    public void TrimsMakeEverySoundAsLoudAsTheMiddleKeyboard()
+    public async Task ASoundThatWasSilentWhenMeasuredIsNotOffered()
     {
-        IdeaSound S(string id, LaneRole r, double trim = 0) => new(id, id, r, [], 0.5, trim);
-        var trims = FlSounds.Trims([(S("a", LaneRole.Keys), -20), (S("b", LaneRole.Keys), -24), (S("c", LaneRole.Keys), -28),
-            (S("bass", LaneRole.Bass, -5), -20), (S("quiet", LaneRole.Pad), -60), (S("silent", LaneRole.Pad), Loudness.Silence)]);
-        Assert.Equal((-4, 0, 4), (trims["a"], trims["b"], trims["c"]));
-        Assert.Equal(-9, trims["bass"]);    // it was already 5 dB down, and is still 4 dB too loud
-        Assert.Equal(6, trims["quiet"]);    // never pushed further than this
-        Assert.DoesNotContain("silent", trims.Keys);
+        var kitFile = Path.Combine(dir, "fl-kit.json");
+        File.WriteAllText(Path.Combine(dir, FlKit.LevelsFile), $$"""{ "Chillout/Pad 2": {{FlKit.SilentHere}}, "Chillout/Piano": -40 }""");
+        var sounds = await Engine(new FakeFl(), FlKit.LoadOrDefault(kitFile)).IdeaSoundsAsync();
+        Assert.DoesNotContain(sounds, s => s.Id == "Chillout/Pad 2");
+        Assert.Equal(FlSounds.LowestTrim, sounds.First(s => s.Id == "Chillout/Piano").TrimDb);
+    }
+
+    [Fact]
+    public async Task ManyClipsGetMoreTimeAndAStoppedLaunchKeepsWhatWasFinished()
+    {
+        var fl = new FakeFl();
+        await Engine(fl).RenderClipsAsync(Song(), Jobs(Enumerable.Range(70, 23).ToArray()), 0, 8, new StepLog());
+        // 23 sounds took FL Studio about 4.5 minutes.
+        Assert.True(fl.Allowed > TimeSpan.FromMinutes(9), $"{fl.Allowed}");
+
+        var files = Enumerable.Range(1, 4).Select(i => Path.Combine(dir, $"{i}.wav")).ToList();
+        for (var i = 0; i < 3; i++)
+        {
+            File.WriteAllBytes(files[i], new byte[100]);
+            File.SetLastWriteTimeUtc(files[i], new DateTime(2026, 1, 1, 0, 0, i));
+        }
+        Assert.Equal(files[..3], FlStudioInstall.Finished(files, stopped: false));
+        Assert.Equal(files[..2], FlStudioInstall.Finished(files, stopped: true));   // the third was still being written
+    }
+
+    [Fact]
+    public async Task ClipProjectsCarryOnlyTheChannelsTheyPlay()
+    {
+        var fl = new FakeFl();
+        await Engine(fl).RenderClipsAsync(Song(), Jobs(80, 90), 24, 8, new StepLog());   // past the intro, so the bass plays
+        Assert.Equal(2, fl.Projects.Count);
+        foreach (var p in fl.Projects)
+        {
+            // The template also has drums, pads and strings, which FL Studio would load for nothing.
+            Assert.Equal(["Booth Keys", "Sub 1"], p.Channels().Select(c => c.Label).Order());
+            Assert.Equal([0, 1], p.Channels().Select(c => c.Id));
+            var bass = p.Channels().Single(c => c.Label == "Sub 1").Id;
+            var patterns = p.Patterns();
+            var names = p.PatternNames();
+            Assert.All(patterns[names.Single(n => n.Value == "Bass").Key], n => Assert.Equal(bass, n.Channel));
+            Assert.All(patterns[names.Single(n => n.Value == "Keys").Key], n => Assert.NotEqual(bass, n.Channel));
+        }
+    }
+
+    /// How sounds answered on a real FL Studio (2026-12-22): loudness with no trim, and how many dB louder for each dB of trim.
+    [Theory]
+    [InlineData(-33.9, 2.25, 1)]      // Rock keys: 13.5 dB louder for 6
+    [InlineData(-23.1, 1.8, 1)]       // Chillout piano
+    [InlineData(-31.5, 2.2, 1)]       // Jazz bass
+    [InlineData(-17.5, 0.7, 5)]       // 808 kit, turned down as far as it goes
+    [InlineData(-16.5, 0.13, 10)]     // Dusty kit, which hardly answers at all
+    public void TrimsFollowHowEachSoundAnswers(double plain, double slope, double within)
+    {
+        const double target = -27;
+        var heard = new List<(double Trim, double Lufs)> { (0, plain) };
+        for (var pass = 0; pass < 3; pass++)
+        {
+            var t = FlSounds.NextTrim(heard, target);
+            Assert.InRange(t, FlSounds.LowestTrim, FlSounds.HighestTrim);
+            heard.Add((t, plain + slope * t));
+        }
+        var best = FlSounds.BestTrim(heard, target);
+        Assert.InRange(plain + slope * best, target - within, target + within);
+    }
+
+    [Fact]
+    public void LevelsAreMatchedToTheMiddleKeyboardAndSilentSoundsMarked()
+    {
+        IdeaSound S(string id, LaneRole r) => new(id, id, r, [], 0.5);
+        Assert.Equal(-24, FlSounds.Target([(S("a", LaneRole.Keys), -20), (S("b", LaneRole.Keys), -24), (S("c", LaneRole.Keys), -28), (S("silent", LaneRole.Keys), Loudness.Silence), (S("bass", LaneRole.Bass), -10)]));
+        Assert.Null(FlSounds.Target([(S("silent", LaneRole.Keys), Loudness.Silence)]));
+        Assert.Equal(FlKit.SilentHere, FlSounds.BestTrim([(0, Loudness.Silence)], -24));
+        Assert.Equal(FlKit.SilentHere, FlSounds.BestTrim([(0, -66), (6, -58)], -24));
+        Assert.Equal(6, FlSounds.BestTrim([(0, -45), (6, -33)], -24));   // as close as it gets
+        Assert.Equal(3, FlSounds.BestTrim([(0, -34), (6, -20), (3, -26)], -24));   // the best one measured, not the last guess
     }
 }

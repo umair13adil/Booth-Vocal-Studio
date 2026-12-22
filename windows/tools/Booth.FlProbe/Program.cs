@@ -244,7 +244,8 @@ async Task Sounds(string root, bool save)
     var arr = Arrangement.For(Genre.Lofi, new MusicalKey(9, true), 90) with { Sections = [new Section("Chorus", 1, 8, SectionKind.Chorus)], Strings = true };
     async Task<List<(IdeaSound Sound, double Lufs)>> Measure(string name, Func<IdeaSound, double> trim)
     {
-        var song = new Song { Title = "Sounds", Folder = Path.Combine(root, name), Arrangement = arr, Vocal = VocalSound.Preset("Clean") };
+        // One song for every pass, so a sound whose trim didn't change isn't rendered again.
+        var song = new Song { Title = "Sounds", Folder = Path.Combine(root, "clips"), Arrangement = arr, Vocal = VocalSound.Preset("Clean") };
         Directory.CreateDirectory(song.Folder);
         var jobs = sounds.Select(s =>
         {
@@ -261,13 +262,32 @@ async Task Sounds(string root, bool save)
         return sounds.Select((s, i) => (s with { TrimDb = trim(s) }, Loudness.Integrated(WavFile.Read(jobs[i].OutputWav)))).ToList();
     }
 
+    var heard = sounds.ToDictionary(s => s.Id, _ => new List<(double Trim, double Lufs)>());
+    void Note(List<(IdeaSound Sound, double Lufs)> measured) { foreach (var (s, lufs) in measured) heard[s.Id].Add((s.TrimDb, lufs)); }
     var first = await Measure("as-is", _ => 0);
-    var trims = FlSounds.Trims(first);
-    // Levels are note velocities, so a trim doesn't always change the loudness by exactly as much: measure again.
-    var second = await Measure("trimmed", s => trims.GetValueOrDefault(s.Id));
-    trims = FlSounds.Trims(second);
-    foreach (var (a, b) in first.Zip(second))
-        Console.WriteLine($"  {a.Sound.Role,-6} {a.Sound.Id,-24} {a.Lufs,6:0.0} LUFS as it is, {b.Lufs,6:0.0} with {b.Sound.TrimDb,5:0.0} dB{(a.Lufs <= Loudness.Silence ? "   SILENT" : "")}");
+    Note(first);
+    if (FlSounds.Target(first) is not { } target) { Console.WriteLine("No keyboard could be heard, so there is nothing to match the sounds to. No levels saved."); return; }
+    Console.WriteLine($"Every sound should be at {target:0.0} LUFS, like the middle keyboard");
+    const int passes = 4;
+    for (var pass = 2; pass <= passes; pass++)
+    {
+        double Trim(IdeaSound s)
+        {
+            var h = heard[s.Id];
+            var best = h.MinBy(x => Math.Abs(x.Lufs - target));
+            return Math.Abs(best.Lufs - target) <= 1 || FlSounds.Silent(h.Max(x => x.Lufs), target) ? best.Trim : FlSounds.NextTrim(h, target);
+        }
+        var next = sounds.ToDictionary(s => s.Id, Trim);
+        if (sounds.All(s => heard[s.Id].Any(h => h.Trim == next[s.Id]))) break;   // nothing left to try
+        Note(await Measure($"pass-{pass}", s => next[s.Id]));
+    }
+    var trims = sounds.ToDictionary(s => s.Id, s => FlSounds.BestTrim(heard[s.Id], target));
+    foreach (var s in sounds)
+    {
+        var h = heard[s.Id];
+        var end = trims[s.Id] <= FlKit.SilentHere ? "SILENT, left out of the ideas" : $"saved {trims[s.Id],5:0.0} dB, {h.First(x => x.Trim == trims[s.Id]).Lufs - target,5:+0.0;-0.0;0.0} dB from the target";
+        Console.WriteLine($"  {s.Role,-6} {s.Id,-24} {end}   [{string.Join(", ", h.Distinct().Select(x => $"{x.Trim:0.0} dB: {x.Lufs:0.0}"))}]");
+    }
     var file = Path.Combine(root, FlKit.LevelsFile);
     File.WriteAllText(file, JsonSerializer.Serialize(trims, new JsonSerializerOptions { WriteIndented = true }));
     var booth = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Booth", FlKit.LevelsFile);
@@ -327,12 +347,24 @@ async Task Ideas(string root, string[] vocals)
         Console.WriteLine($"Kept the first: whole song ({song.Seconds:0} s) rendered in {sw.Elapsed.TotalSeconds:0.0} s, {song.Current?.Preview}");
     }
 
-    // The same three clips with one launch each, to see what the shared launch saves.
+    // The same three clips both ways, twice, so neither way always comes second and finds everything already in memory.
     var last = producer.LoadSongs().First();
     var clips = Path.Combine(last.Folder, "Booth previews", "clips");
-    foreach (var f in Directory.GetFiles(clips, "clip-*.wav")) File.Delete(f);
-    var single = Stopwatch.StartNew();
-    foreach (var job in producer.IdeaJobs(last, last.Ideas!.Ideas))
-        await engine.RenderClipAsync(last, job.Mix, last.Ideas.ClipStart, last.Ideas.ClipSeconds, Path.Combine(root, "single.wav"), new StepLog());
-    Console.WriteLine($"\nThe same three with a launch each: {single.Elapsed.TotalSeconds:0.0} s");
+    var (start, length) = (last.Ideas!.ClipStart, last.Ideas.ClipSeconds);
+    var jobs = producer.IdeaJobs(last, last.Ideas.Ideas).Select((j, i) => j with { OutputWav = Path.Combine(root, $"timing-{i + 1}.wav") }).ToList();
+    Console.WriteLine();
+    foreach (var together in new[] { true, false, false, true })
+    {
+        foreach (var f in Directory.GetFiles(clips, "clip-*.wav")) File.Delete(f);
+        var sw = Stopwatch.StartNew();
+        var at = new List<string>();
+        if (together) await engine.RenderClipsAsync(last, jobs, start, length, new StepLog());
+        else
+            foreach (var job in jobs)
+            {
+                await engine.RenderClipAsync(last, job.Mix, start, length, job.OutputWav, new StepLog());
+                at.Add($"{sw.Elapsed.TotalSeconds:0.0}");
+            }
+        Console.WriteLine(together ? $"The same three in one launch: {sw.Elapsed.TotalSeconds:0.0} s" : $"The same three with a launch each: {sw.Elapsed.TotalSeconds:0.0} s (ready at {string.Join(", ", at)})");
+    }
 }
