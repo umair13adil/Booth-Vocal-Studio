@@ -10,10 +10,6 @@ public sealed class TourTests : IDisposable
     string Log => Path.Combine(dir, "tours.json");
     public void Dispose() { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
 
-    /// Features in pull requests that weren't merged yet when this was written. Once one is merged its walkthrough plays by itself;
-    /// take its id out of this list then, so a later rename of its button or view is caught.
-    static readonly string[] Waiting = ["ideas", "fit", "tuning", "words", "lyrics", "boothsheet", "memory"];
-
     [Fact]
     public void EveryButtonAndViewNamedByAWalkthroughExists()
     {
