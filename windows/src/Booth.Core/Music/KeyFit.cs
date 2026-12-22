@@ -3,7 +3,7 @@ using Booth.Core.Audio;
 namespace Booth.Core.Music;
 
 /// The tune moved by `Shift` semitones and held against the singer's range.
-public sealed record KeyFit(int Shift, MusicalKey Key, List<SungNote> TooHigh, List<SungNote> TooLow, double Strain)
+public sealed record KeyFit(int Shift, MusicalKey Key, List<RangeNote> TooHigh, List<RangeNote> TooLow, double Strain)
 {
     public bool Fits => TooHigh.Count == 0 && TooLow.Count == 0;
     public double OutSeconds => TooHigh.Sum(n => n.Seconds) + TooLow.Sum(n => n.Seconds);
@@ -35,7 +35,7 @@ public static class KeyFitter
 
     public static KeyFit At(SungTune tune, VoiceRange range, int shift)
     {
-        List<SungNote> high = [], low = [];
+        List<RangeNote> high = [], low = [];
         double strain = 0;
         foreach (var n in tune.Notes.Select(n => n with { Note = n.Note + shift }))
         {
@@ -72,7 +72,7 @@ public static class KeyFitter
     public const int SureInKey = 70;
 
     /// "C5 and B4 in the Chorus": the notes furthest out first, and where most of that singing is.
-    static string Names(List<SungNote> notes, bool high)
+    static string Names(List<RangeNote> notes, bool high)
     {
         var top = (high ? notes.OrderByDescending(n => n.Note) : notes.OrderBy(n => n.Note)).Select(n => SungNotes.NoteName(n.Note)).ToList();
         var list = top.Count switch

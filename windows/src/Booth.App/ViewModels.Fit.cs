@@ -59,7 +59,7 @@ public sealed partial class MainViewModel
     public string AdviceTitle => advice is { } a ? KeyFitter.Title(a) : "";
     public string AdviceDetail => advice is { } a && MyRange is { } r ? KeyFitter.Detail(a, r) : "";
     KeyFit? Shown => advice is not null && Tune is { } t && MyRange is { } r ? KeyFitter.At(t, r, FitShift) : null;
-    public IReadOnlyList<SungNote> FitNotes => Tune?.Notes.Select(n => n with { Note = n.Note + FitShift }).ToList() ?? [];
+    public IReadOnlyList<RangeNote> FitNotes => Tune?.Notes.Select(n => n with { Note = n.Note + FitShift }).ToList() ?? [];
     public string ShownKey => Shown?.Key.LongName ?? "";
     public string ShownLine => Shown is { } f && MyRange is { } r ? KeyFitter.Line(f, r) : "";
     public bool CanUseKey => Shown is { } f && Song is { } s && f.Key != s.Arrangement.Key && !IsBusy && !FitListening;
@@ -264,7 +264,7 @@ public sealed partial class MainViewModel
             fitTune = (s.Id, take.Number, heard);
             Weigh();
             if (Screen == Screen.Record && advice is { Move: true } a)
-                LastSummary = $"Take {take.Number} saved. {KeyFitter.Detail(a, r)} Open Fit to my voice to hear the band there.";
+                LastSummary = $"Take {take.Number} saved. {KeyFitter.Detail(a, r)} Fit to my voice can move the song.";
         }
         catch (Exception e) when (e is IOException or InvalidDataException) { /* only a hint: the take itself is safe */ }
     }

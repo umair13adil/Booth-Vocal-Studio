@@ -9,10 +9,10 @@ namespace Booth.App;
 /// Notes outside the band are coral.
 public sealed class FitChart : Control
 {
-    public static readonly StyledProperty<IReadOnlyList<SungNote>?> NotesProperty = AvaloniaProperty.Register<FitChart, IReadOnlyList<SungNote>?>(nameof(Notes));
+    public static readonly StyledProperty<IReadOnlyList<RangeNote>?> NotesProperty = AvaloniaProperty.Register<FitChart, IReadOnlyList<RangeNote>?>(nameof(Notes));
     public static readonly StyledProperty<VoiceRange?> RangeProperty = AvaloniaProperty.Register<FitChart, VoiceRange?>(nameof(Range));
     static FitChart() => AffectsRender<FitChart>(NotesProperty, RangeProperty);
-    public IReadOnlyList<SungNote>? Notes { get => GetValue(NotesProperty); set => SetValue(NotesProperty, value); }
+    public IReadOnlyList<RangeNote>? Notes { get => GetValue(NotesProperty); set => SetValue(NotesProperty, value); }
     public VoiceRange? Range { get => GetValue(RangeProperty); set => SetValue(RangeProperty, value); }
 
     public override void Render(DrawingContext ctx)

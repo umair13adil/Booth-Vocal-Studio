@@ -11,10 +11,10 @@ public sealed record VoiceRange(int Low, int High)
 }
 
 /// How long one note was sung, and the part of the song where most of it was.
-public sealed record SungNote(int Note, double Seconds, string? Part = null);
+public sealed record RangeNote(int Note, double Seconds, string? Part = null);
 
 /// The notes of a song's tune as the singer sang them, in the key they sang them in.
-public sealed record SungTune(MusicalKey Key, List<SungNote> Notes, string Source)
+public sealed record SungTune(MusicalKey Key, List<RangeNote> Notes, string Source)
 {
     /// % of the singing that lands on the key: low when the singer wasn't following the band.
     public int InKey { get; init; }
@@ -75,7 +75,7 @@ public static class SungNotes
             }
         }
         var notes = Enumerable.Range(0, 128).Where(n => seconds[n] >= Shortest)
-            .Select(n => new SungNote(n, Math.Round(seconds[n], 2), parts.TryGetValue(n, out var d) ? d.MaxBy(x => x.Value).Key : null)).ToList();
+            .Select(n => new RangeNote(n, Math.Round(seconds[n], 2), parts.TryGetValue(n, out var d) ? d.MaxBy(x => x.Value).Key : null)).ToList();
         return notes.Sum(n => n.Seconds) < 1.5 ? null : new SungTune(key, notes, source) { InKey = inKey * 100 / Math.Max(1, voiced) };
     }
 

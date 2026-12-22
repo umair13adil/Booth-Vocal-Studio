@@ -47,7 +47,7 @@ public class KeyFitTests : IDisposable
 
     static VocalAnalysis Hear(AudioBuffer b) => VocalAnalyzer.Analyze(VocalAnalyzer.ToAnalysisRate(b));
     static SungTune TuneOf(MusicalKey key, params (int Note, double Seconds)[] notes) =>
-        new(key, notes.Select(n => new SungNote(n.Note, n.Seconds, "Chorus")).OrderBy(n => n.Note).ToList(), "test") { InKey = 100 };
+        new(key, notes.Select(n => new RangeNote(n.Note, n.Seconds, "Chorus")).OrderBy(n => n.Note).ToList(), "test") { InKey = 100 };
 
     [Theory]
     [InlineData(43, 64)]   // a low man's voice
