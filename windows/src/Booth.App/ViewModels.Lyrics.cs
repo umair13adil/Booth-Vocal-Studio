@@ -205,6 +205,7 @@ public sealed partial class MainViewModel
             return;
         }
         StopAll();
+        if (!await GuideReady(s)) return;
         LoopPart = null;
         LyricNote = null;
         try { Audio.StartRecording(HumFile(s)); }

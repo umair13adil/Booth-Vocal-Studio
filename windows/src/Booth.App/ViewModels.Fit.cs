@@ -205,6 +205,7 @@ public sealed partial class MainViewModel
         if (!HearingTune)
         {
             if (FitListening || !CanHearTune) return;
+            if (!await GuideReady(s)) return;
             LoopPart = null;
             var part = FitParts.FirstOrDefault(p => p.IsSelected)?.Value;
             fitFrom = part is null ? 0 : (part.StartBar - 1) * s.Arrangement.BarSeconds;

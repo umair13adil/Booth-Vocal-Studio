@@ -151,6 +151,8 @@ public sealed class Song
     public GuideState? Guide { get; set; }
     /// "Three ideas for my vocal": the singer's choices and the ideas made so far.
     public IdeasState? Ideas { get; set; }
+    /// What the guide on disk was made from (see Producer.GuideKey). Unset in songs from before Booth kept track.
+    public string? GuideMade { get; set; }
     /// The song sheet the band was built from (pasted from Gemini, ChatGPT, Claude...).
     public string? Sheet { get; set; }
     /// How Booth tidies the raw take: "raw", "level" (even out the level) or "rumble" (level + 90 Hz high-pass).

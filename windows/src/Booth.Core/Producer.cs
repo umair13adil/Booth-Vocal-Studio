@@ -135,8 +135,39 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
     {
         var mix = Mix(song, vocal: false, forGuide: true);
         await Engine.SyncAsync(song, mix, Log, ct);
-        if (Engine.Features.HeadlessRender)
-            await Engine.RenderAsync(song, GuideFile(song), Log, ct);
+        if (!Engine.Features.HeadlessRender) return;
+        var madeFrom = GuideKey(song);
+        await Engine.RenderAsync(song, GuideFile(song), Log, ct);
+        song.GuideMade = madeFrom;
+    }
+
+    /// What the singer follows in the guide: key, tempo, parts, chords and groove. Sounds and levels are left out, so a
+    /// moved slider never makes them wait for a render before a take.
+    static string GuideKey(Song song)
+    {
+        var a = song.Arrangement;
+        return MixWindow.Hash(System.Text.Json.JsonSerializer.Serialize(
+            new object?[] { a.Key, a.ExactBpm, a.Genre, a.Sections, a.ChordPerBar, a.DrumStyle, a.Groove, a.HeldKeys, a.Stripped }, Library.Json));
+    }
+
+    /// The song has changed since its guide was made (an idea was kept, or new chords, or an older version came back), so a
+    /// take sung to it wouldn't fit. Songs that start from a vocal have no guide to sing to.
+    public bool GuideOutOfDate(Song song) =>
+        Engine.Features.HeadlessRender && song.Guide is null && song.GuideMade is { } made && made != GuideKey(song);
+
+    /// Renders the guide again if the song has moved on from it. Called just before the singer needs it, because every
+    /// render takes a while.
+    public async Task FreshGuideAsync(Song song, CancellationToken ct = default)
+    {
+        if (!GuideOutOfDate(song)) return;
+        try { await RenderGuideAsync(song, ct); }
+        catch
+        {
+            try { await SyncSongAsync(song, CancellationToken.None); } catch (Exception e) when (e is IOException or InvalidOperationException) { }
+            throw;
+        }
+        Library.Save(song);
+        if (song.Versions.Count > 0) await SyncSongAsync(song, ct);
     }
 
     // ---------- takes ----------

@@ -423,7 +423,7 @@ public sealed partial class MainViewModel
     void LeaveBooth()
     {
         if (Tapping) { StopTapping(false); return; }
-        if (Recording) { BoothRecord(); return; }
+        if (Recording) { _ = BoothRecord(); return; }
         StopAll();
         FlushLyrics();
         InBooth = false;
@@ -436,7 +436,7 @@ public sealed partial class MainViewModel
         if (Recording || Tapping || IsBusy) return;
         if (Rolling) StopAll();
         else if (HasTakes) await ListenBack();
-        else PlayBacking(PositionSeconds);
+        else if (Song is { } s && await GuideReady(s)) PlayBacking(PositionSeconds);
         RaiseBooth();
     }
 
@@ -446,10 +446,14 @@ public sealed partial class MainViewModel
     }
 
     [RelayCommand]
-    void BoothRecord()
+    async Task BoothRecord()
     {
-        if (Tapping || IsBusy) return;
-        if (!Recording) StopAll();
+        if (Tapping || IsBusy || Song is not { } s) return;
+        if (!Recording)
+        {
+            StopAll();
+            if (!await GuideReady(s)) { RaiseBooth(); return; }
+        }
         ToggleRecord();
         if (!Recording) PositionSeconds = 0;
         RaiseBooth();
@@ -480,9 +484,9 @@ public sealed partial class MainViewModel
     // ---------- tapping the lines ----------
 
     [RelayCommand]
-    void StartTapping()
+    async Task StartTapping()
     {
-        if (!BoothIdle || IsBusy || Timeline is null || SingTo is null) return;
+        if (!BoothIdle || IsBusy || Timeline is null || SingTo is null || Song is not { } s || !await GuideReady(s)) return;
         StopAll();
         taps.Clear();
         PositionSeconds = 0;
