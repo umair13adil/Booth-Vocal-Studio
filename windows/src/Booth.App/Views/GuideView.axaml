@@ -69,6 +69,23 @@
                 </Button>
                 <TextBlock Classes="semi" FontSize="20" Text="{Binding GuideRecordHint}" VerticalAlignment="Center"/>
               </StackPanel>
+              <!-- Words to sing: a tune often comes before them -->
+              <Border Classes="card" Padding="20,14">
+                <StackPanel Spacing="10">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Your lyrics" FontSize="16" FontWeight="Medium" VerticalAlignment="Center"/>
+                    <Button Grid.Column="1" Classes="md lilacline" Command="{Binding OpenLyricsCommand}" IsEnabled="{Binding !Recording}"
+                            ToolTip.Tip="Hum a tune and Booth finds words that fit it">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <PathIcon Data="{StaticResource IconSparkle}" Foreground="{StaticResource Lilac}"/>
+                        <TextBlock Text="Help me write" FontSize="14"/>
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+                  <TextBox Text="{Binding LyricsText}" AcceptsReturn="True" TextWrapping="Wrap" FontSize="16" MinHeight="64" MaxHeight="220"
+                           VerticalContentAlignment="Top" Watermark="No words yet? Hum the tune and let Booth suggest some."/>
+                </StackPanel>
+              </Border>
             </StackPanel>
 
             <Button Classes="lg" HorizontalAlignment="Left" Height="48" Command="{Binding PickVocalCommand}" IsVisible="{Binding GuideFromFile}">

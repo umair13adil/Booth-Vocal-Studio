@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Booth.Core.Agent;
 using Booth.Core.Model;
+using Booth.Core.Music;
 
 namespace Booth.App;
 
@@ -38,6 +39,9 @@ public sealed class Settings
     public bool StopAtBudget { get; set; } = true;
     /// How hard the AI thinks: "low" (cheapest), "medium" or "high".
     public string AskEffort { get; set; } = "medium";
+
+    /// The language "Help me write" last wrote in.
+    public LyricLanguage LyricLanguage { get; set; }
 
     /// Older settings files kept one Anthropic key here.
     public string? ApiKeyProtected { get; set; }

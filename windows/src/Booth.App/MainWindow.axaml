@@ -107,6 +107,14 @@
       </Panel>
     </DockPanel>
 
+    <!-- Help me write: hum a tune, get words that fit it -->
+    <Border Background="#B3000000" IsVisible="{Binding LyricsOpen}">
+      <Border Background="{StaticResource Panel}" CornerRadius="22" BorderBrush="{StaticResource Line}" BorderThickness="1"
+              MaxWidth="980" Margin="40,24" VerticalAlignment="Center" HorizontalAlignment="Stretch" BoxShadow="0 20 60 0 #80000000">
+        <v:LyricHelpView/>
+      </Border>
+    </Border>
+
     <!-- Sheets (Sound picker, Vocal sound, Settings) -->
     <Border Background="#B3000000" IsVisible="{Binding HasSheet}">
       <Border Background="{StaticResource Panel}" CornerRadius="22" BorderBrush="{StaticResource Line}" BorderThickness="1"

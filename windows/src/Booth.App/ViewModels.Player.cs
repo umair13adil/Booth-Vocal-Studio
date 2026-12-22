@@ -197,7 +197,7 @@ public sealed partial class MainViewModel
             return $"This song: {TokenUse.Short(t)} tokens{(cost.Length > 0 ? $" · {cost}" : "")}";
         }
     }
-    public string BudgetTip => "One-tap changes, sliders, sounds, playback and mastering never use AI. Only Ask Booth does.";
+    public string BudgetTip => "One-tap changes, sliders, sounds, playback and mastering never use AI. Only Ask Booth and Help me write do.";
 
     void RaiseTokens()
     {
@@ -246,6 +246,19 @@ public sealed partial class MainViewModel
         }
     }
 
+    /// Counts what a cloud AI call used towards the month's budget, and returns what it cost (null when the price isn't known).
+    double? LogUsage(Song s, AgentSettings agent, string prompt, TokenUse use, int calls, int songVersion)
+    {
+        var cost = Pricing.Cost(use, Pricing.For(agent.Provider.Id, agent.Model));
+        Usage.Add(new UsageEntry
+        {
+            SongId = s.Id, Song = s.Title, Provider = agent.Provider.Id, Model = string.IsNullOrWhiteSpace(agent.Model) ? BoothAgent.Model : agent.Model,
+            Prompt = prompt, Input = use.Input, Output = use.Output, CacheRead = use.CacheRead,
+            CacheWrite = use.CacheWrite, Calls = calls, Cost = cost, SongVersion = songVersion,
+        });
+        return cost;
+    }
+
     async Task SendAsk(Song s, string prompt, AgentSettings agent)
     {
         Transcript.Add(new Bubble(prompt, true));
@@ -261,15 +274,7 @@ public sealed partial class MainViewModel
         Thinking = false;
         if (result is not null)
         {
-            var price = Pricing.For(agent.Provider.Id, agent.Model);
-            var cost = Pricing.Cost(result.Usage, price);
-            Usage.Add(new UsageEntry
-            {
-                SongId = s.Id, Song = s.Title, Provider = agent.Provider.Id, Model = string.IsNullOrWhiteSpace(agent.Model) ? BoothAgent.Model : agent.Model,
-                Prompt = prompt, Input = result.Usage.Input, Output = result.Usage.Output, CacheRead = result.Usage.CacheRead,
-                CacheWrite = result.Usage.CacheWrite, Calls = result.Calls, Cost = cost, SongVersion = versionBefore,
-            });
-            var money = Pricing.Money(cost);
+            var money = Pricing.Money(LogUsage(s, agent, prompt, result.Usage, result.Calls, versionBefore));
             Transcript.Add(new Bubble(result.Reply, false,
                 $"{TokenUse.Short(result.Usage.Total)} tokens · {result.Calls} call{(result.Calls == 1 ? "" : "s")}{(money.Length > 0 ? $" · {money}" : "")}"));
             LastSummary = null;
