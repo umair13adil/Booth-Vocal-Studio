@@ -334,7 +334,7 @@ public sealed partial class MainViewModel : ObservableObject
         Jam = new JamViewModel(this);
         ConfigureEngine();
         RefreshSongs();
-        Audio.Stopped += () => Dispatcher.UIThread.Post(() => { Rolling = false; Previewing = null; foreach (var c in Compare) c.Playing = false; });
+        Audio.Stopped += () => Dispatcher.UIThread.Post(() => { if (PlayingInFl) return; Rolling = false; Previewing = null; foreach (var c in Compare) c.Playing = false; });
         clock = new DispatcherTimer(TimeSpan.FromMilliseconds(60), DispatcherPriority.Background, (_, _) => Tick());
         clock.Start();
         LoadSettingsForm();
@@ -345,16 +345,18 @@ public sealed partial class MainViewModel : ObservableObject
 
     void Tick()
     {
-        if (Audio.Playing || Audio.Recording)
+        var inFl = PlayingInFl;
+        if (inFl || Audio.Playing || Audio.Recording)
         {
-            PositionSeconds = Audio.Recording && !Audio.Playing ? recordClock.Elapsed.TotalSeconds : Audio.Position.TotalSeconds - playOffset;
+            if (inFl) TickFlLive();
+            else PositionSeconds = Audio.Recording && !Audio.Playing ? recordClock.Elapsed.TotalSeconds : Audio.Position.TotalSeconds - playOffset;
             OnPropertyChanged(nameof(BarText));
             OnPropertyChanged(nameof(TimeText));
             OnPropertyChanged(nameof(Fraction));
             OnPropertyChanged(nameof(SectionName));
             OnPropertyChanged(nameof(TransportText));
             OnPropertyChanged(nameof(LiveTake));
-            KeepLooping();
+            if (!inFl) KeepLooping();
             RaisePlayer();
         }
     }
@@ -504,7 +506,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnErrorChanged(string? value) { OnPropertyChanged(nameof(HasError)); OnPropertyChanged(nameof(ShowToast)); }
     partial void OnEngineReadyChanged(bool value) { OnPropertyChanged(nameof(EngineDot)); OnPropertyChanged(nameof(CanStart)); Jam.EngineChanged(); }
     partial void OnEngineOfflineChanged(bool value) => OnPropertyChanged(nameof(EngineDot));
-    partial void OnRollingChanged(bool value) { RaisePlayer(); OnPropertyChanged(nameof(PlayBandLabel)); OnPropertyChanged(nameof(RecordEyebrow)); OnPropertyChanged(nameof(RecordHint)); OnPropertyChanged(nameof(GuideRecordHint)); }
+    partial void OnRollingChanged(bool value) { if (!value) StopFlLive(); RaisePlayer(); OnPropertyChanged(nameof(PlayBandLabel)); OnPropertyChanged(nameof(RecordEyebrow)); OnPropertyChanged(nameof(RecordHint)); OnPropertyChanged(nameof(GuideRecordHint)); }
     partial void OnRecordingChanged(bool value)
     {
         foreach (var n in new[] { nameof(RecordEyebrow), nameof(RecordHint), nameof(GuideRecordHint), nameof(GuideRecordState), nameof(HasLiveTake), nameof(NoTakes), nameof(LiveTake) })
@@ -1082,6 +1084,8 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (Rolling) { StopAll(); return; }
         if (Song is not { } s) return;
+        // Changes FL hasn't got yet can only be heard by rendering them.
+        if (!Dirty && await TryPlayInFl(s)) return;
         var v = s.Versions.FirstOrDefault(x => x.Number == s.CurrentVersion);
         if (v?.Preview is not { } p || !File.Exists(p) || Dirty)
         {
@@ -1230,7 +1234,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (Dirty || s.Versions.Count == 0) { await Run("Saving your mix", ct => Producer.CommitVersionAsync(s, "mix", ct)); Dirty = false; }
         await Run($"Opening {EngineName}", ct => Producer.Engine.OpenInDawAsync(s, ct));
         if (Producer.Engine is FlStudioEngine)
-            LastSummary = "The song is open in FL Studio. Close FL Studio before asking Booth for more changes, so Booth can render.";
+            LastSummary = $"The song is open in FL Studio. {(FlLiveSetUp ? "Once it has loaded, Play in Booth plays it there. " : "")}Close FL Studio before asking Booth for more changes, so Booth can render.";
     }
 
     [RelayCommand]

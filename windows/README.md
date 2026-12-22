@@ -47,6 +47,28 @@ goes around the open app:
    and *Master & export* masters the render in Booth (glue compression, tone, peaks at -1 dB).
 4. **Open in FL Studio** opens the same project with every channel, pattern and clip editable.
 
+### Play live from an open FL Studio
+
+Optional. Without it, Play in Booth always plays Booth's own render. With it, when the song is open in FL Studio,
+the studio's Play, Stop, seek, skip and part loop drive FL Studio in Song mode, so you hear the project as it is in FL,
+including edits you just made there. The playhead follows FL.
+
+Set up once:
+
+1. Install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) and add two ports named exactly
+   `Booth` and `Booth Reply`.
+2. Copy the folder `windows\scripts\fl-studio\BoothTransport` into
+   `Documents\Image-Line\FL Studio\Settings\Hardware\` and restart FL Studio.
+3. In FL Studio, **Options > MIDI Settings**: under Input pick `Booth`, enable it, set Controller type to
+   **Booth Transport (user)** and give it a port number no other device uses. Under Output pick `Booth Reply` and give
+   it the **same** port number.
+
+Booth plays its own render instead (and says why) when FL has another project open, when the script doesn't answer, or
+when Booth changed the song after FL opened it. This only controls playback: Booth still can't change a project that is
+open in FL, and FL must still be closed while Booth renders. Booth's volume slider doesn't change FL's volume, and
+comparing versions always plays Booth's renders.
+Turn it off or rename the ports with `FlLivePlay`, `FlMidiPort` and `FlMidiReplyPort` in `settings.json`.
+
 The project writer is a C# port of the format work in
 [Project5pi MIDI for Claude](https://github.com/ProjectFlowmar/project5pi-midi-for-claude) (MIT), which documents the
 `.flp` event layout up to FL Studio 2026.
@@ -64,7 +86,8 @@ The project writer is a C# port of the format work in
 | Render and master | yes, FL renders; Booth masters | yes |
 | Load a specific third-party plugin by name | no (FL can't load plugins from outside) | yes |
 | Move FL's mixer faders or add mixer effects | no, not from a project file yet | yes |
-| Live record and transport inside FL | no; FL must be **closed** while Booth renders | yes |
+| Play, stop and seek inside the open DAW | optional, see [Play live from an open FL Studio](#play-live-from-an-open-fl-studio) | yes |
+| Record inside the DAW | no, Booth records; FL must be **closed** while Booth renders | yes |
 | Ask Booth | Booth's own tools; Claude, OpenAI, Gemini and more | Booth's tools plus Ardour's MCP tools; Claude only |
 | Guided flow previews | clean-up, sound and tempo instant; chords, band, mix and master render only the preview's bars in FL, and a preview you've heard before plays at once. The whole song renders once, when you finish | rendered by Ardour |
 | Redo any guided step | yes: click a step in the checklist (or **Redo a step** in the studio) | not yet |

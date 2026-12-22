@@ -81,6 +81,9 @@ public sealed class FlStudioInstall
         catch { return false; }
     }
 
+    /// The FL Studio processes running now.
+    public Func<IReadOnlyList<int>> RunningPids { get; set; } = () => FlProcesses().Select(p => p.Pid).ToList();
+
     /// Shown while a render runs: FL Studio's command-line render opens FL's window, renders, then closes it.
     public const string RenderNotice =
         "FL Studio opens by itself for a moment to render, then closes. Leave it be, and don't open FL Studio until Booth is done.";
