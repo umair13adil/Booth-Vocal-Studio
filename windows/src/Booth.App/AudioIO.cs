@@ -1,4 +1,5 @@
 using Booth.Core.Audio;
+using NAudio.CoreAudioApi;
 using NAudio.Wave;
 
 namespace Booth.App;
@@ -22,6 +23,9 @@ public sealed class AudioIO : IDisposable
     public bool Listening => input is not null;
     public string? PlayingFile { get; private set; }
     public event Action? Stopped;
+    /// How often Level comes.
+    const int LevelMs = 30;
+    public const double LevelSeconds = LevelMs / 1000.0;
     /// Input level 0..1, for the meter.
     public event Action<float>? Level;
     /// Live sung pitches land here while the mic is open.
@@ -56,7 +60,7 @@ public sealed class AudioIO : IDisposable
     }
     public TimeSpan Length => reader?.TotalTime ?? TimeSpan.Zero;
 
-    /// The microphones Windows offers, first the one Booth uses unless another is picked.
+    /// The microphones Windows offers, as this version of Windows orders them.
     public static string[] Mics()
     {
         if (!OperatingSystem.IsWindows()) return [];
@@ -71,7 +75,28 @@ public sealed class AudioIO : IDisposable
 
     /// The microphone picked in setup (its Windows name), used for takes and for jamming.
     public static string? PreferredMic { get; set; }
-    public static int MicDevice => PreferredMic is { } name ? Math.Max(0, Array.IndexOf(Mics(), name)) : 0;
+    public static int MicDevice => Math.Max(0, Booth.Core.Model.Mics.Pick(Mics(), PreferredMic));
+
+    /// Microphones this computer has that are switched off in Windows' sound settings, so no app can list them.
+    public static string[] DisabledMics()
+    {
+        if (!OperatingSystem.IsWindows()) return [];
+        try
+        {
+            using var devices = new MMDeviceEnumerator();
+            var names = new List<string>();
+            foreach (var d in devices.EnumerateAudioEndPoints(DataFlow.Capture, DeviceState.Disabled))
+                using (d)
+                    try { names.Add(d.FriendlyName); }
+                    catch (System.Runtime.InteropServices.COMException) { }   // one unreadable device doesn't hide the others
+            return [.. names];
+        }
+        catch (System.Runtime.InteropServices.COMException) { return []; }
+    }
+
+    /// Windows' own list of recording devices, the one place where a mic can be switched on again.
+    public static void OpenRecordingDevices() =>
+        System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("control.exe", "mmsys.cpl,,1") { UseShellExecute = true });
 
     public static string MicName
     {
@@ -115,7 +140,7 @@ public sealed class AudioIO : IDisposable
     {
         if (!IsWindows || input is not null || WaveInEvent.DeviceCount == 0) return;
         var rate = 48000;
-        input = new WaveInEvent { DeviceNumber = MicDevice, WaveFormat = new WaveFormat(rate, 16, 1), BufferMilliseconds = 30 };
+        input = new WaveInEvent { DeviceNumber = MicDevice, WaveFormat = new WaveFormat(rate, 16, 1), BufferMilliseconds = LevelMs };
         input.DataAvailable += (_, e) =>
         {
             lock (gate) writer?.Write(e.Buffer, 0, e.BytesRecorded);

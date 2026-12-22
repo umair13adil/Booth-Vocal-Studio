@@ -186,6 +186,7 @@ public sealed partial class SetupViewModel : ObservableObject
 
     public ObservableCollection<string> Mics { get; } = [];
     [ObservableProperty] string? selectedMic;
+    [ObservableProperty] string? offNote;
     [ObservableProperty] double level;
     [ObservableProperty] bool micOpen;
     [ObservableProperty] bool playedSound;
@@ -198,6 +199,7 @@ public sealed partial class SetupViewModel : ObservableObject
         : !MicOpen ? "Windows won't let Booth use this microphone. Another app may be holding it, or it's switched off in Windows' privacy settings."
         : mic.State switch
         {
+            MicState.NoSignal when SelectedMic is { } m && Booth.Core.Model.Mics.IsVirtual(m) => Booth.Core.Model.Mics.SilentNote(m),
             MicState.NoSignal => "Nothing at all is coming in. The mic may be muted, or switched off for desktop apps in Windows' privacy settings.",
             MicState.TooLoud => "Too loud: it may distort. Turn the input gain down or step back a little.",
             MicState.Good => "Sounds good. Keep this distance from the mic.",
@@ -213,7 +215,8 @@ public sealed partial class SetupViewModel : ObservableObject
         fillingMics = true;
         Mics.Clear();
         foreach (var m in AudioIO.Mics()) Mics.Add(m);
-        SelectedMic = Mics.Contains(AudioIO.PreferredMic ?? "") ? AudioIO.PreferredMic : Mics.FirstOrDefault();
+        SelectedMic = Mics.Contains(AudioIO.PreferredMic ?? "") ? AudioIO.PreferredMic : Mics.ElementAtOrDefault(Booth.Core.Model.Mics.Pick(Mics, null));
+        OffNote = Booth.Core.Model.Mics.OffNote(AudioIO.DisabledMics());
         fillingMics = false;
         ListenAgain();
     }

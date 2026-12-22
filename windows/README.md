@@ -54,6 +54,10 @@ The mic button at the top of every screen where Booth listens (Record, the sound
 which mic it hears and switches it: the list has a live level, picks up mics plugged in since, and the choice is kept
 for next time. It's locked during a take or a jam.
 
+A mic that is turned off in Windows is missing from every app's list; Booth names it there and opens the Windows page
+to turn it on. Booth also says so when nothing at all comes in from the mic, in the list and during a take or a jam. That
+is usual for virtual mics (Voicemeeter, VB-Cable) while their app isn't running, so Booth starts with a real mic if it can.
+
 ![The mic list on the Record screen](../docs/screenshots/windows-mic.png)
 
 ## Walkthroughs

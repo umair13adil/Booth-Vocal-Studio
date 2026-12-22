@@ -24,6 +24,8 @@ public sealed class JamAudio : IDisposable
     public string? VocalFile { get; private set; }
     /// Each mic pitch reading (MIDI or NaN), for the pitch lane.
     public event Action<double, float>? Frame;
+    /// The mic's peak (0..1) and how many seconds it covers.
+    public event Action<float, double>? Level;
 
     /// Starts the band and the mic. The band runs at the output device's own rate.
     public void Start(JamSetup setup, string vocalFile, Action<JamBar> onBar, IEnumerable<JamPart> muted)
@@ -56,6 +58,9 @@ public sealed class JamAudio : IDisposable
     void OnMic(object? sender, WaveInEventArgs e)
     {
         lock (gate) writer?.Write(e.Buffer, 0, e.BytesRecorded);
+        var peak = 0f;
+        for (var i = 0; i + 1 < e.BytesRecorded; i += 2) peak = Math.Max(peak, Math.Abs(BitConverter.ToInt16(e.Buffer, i) / 32768f));
+        Level?.Invoke(peak, e.BytesRecorded / 2.0 / MicRate);
         for (var i = 0; i + 1 < e.BytesRecorded; i += 2)
         {
             window[filled++] = BitConverter.ToInt16(e.Buffer, i) / 32768f;

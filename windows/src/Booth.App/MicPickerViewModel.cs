@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Booth.Core.Model;
 
 namespace Booth.App;
 
@@ -21,6 +22,10 @@ public sealed partial class MicPickerViewModel : ObservableObject
     public ObservableCollection<MicItem> Mics { get; } = [];
     [ObservableProperty] string name = AudioIO.MicName;
     [ObservableProperty] string? note;
+    /// Mics that are switched off in Windows: missing from the list, so the singer is told why.
+    [ObservableProperty] string? offNote;
+    readonly SilentMicWatch watch = new(2);
+    bool open;
     public double Level => main.MicLevel;
 
     public MicPickerViewModel(MainViewModel main)
@@ -50,13 +55,30 @@ public sealed partial class MicPickerViewModel : ObservableObject
             main.Audio.StartListening();
             openedForLevel = main.Audio.Listening;
         }
+        open = true;
         Refresh();
     }
 
     public void Closed()
     {
+        open = false;
         if (openedForLevel && !Locked) { main.Audio.StopListening(); main.MicLevel = 0; }
         openedForLevel = false;
+    }
+
+    /// Every reading of the mic while the list is open: says so when nothing at all comes in.
+    public void Heard(float peak, double seconds)
+    {
+        if (!open || !main.Audio.Listening) return;
+        watch.Feed(peak, seconds);
+        Note = watch.Silent ? Booth.Core.Model.Mics.SilentNote(Name) : null;
+    }
+
+    [RelayCommand]
+    void OpenSoundSettings()
+    {
+        try { AudioIO.OpenRecordingDevices(); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { main.Error = "Booth couldn't open Windows' sound settings"; }
     }
 
     [RelayCommand] void PickItem(MicItem item) => Pick(item.Name);
@@ -82,6 +104,8 @@ public sealed partial class MicPickerViewModel : ObservableObject
     void Refresh()
     {
         Name = AudioIO.MicName;
+        watch.Reset();
+        OffNote = Booth.Core.Model.Mics.OffNote(AudioIO.DisabledMics());
         Mics.Clear();
         foreach (var m in AudioIO.Mics()) Mics.Add(new MicItem(m, m == Name));
         Note = Mics.Count == 0 ? "Booth can't find a microphone. Plug one in, then open this list again."
