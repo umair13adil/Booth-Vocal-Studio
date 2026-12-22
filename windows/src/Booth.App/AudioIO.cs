@@ -45,11 +45,28 @@ public sealed class AudioIO : IDisposable
     public TimeSpan Position => reader?.CurrentTime ?? TimeSpan.Zero;
     public TimeSpan Length => reader?.TotalTime ?? TimeSpan.Zero;
 
+    /// The microphones Windows offers, first the one Booth uses unless another is picked.
+    public static string[] Mics()
+    {
+        if (!OperatingSystem.IsWindows()) return [];
+        var names = new List<string>();
+        for (var i = 0; i < WaveInEvent.DeviceCount; i++)
+        {
+            try { names.Add(WaveInEvent.GetCapabilities(i).ProductName); }
+            catch (NAudio.MmException) { names.Add($"Microphone {i + 1}"); }
+        }
+        return [.. names];
+    }
+
+    /// The microphone picked in setup (its Windows name), used for takes and for jamming.
+    public static string? PreferredMic { get; set; }
+    public static int MicDevice => PreferredMic is { } name ? Math.Max(0, Array.IndexOf(Mics(), name)) : 0;
+
     public static string MicName
     {
         get
         {
-            try { return OperatingSystem.IsWindows() && WaveInEvent.DeviceCount > 0 ? WaveInEvent.GetCapabilities(0).ProductName : "No microphone"; }
+            try { return OperatingSystem.IsWindows() && WaveInEvent.DeviceCount > 0 ? WaveInEvent.GetCapabilities(MicDevice).ProductName : "No microphone"; }
             catch { return "Microphone"; }
         }
     }
@@ -78,12 +95,12 @@ public sealed class AudioIO : IDisposable
         PlayingFile = null;
     }
 
-    /// Opens the default microphone (48 kHz mono) for the pitch lane. Recording writes the same input to a file.
+    /// Opens the picked microphone (48 kHz mono) for the pitch lane. Recording writes the same input to a file.
     public void StartListening()
     {
         if (!IsWindows || input is not null || WaveInEvent.DeviceCount == 0) return;
         var rate = 48000;
-        input = new WaveInEvent { WaveFormat = new WaveFormat(rate, 16, 1), BufferMilliseconds = 30 };
+        input = new WaveInEvent { DeviceNumber = MicDevice, WaveFormat = new WaveFormat(rate, 16, 1), BufferMilliseconds = 30 };
         input.DataAvailable += (_, e) =>
         {
             lock (gate) writer?.Write(e.Buffer, 0, e.BytesRecorded);

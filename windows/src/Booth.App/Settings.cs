@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Booth.Core.Agent;
 using Booth.Core.Model;
 
@@ -21,6 +22,15 @@ public sealed class Settings
     /// The local model picked in Settings (LocalModel.Id) and how it was shown, to explain if it goes missing.
     public string? LocalModelId { get; set; }
     public string? LocalModelLabel { get; set; }
+
+    /// The microphone picked in the setup assistant, by its Windows name. Null, or one that's unplugged, means the first one.
+    public string? Mic { get; set; }
+
+    /// The setup assistant: true once finished or skipped, false while it's under way, null in files from before it existed.
+    public bool? SetupDone { get; set; }
+    public string? SetupStep { get; set; }
+    /// There was no settings file: Booth is new on this computer.
+    [JsonIgnore] public bool IsNew { get; private set; }
 
     /// Ask Booth: which AI provider, model and (for "Other") endpoint.
     public string Provider { get; set; } = "anthropic";
@@ -62,6 +72,7 @@ public sealed class Settings
                 if (s.Provider == "ollama") { s.Provider = "anthropic"; s.AiMode = "local"; }
                 return s;
             }
+            return new() { IsNew = true };
         }
         catch (JsonException) { }
         return new();

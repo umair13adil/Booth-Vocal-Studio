@@ -29,6 +29,15 @@ cd windows
 
 `dotnet run --project src/Booth.App` runs it from source. The core and its tests also build and run on macOS and Linux.
 
+## First run
+
+The first time Booth opens on a PC, a setup assistant goes through what a new singer needs: FL Studio (found by itself,
+or pick `FL64.exe`), the microphone with a live level, a test sound for the headphones, and where Ask Booth's AI runs
+(a model that suits the PC, your own cloud key, or later). Any page can be passed, and closing Booth halfway carries on
+at the same page. Singers who already use Booth don't get it after an update; **Settings › Run setup again** opens it.
+
+![Setup assistant: mic and headphones](../docs/screenshots/windows-setup.png)
+
 ## How Booth drives FL Studio
 
 FL Studio's Python API only runs inside FL as MIDI-controller or piano-roll scripts. It can't add instruments,

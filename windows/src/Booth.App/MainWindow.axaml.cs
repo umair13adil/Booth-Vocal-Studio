@@ -22,6 +22,7 @@ public partial class MainWindow : Window
         if (FocusManager?.GetFocusedElement() is TextBox or AutoCompleteBox or NumericUpDown or ComboBox) return;
         if (!vm.ShowPlayer || vm.HasSheet || vm.IsConfirmSheet || e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Alt)) return;
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if (vm.Setup.IsOpen) return;   // the player is behind the assistant
         switch (e.Key)
         {
             case Key.Space: vm.PlayPauseCommand.Execute(null); break;

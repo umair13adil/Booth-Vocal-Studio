@@ -341,6 +341,8 @@ public sealed partial class MainViewModel : ObservableObject
         volume = Settings.Volume;
         Audio.Volume = (float)(Settings.Volume / 100);
         _ = CheckEngineAsync();
+        AudioIO.PreferredMic = Settings.Mic;
+        Setup = new SetupViewModel(this);
     }
 
     void Tick()
@@ -1575,6 +1577,17 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception e) { ModelsNote = e.Message; }
     }
 
+    /// Where Ask Booth runs, from the form to Settings (the Settings sheet and the setup assistant share the form).
+    void StoreAiForm()
+    {
+        Settings.Provider = SettingsProvider.Id;
+        Settings.Models[SettingsProvider.Id] = SettingsModel.Trim();
+        Settings.BaseUrl = string.IsNullOrWhiteSpace(SettingsBaseUrl) ? null : SettingsBaseUrl.Trim();
+        if (!string.IsNullOrWhiteSpace(SettingsApiKey)) Settings.SetKey(SettingsProvider, SettingsApiKey);
+        Settings.AiMode = SettingsAiMode;
+        if (SettingsLocalModel is { } lm) { Settings.LocalModelId = lm.Id; Settings.LocalModelLabel = lm.Label; }
+    }
+
     [RelayCommand]
     async Task SaveSettings()
     {
@@ -1584,16 +1597,11 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.ArdourPort = SettingsArdourPort;
         Settings.LibraryRoot = string.IsNullOrWhiteSpace(SettingsLibrary) ? Library.DefaultRoot : SettingsLibrary.Trim();
         Settings.RenderPreviews = SettingsPreviews;
-        Settings.Provider = SettingsProvider.Id;
-        Settings.Models[SettingsProvider.Id] = SettingsModel.Trim();
-        Settings.BaseUrl = string.IsNullOrWhiteSpace(SettingsBaseUrl) ? null : SettingsBaseUrl.Trim();
-        if (!string.IsNullOrWhiteSpace(SettingsApiKey)) Settings.SetKey(SettingsProvider, SettingsApiKey);
+        StoreAiForm();
         Settings.MonthlyTokens = (long)Math.Max(0, SettingsBudgetK ?? 0) * 1000;
         Settings.ConfirmAboveTokens = (long)Math.Max(0, SettingsConfirmK ?? 0) * 1000;
         Settings.StopAtBudget = SettingsStopAtBudget;
         Settings.AskEffort = SettingsEffort;
-        Settings.AiMode = SettingsAiMode;
-        if (SettingsLocalModel is { } lm) { Settings.LocalModelId = lm.Id; Settings.LocalModelLabel = lm.Label; }
         Settings.Save();
         RaiseTokens();
         SettingsApiKey = "";

@@ -81,14 +81,16 @@ public sealed partial class MainViewModel
 
     /// Download the model picked in the drop-down (with Ollama when it's installed, else the GGUF file plus llama.cpp),
     /// then pick it for Ask Booth and try it.
-    [RelayCommand]
-    async Task DownloadOffer()
+    [RelayCommand] Task DownloadOffer() => DownloadPickedAsync();
+
+    /// True when the model is on this computer and picked in the form.
+    async Task<bool> DownloadPickedAsync()
     {
-        if (SelectedOffer is not { } offer || Downloading) return;
+        if (SelectedOffer is not { } offer || Downloading) return false;
         if (!offer.Fits && !offer.Installed)
         {
             DownloadText = $"{offer.Why} Pick a smaller model, or download it anyway from Ollama or LM Studio if you want to try.";
-            return;
+            return false;
         }
         Downloading = true;
         downloadCts = new CancellationTokenSource();
@@ -114,11 +116,12 @@ public sealed partial class MainViewModel
             await DetectLocal();
             var model = LocalModels.FirstOrDefault(m => m.ServeName.Equals(offer.Model.OllamaTag, StringComparison.OrdinalIgnoreCase))
                         ?? LocalModels.FirstOrDefault(m => m.Path is { } p && Path.GetFileName(p).Equals(offer.Model.GgufFile, StringComparison.OrdinalIgnoreCase));
-            if (model is null) { DownloadText = $"{offer.Model.Name} downloaded, but Booth can't see it yet. Press Look again."; return; }
+            if (model is null) { DownloadText = $"{offer.Model.Name} downloaded, but Booth can't see it yet. Press Look again."; return false; }
             SettingsLocalModel = model;
             SettingsAiMode = "local";
             DownloadText = $"{offer.Model.Name} is ready.";
             await TestLocal();
+            return true;
         }
         catch (OperationCanceledException) { DownloadText = "Download stopped. Press Download again to carry on where it left off."; }
         catch (Exception e) { DownloadText = e.Message; }
@@ -129,6 +132,7 @@ public sealed partial class MainViewModel
             downloadCts = null;
             RefreshOffers();
         }
+        return false;
     }
 
     [RelayCommand] void CancelDownload() => downloadCts?.Cancel();

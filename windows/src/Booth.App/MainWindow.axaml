@@ -136,6 +136,9 @@
       </Border>
     </Border>
 
+    <!-- First run: the setup assistant -->
+    <Panel IsVisible="{Binding Setup.IsOpen}"><v:SetupView DataContext="{Binding Setup}"/></Panel>
+
     <!-- What Booth is doing / what went wrong -->
     <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,28" Spacing="10" MaxWidth="720">
       <Border Background="{StaticResource Raised}" CornerRadius="16" Padding="18,12" BorderBrush="{StaticResource Line2}" BorderThickness="1"
