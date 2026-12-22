@@ -538,6 +538,8 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnRollingChanged(bool value) { if (!value) StopFlLive(); RaisePlayer(); OnPropertyChanged(nameof(PlayBandLabel)); OnPropertyChanged(nameof(RecordEyebrow)); OnPropertyChanged(nameof(RecordHint)); OnPropertyChanged(nameof(GuideRecordHint)); BoothMoved(); }
     partial void OnRecordingChanged(bool value)
     {
+        takeWatch.Reset();
+        silentTake = null;
         foreach (var n in new[] { nameof(RecordEyebrow), nameof(RecordHint), nameof(GuideRecordHint), nameof(GuideRecordState), nameof(HasLiveTake), nameof(NoTakes), nameof(LiveTake) })
             OnPropertyChanged(n);
         RaisePlayer();

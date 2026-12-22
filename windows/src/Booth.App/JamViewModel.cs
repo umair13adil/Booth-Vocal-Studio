@@ -47,6 +47,19 @@ public sealed partial class JamViewModel : ObservableObject
         foreach (var g in GenreInfo.Starters) Genres.Add(new GenreChoice(g, g.Title()) { IsSelected = g == genre });
         foreach (var p in JamPartInfo.All) Parts.Add(new JamPartRow(this, p));
         audio.Frame += (midi, _) => Pitch.Push(midi);
+        audio.Level += (peak, seconds) => Dispatcher.UIThread.Post(() => WatchMic(peak, seconds));
+    }
+
+    readonly SilentMicWatch watch = new();
+    string? silent;
+
+    /// The band can't follow a mic that gives no sound at all, so say it instead of playing on.
+    void WatchMic(float peak, double seconds)
+    {
+        if (!Running) return;
+        watch.Feed(peak, seconds);
+        if (watch.Silent) { if (silent is null) Error = silent = Mics.SilentNote(AudioIO.MicName); }
+        else if (silent is not null) { if (Error == silent) Error = null; silent = null; }
     }
 
     public ObservableCollection<GenreChoice> Genres { get; } = [];
@@ -140,6 +153,8 @@ public sealed partial class JamViewModel : ObservableObject
     {
         if (Running) { Stop(); return; }
         Error = null;
+        watch.Reset();
+        silent = null;
         Finished = null;
         Strip.Clear();
         Timeline.Clear();

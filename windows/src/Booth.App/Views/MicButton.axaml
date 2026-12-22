@@ -35,6 +35,10 @@
           <TextBlock Classes="haze" FontSize="12" Text="Say something: the bar moves when Booth hears you." TextWrapping="Wrap"
                      IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNull}}"/>
           <TextBlock FontSize="13" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+          <StackPanel Spacing="10" IsVisible="{Binding OffNote, Converter={x:Static ObjectConverters.IsNotNull}}">
+            <TextBlock Classes="mist" FontSize="13" Text="{Binding OffNote}" TextWrapping="Wrap"/>
+            <Button Classes="md" Content="Open Windows' sound settings" Command="{Binding OpenSoundSettingsCommand}"/>
+          </StackPanel>
         </StackPanel>
       </Flyout>
     </Button.Flyout>

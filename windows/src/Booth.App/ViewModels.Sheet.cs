@@ -149,9 +149,22 @@ public sealed partial class MainViewModel
         RaiseSoundCheck();
     }
 
+    readonly SilentMicWatch takeWatch = new();
+    string? silentTake;
+
+    /// A take with no sound at all is lost, so say it while the singer can still stop. It goes away once they are heard.
+    void WatchTake(float peak)
+    {
+        takeWatch.Feed(peak, AudioIO.LevelSeconds);
+        if (takeWatch.Silent) { if (silentTake is null) Error = silentTake = Booth.Core.Model.Mics.SilentNote(AudioIO.MicName); }
+        else if (silentTake is not null) { if (Error == silentTake) Error = null; silentTake = null; }
+    }
+
     void OnMicLevel(float peak)
     {
         MicLevel = peak;
+        MicPicker.Heard(peak, AudioIO.LevelSeconds);
+        if (Recording) WatchTake(peak);
         if (!IsSoundCheck) return;
         if (peak > 0.1 && peak < 0.98) goodMicFrames++;
         if (peak >= 0.98) loudFrames++;

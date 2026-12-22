@@ -92,6 +92,10 @@
                              Foreground="{Binding MicBrush}" Background="{StaticResource Stage}"/>
                 <TextBlock FontSize="15" Text="{Binding MicText}" TextWrapping="Wrap"/>
                 <Button Classes="md" Content="Open Windows' microphone settings" HorizontalAlignment="Left" Command="{Binding MicPrivacyCommand}" IsVisible="{Binding MicBlocked}"/>
+                <StackPanel Spacing="10" IsVisible="{Binding OffNote, Converter={x:Static ObjectConverters.IsNotNull}}">
+                  <TextBlock Classes="mist" FontSize="14" Text="{Binding OffNote}" TextWrapping="Wrap"/>
+                  <Button Classes="md" Content="Open Windows' sound settings" Command="{Binding Main.MicPicker.OpenSoundSettingsCommand}"/>
+                </StackPanel>
               </StackPanel>
             </Border>
             <Border Classes="card" Padding="22">
