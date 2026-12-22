@@ -82,7 +82,7 @@
         <TextBox Text="{Binding NewTitle}" FontSize="24" FontFamily="{StaticResource Display}" FontWeight="SemiBold" Height="64" Padding="16,0"
                  VerticalContentAlignment="Center" Watermark="Leave empty and Booth names it for you"/>
 
-        <StackPanel IsVisible="{Binding NotSheetMode}">
+        <StackPanel IsVisible="{Binding ShowsVibe}">
         <TextBlock Classes="eyebrow" Text="THE VIBE" Margin="0,26,0,10"/>
         <TextBox Text="{Binding NewVibe}" FontSize="17" Height="116" Padding="18,14" TextWrapping="Wrap" AcceptsReturn="True"
                  Watermark="e.g. Mellow lo-fi for a rainy night. Soft piano, lazy drums."/>

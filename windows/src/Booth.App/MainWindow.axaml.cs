@@ -18,8 +18,16 @@ public partial class MainWindow : Window
     void OnKey(object? sender, KeyEventArgs e)
     {
         if (DataContext is not MainViewModel vm) return;
+        if (vm.FitOpen) { if (e.Key == Key.Escape) { vm.CloseFitCommand.Execute(null); e.Handled = true; } return; }
         if (e.Key == Key.Escape && (vm.HasSheet || vm.IsConfirmSheet)) { vm.CloseSheetCommand.Execute(null); e.Handled = true; return; }
         if (FocusManager?.GetFocusedElement() is TextBox or AutoCompleteBox or NumericUpDown or ComboBox) return;
+        // Three ideas: 1, 2 and 3 switch between them at the same spot.
+        if (vm.IsIdeas && !vm.HasSheet && !vm.IsConfirmSheet && e.KeyModifiers == KeyModifiers.None && e.Key is (>= Key.D1 and <= Key.D3) or (>= Key.NumPad1 and <= Key.NumPad3))
+        {
+            vm.PlayIdeaNumber(e.Key >= Key.NumPad1 ? e.Key - Key.NumPad0 : e.Key - Key.D0);
+            e.Handled = true;
+            return;
+        }
         if (!vm.ShowPlayer || vm.HasSheet || vm.IsConfirmSheet || e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Alt)) return;
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         switch (e.Key)

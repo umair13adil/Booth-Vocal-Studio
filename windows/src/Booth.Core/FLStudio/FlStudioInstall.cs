@@ -5,7 +5,15 @@ namespace Booth.Core.FLStudio;
 public sealed record FlTemplate(string Name, string Group, string Path);
 
 /// Finds FL Studio and its templates, and renders projects with FL's command line (FL64.exe /R).
-public sealed class FlStudioInstall
+/// What Booth needs from FL Studio's command line: one project, or every project in a folder in one launch.
+public interface IFlRenderer
+{
+    string? LastRenderNote { get; }
+    Task<string> RenderAsync(string flp, string format = "wav", TimeSpan? timeout = null, CancellationToken ct = default);
+    Task<IReadOnlyList<string>> RenderFolderAsync(string folder, Action<int>? ready = null, TimeSpan? timeout = null, CancellationToken ct = default);
+}
+
+public sealed class FlStudioInstall : IFlRenderer
 {
     /// Explicit FL64.exe, or null to search Program Files.
     public string? ExeOverride { get; set; }
@@ -81,6 +89,9 @@ public sealed class FlStudioInstall
         catch { return false; }
     }
 
+    /// The FL Studio processes running now.
+    public Func<IReadOnlyList<int>> RunningPids { get; set; } = () => FlProcesses().Select(p => p.Pid).ToList();
+
     /// Shown while a render runs: FL Studio's command-line render opens FL's window, renders, then closes it.
     public const string RenderNotice =
         "FL Studio opens by itself for a moment to render, then closes. Leave it be, and don't open FL Studio until Booth is done.";
@@ -107,6 +118,47 @@ public sealed class FlStudioInstall
     {
         flp = Path.GetFullPath(flp);
         if (!File.Exists(flp)) throw new FileNotFoundException(flp);
+        var first = format.Split(',')[0].Trim().ToLowerInvariant();
+        var output = Path.ChangeExtension(flp, "." + first);
+        var before = File.Exists(output) ? File.GetLastWriteTimeUtc(output) : DateTime.MinValue;
+        await RunAsync(psi =>
+        {
+            psi.ArgumentList.Add("/R");
+            psi.ArgumentList.Add("/E" + format);
+            psi.ArgumentList.Add(flp);
+        }, Path.GetDirectoryName(flp)!, null, timeout, ct);
+        if (!File.Exists(output) || File.GetLastWriteTimeUtc(output) <= before)
+            throw new InvalidOperationException(
+                $"FL Studio closed without writing {Path.GetFileName(output)}. See Documents\\Image-Line\\FL Studio\\Support\\Logs.");
+        return output;
+    }
+
+    /// FL's documented batch form: /R /Ewav /F"folder" renders every project in the folder (and its subfolders).
+    public static string FolderArguments(string folder) =>
+        $"/R /Ewav /F\"{folder.TrimEnd('\\', '/')}\"";
+
+    /// Renders every .flp in `folder` in one FL Studio launch, each to a .wav beside it, and returns the ones that were
+    /// written. Starting FL Studio is most of a short render, so three clips take little longer than one.
+    /// The folder must hold only what should be rendered. Fewer files than projects is not an error here: the caller
+    /// decides whether to render the missing ones one by one.
+    public async Task<IReadOnlyList<string>> RenderFolderAsync(string folder, Action<int>? ready = null, TimeSpan? timeout = null, CancellationToken ct = default)
+    {
+        folder = Path.GetFullPath(folder);
+        var outputs = Directory.GetFiles(folder, "*.flp").Select(f => Path.ChangeExtension(f, ".wav")).ToList();
+        foreach (var o in outputs) File.Delete(o);
+        var told = -1;
+        await RunAsync(psi => psi.Arguments = FolderArguments(folder), folder, () =>
+        {
+            // FL writes them one after the other, so the newest one is still being written.
+            var n = Math.Max(0, outputs.Count(File.Exists) - 1);
+            if (n != told) ready?.Invoke(told = n);
+        }, timeout, ct);
+        return outputs.Where(o => File.Exists(o) && new FileInfo(o).Length > 44).ToList();
+    }
+
+    /// Runs one FL64 render and waits for it, with the rules described on RenderAsync.
+    async Task RunAsync(Action<ProcessStartInfo> arguments, string workingFolder, Action? tick, TimeSpan? timeout, CancellationToken ct)
+    {
         if (!OperatingSystem.IsWindows())
             throw new InvalidOperationException("FL Studio's command-line render only runs on Windows. Open the .flp in FL Studio and export there.");
         var exe = FindExe() ?? throw new InvalidOperationException("FL Studio was not found. Set the path to FL64.exe in Booth's settings.");
@@ -117,13 +169,8 @@ public sealed class FlStudioInstall
             if (IsRunning())
                 throw new InvalidOperationException(
                     "FL Studio is open. Save your work and close FL Studio, then try again: Booth renders with its own FL Studio and never closes yours.");
-            var first = format.Split(',')[0].Trim().ToLowerInvariant();
-            var output = Path.ChangeExtension(flp, "." + first);
-            var before = File.Exists(output) ? File.GetLastWriteTimeUtc(output) : DateTime.MinValue;
-            var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(flp)! };
-            psi.ArgumentList.Add("/R");
-            psi.ArgumentList.Add("/E" + format);
-            psi.ArgumentList.Add(flp);
+            var psi = new ProcessStartInfo(exe) { UseShellExecute = false, WorkingDirectory = workingFolder };
+            arguments(psi);
             using var p = Process.Start(psi) ?? throw new InvalidOperationException("Could not start FL Studio");
             var watch = new FlRenderWatch(p.Id);
             var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromMinutes(10));
@@ -131,6 +178,7 @@ public sealed class FlStudioInstall
             while (!p.HasExited)
             {
                 watch.Poll(FlProcesses());
+                tick?.Invoke();
                 if (!minimized) minimized = TryMinimize(p);
                 if (DateTime.UtcNow > deadline || ct.IsCancellationRequested)
                 {
@@ -152,10 +200,6 @@ public sealed class FlStudioInstall
                 Process.Start(reopen);
                 LastRenderNote = "You opened FL Studio while Booth was rendering, so Booth opened it again for you once the render was done.";
             }
-            if (!File.Exists(output) || File.GetLastWriteTimeUtc(output) <= before)
-                throw new InvalidOperationException(
-                    $"FL Studio closed without writing {Path.GetFileName(output)}. See Documents\\Image-Line\\FL Studio\\Support\\Logs.");
-            return output;
         }
         finally
         {

@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Booth.Core.Ideas;
 using Booth.Core.Music;
 
 namespace Booth.Core.Model;
@@ -45,6 +46,8 @@ public sealed class Lane
     public string? PluginId { get; set; }
     public double LevelDb { get; set; }
     public bool Muted { get; set; }
+
+    public Lane Copy() => (Lane)MemberwiseClone();
 }
 
 /// The singer-facing sound of the vocal chain. Each macro is 0...1.
@@ -72,6 +75,8 @@ public sealed class Take
     public string? File { get; set; }
     public int? InKey { get; set; }
     public string Note { get; set; } = "";
+    /// The key it was sung in, kept once the song has moved to another key. Null = the key the song is in.
+    public MusicalKey? Key { get; set; }
 }
 
 public sealed class SongVersion
@@ -80,8 +85,12 @@ public sealed class SongVersion
     public string Label { get; set; } = "";
     public required Arrangement Arrangement { get; set; }
     public required VocalSound Vocal { get; set; }
+    /// Pitch correction and harmonies. Missing in versions made before Booth had them.
+    public VocalTuning? Tuning { get; set; }
     public Dictionary<string, double> Levels { get; set; } = [];
     public Dictionary<string, bool> Mutes { get; set; } = [];
+    /// Every lane as it was, instruments included. Missing in versions made before Booth kept it.
+    public List<Lane>? Lanes { get; set; }
     /// Rendered preview WAV.
     public string? Preview { get; set; }
     /// The DAW project saved for this version (FL Studio .flp, or Ardour snapshot name).
@@ -107,6 +116,8 @@ public sealed class Song
     public string Engine { get; set; } = "flstudio";
     public required Arrangement Arrangement { get; set; }
     public required VocalSound Vocal { get; set; }
+    /// Pitch correction and harmonies on the vocal.
+    public VocalTuning Tuning { get; set; } = VocalTuning.Off;
     public List<Lane> Lanes { get; set; } = [];
     public List<Take> Takes { get; set; } = [];
     /// The take that goes into the song (1-based take number); the newest when unset.
@@ -118,6 +129,8 @@ public sealed class Song
     public string? MasterStyle { get; set; }
     /// Guided, vocal-first session state (Sing it raw / Sing over a song / Use a vocal I have).
     public GuideState? Guide { get; set; }
+    /// "Three ideas for my vocal": the singer's choices and the ideas made so far.
+    public IdeasState? Ideas { get; set; }
     /// The song sheet the band was built from (pasted from Gemini, ChatGPT, Claude...).
     public string? Sheet { get; set; }
     /// How Booth tidies the raw take: "raw", "level" (even out the level) or "rumble" (level + 90 Hz high-pass).
@@ -146,6 +159,17 @@ public sealed class Song
     /// The version that's playing now.
     [JsonIgnore]
     public SongVersion? Current => Versions.FirstOrDefault(v => v.Number == CurrentVersion);
+
+    /// The song has changes that no version holds yet (a slider moved, or a change whose render was refused).
+    public bool Unrendered { get; set; }
+
+    /// Play has to render first: there is no version of the song as it is now.
+    [JsonIgnore]
+    public bool NeedsRender => Versions.Count == 0 || Unrendered || TakeChangedSinceVersion;
+
+    /// Everything but the chosen take that decides how the song sounds, to tell whether some work changed it.
+    public string SoundKey() => JsonSerializer.Serialize(
+        new object?[] { Arrangement, Vocal, Tuning, VocalEffects, VocalCleanup, VocalOffsetSeconds, BackingFile, Lanes }, Library.Json);
 
     /// True when the current version was made with a different take than the one now chosen (its preview is out of date).
     [JsonIgnore]

@@ -3,7 +3,24 @@
              xmlns:app="using:Booth.App"
              x:Class="Booth.App.Views.VocalSheet"
              x:DataType="app:MainViewModel">
-  <StackPanel Margin="40,36,40,32">
+  <DockPanel>
+    <!-- Always in view, however small the window -->
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto,Auto" Margin="40,14,40,24">
+      <TextBlock Classes="mist" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0"
+                 Text="Booth shapes your vocal itself, so it sounds the same in FL Studio, Ardour and the export."/>
+      <Button Grid.Column="1" Classes="lg" Height="52" Padding="18,0" Margin="0,0,12,0" Command="{Binding ListenVocalCommand}">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <PathIcon Data="{StaticResource IconPlay}" Foreground="{StaticResource Paper}" IsVisible="{Binding !Rolling}"/>
+          <PathIcon Data="{StaticResource IconStop}" Foreground="{StaticResource Paper}" IsVisible="{Binding Rolling}"/>
+          <TextBlock Text="Listen" FontSize="16"/>
+        </StackPanel>
+      </Button>
+      <Button Grid.Column="2" Classes="primary lilac" Height="56" Padding="32,0" Command="{Binding VocalDoneCommand}" IsEnabled="{Binding !IsBusy}">
+        <TextBlock Text="Done" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+      </Button>
+    </Grid>
+  <ScrollViewer>
+  <StackPanel Margin="40,28,40,4">
     <Grid ColumnDefinitions="*,Auto">
       <StackPanel>
         <TextBlock Classes="mist" FontSize="16" Text="{Binding SongTitle}"/>
@@ -14,7 +31,7 @@
       </Button>
     </Grid>
 
-    <TextBlock Classes="eyebrow" FontSize="12" Text="START FROM" Margin="0,22,0,12"/>
+    <TextBlock Classes="eyebrow" FontSize="12" Text="START FROM" Margin="0,16,0,10"/>
     <ItemsControl ItemsSource="{Binding VocalPresets}">
       <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
@@ -25,7 +42,7 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <TextBlock Classes="mist" FontSize="15" Text="Your voice flows left to right" Margin="0,14,0,14"/>
+    <TextBlock Classes="mist" FontSize="15" Text="Your voice flows left to right" Margin="0,6,0,10"/>
     <ItemsControl ItemsSource="{Binding FxChain}">
       <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
       <ItemsControl.ItemTemplate>
@@ -53,7 +70,44 @@
       </ItemsControl.ItemTemplate>
     </ItemsControl>
 
-    <Border Classes="card" Background="{StaticResource Stage}" Margin="0,20,0,0" Padding="24,18">
+    <Border Classes="card" Background="{StaticResource Stage}" Margin="0,14,0,0" Padding="24,16">
+      <Grid ColumnDefinitions="260,*">
+        <StackPanel Spacing="6">
+          <TextBlock Classes="eyebrow" FontSize="12" Text="TUNING"/>
+          <TextBlock Classes="semi" FontSize="18" Text="{Binding TuneName}"/>
+          <Slider Classes="lilac" Minimum="0" Maximum="100" Value="{Binding TunePercent}"/>
+          <TextBlock Classes="mist" FontSize="14" Text="{Binding TuneAbout}" TextWrapping="Wrap" MinHeight="38"/>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Spacing="8" Margin="32,0,0,0">
+          <TextBlock Classes="eyebrow" FontSize="12" Text="HARMONIES IN YOUR VOICE"/>
+          <ItemsControl ItemsSource="{Binding HarmonyChoices}">
+            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="app:TextChoice">
+                <Button Classes="md" Classes.on="{Binding IsSelected}" Margin="0,0,8,6" Content="{Binding Title}"
+                        Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickHarmonyCommand}" CommandParameter="{Binding}"/>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <TextBlock Classes="mist" FontSize="14" Text="{Binding HarmonyAbout}" TextWrapping="Wrap"/>
+          <Grid ColumnDefinitions="Auto,Auto,*" IsVisible="{Binding HasHarmony}">
+            <ItemsControl ItemsSource="{Binding HarmonyPlaces}" IsVisible="{Binding CanPickHarmonyPlace}" Margin="0,0,16,0">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="app:TextChoice">
+                  <Button Classes="md" Classes.on="{Binding IsSelected}" Margin="0,0,8,0" Content="{Binding Title}"
+                          Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickHarmonyPlaceCommand}" CommandParameter="{Binding}"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Grid.Column="1" Classes="haze" FontSize="13" Text="Level" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <Slider Grid.Column="2" Classes="lilac" Minimum="0" Maximum="100" Value="{Binding HarmonyPercent}" VerticalAlignment="Center"/>
+          </Grid>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <Border Classes="card" Background="{StaticResource Stage}" Margin="0,14,0,0" Padding="24,14">
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel Spacing="6" VerticalAlignment="Center">
           <TextBlock Classes="eyebrow" FontSize="12" Text="ADVANCED"/>
@@ -78,7 +132,7 @@
       </Grid>
     </Border>
 
-    <Border Background="{StaticResource LilacDeep}" CornerRadius="18" Margin="0,16,0,0" Padding="24,16">
+    <Border Background="{StaticResource LilacDeep}" CornerRadius="18" Margin="0,14,0,0" Padding="24,12">
       <Grid ColumnDefinitions="Auto,*">
         <PathIcon Data="{StaticResource IconSparkle}" Foreground="{StaticResource Lilac}" Width="18" Height="18" VerticalAlignment="Top" Margin="0,2,0,0"/>
         <StackPanel Grid.Column="1" Margin="14,0,0,0" Spacing="4">
@@ -87,20 +141,7 @@
         </StackPanel>
       </Grid>
     </Border>
-
-    <Grid ColumnDefinitions="*,Auto,Auto" Margin="0,26,0,0">
-      <TextBlock Classes="mist" FontSize="14" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,16,0"
-                 Text="Booth shapes your vocal itself, so it sounds the same in FL Studio, Ardour and the export."/>
-      <Button Grid.Column="1" Classes="lg" Height="52" Padding="18,0" Margin="0,0,12,0" Command="{Binding ListenVocalCommand}">
-        <StackPanel Orientation="Horizontal" Spacing="8">
-          <PathIcon Data="{StaticResource IconPlay}" Foreground="{StaticResource Paper}" IsVisible="{Binding !Rolling}"/>
-          <PathIcon Data="{StaticResource IconStop}" Foreground="{StaticResource Paper}" IsVisible="{Binding Rolling}"/>
-          <TextBlock Text="Listen" FontSize="16"/>
-        </StackPanel>
-      </Button>
-      <Button Grid.Column="2" Classes="primary lilac" Height="56" Padding="32,0" Command="{Binding VocalDoneCommand}" IsEnabled="{Binding !IsBusy}">
-        <TextBlock Text="Done" FontSize="19" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
-      </Button>
-    </Grid>
   </StackPanel>
+  </ScrollViewer>
+  </DockPanel>
 </UserControl>

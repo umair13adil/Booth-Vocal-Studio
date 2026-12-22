@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Booth.Core.Agent;
+using Booth.Core.Audio;
 using Booth.Core.Model;
 
 namespace Booth.App;
@@ -15,6 +16,10 @@ public sealed class Settings
     public int ArdourPort { get; set; } = 4820;
     public string LibraryRoot { get; set; } = Library.DefaultRoot;
     public bool RenderPreviews { get; set; } = true;
+    /// Play the song in FL Studio itself when it is open there. Does nothing until both MIDI ports exist (see README).
+    public bool FlLivePlay { get; set; } = true;
+    public string FlMidiPort { get; set; } = "Booth";
+    public string FlMidiReplyPort { get; set; } = "Booth Reply";
 
     /// Ask Booth runs on "cloud" (a provider below) or "local" (a model on this PC, found by LocalAI).
     public string AiMode { get; set; } = "cloud";
@@ -30,6 +35,8 @@ public sealed class Settings
     public Dictionary<string, string> KeysProtected { get; set; } = [];
     /// Player volume, 0..100.
     public double Volume { get; set; } = 100;
+    /// The singer's comfortable range, from the range check in "Fit to my voice". Null until they've done it.
+    public VoiceRange? VoiceRange { get; set; }
 
     /// Ask Booth's token budget: tokens per calendar month (0 = no limit), the size of an ask that needs a yes first,
     /// and whether Booth refuses to send once the month's budget is used.

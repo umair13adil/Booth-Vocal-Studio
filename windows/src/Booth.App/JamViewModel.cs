@@ -44,7 +44,7 @@ public sealed partial class JamViewModel : ObservableObject
     public JamViewModel(MainViewModel main)
     {
         this.main = main;
-        foreach (var g in GenreInfo.All) Genres.Add(new GenreChoice(g, g.Title()) { IsSelected = g == genre });
+        foreach (var g in GenreInfo.Starters) Genres.Add(new GenreChoice(g, g.Title()) { IsSelected = g == genre });
         foreach (var p in JamPartInfo.All) Parts.Add(new JamPartRow(this, p));
         audio.Frame += (midi, _) => Pitch.Push(midi);
     }

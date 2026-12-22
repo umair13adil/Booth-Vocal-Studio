@@ -42,6 +42,7 @@ way a good session band does: they listen to you first, then play around you.
 | 🧑‍🎤 **A production team, in singer words** | Five roles guide you one step at a time and talk like musicians, not manuals: "a bit warmer", "lift the chorus", "vocal up front". Every option has a **Preview** rendered with *your own take*, so you choose with your ears. |
 | 🔒 **Private by design** | **Ask Booth** can run on a free AI model on your own computer. Booth reads your machine, recommends a model that fits, downloads and starts it for you, and shows a 🔒 line proving every ask stays on `127.0.0.1`. Prefer the cloud? Switch to Claude (and on Windows, OpenAI, Gemini and more) any time. |
 | 📝 **From idea to song, any way it arrives** | Hum it, sing it raw, sing over a backing track, bring a vocal you already have, paste a song sheet from Gemini, ChatGPT or Claude, or jam it live. Six ways in, one finished track out. |
+| 🎯 **In your key** (Windows) | **Fit to my voice** learns your range once, hears the tune, points out the notes that sit too high or low, and moves the band to a key you can sing. |
 | 🕰️ **Fearless experimenting** | Every change is a new version with real audio. Compare v3 with v1, undo anything, and never lose the take you loved. |
 
 ## Six ways to start
@@ -54,6 +55,7 @@ way a good session band does: they listen to you first, then play around you.
 | **Sing it raw** | No click, no chords. Just sing. Booth's team then finds the tempo and key in your take and builds the song around it, step by step. |
 | **Sing over a song** | Bring a backing track and test your vocals against it. Booth lines everything up and mixes you in. |
 | **Use a vocal I have** | Drop in a vocal you recorded anywhere, even on your phone. Booth cleans it up and produces it. |
+| **Three ideas for my vocal** (Windows) | Bring a vocal and say what you want, or let Booth decide. Booth makes three different songs around it to compare, and you keep one. |
 | **From a song sheet** | Paste a sheet with key, tempo, groove, sections and one chord per bar. Booth shows what it read, builds a band that follows every cue, runs a sound check and takes you straight into recording, with the lyric to sing now and the next one shown bar by bar. |
 | **Jam live** | Sing freely and Booth's band follows you in real time. Tap **Hold**, **Build** or **Drop** to steer it, then **Keep this jam** to turn your best bars into a song. |
 
@@ -67,7 +69,7 @@ previews render only a few bars, and the whole song is rendered once, when you f
 | Step | Role | What it does |
 |---|---|---|
 | Clean up the take | Audio specialist | Keep it raw, even out the level, or filter out rumble. |
-| Your vocal sound | Mix engineer | Six vocal sounds, or shape it yourself: tone, smoothness, echo and space. |
+| Your vocal sound | Mix engineer | Six vocal sounds, or shape it yourself: tone, smoothness, echo and space. On Windows, also gentle tuning and harmonies made from your own voice. |
 | Find the tempo | Music producer | Listens to your phrasing, offers the likely tempos and slides your take onto the beat. Or keep it free-time. |
 | Chords for your melody | Music composer | Detects your key and picks chords bar by bar from the notes you sang: *follows your melody*, *simple and open*, *richer with 7ths*. |
 | Build the band | Music producer | Just keys, a band in one of five genres (lo-fi, acoustic, R&B, pop ballad, Afrobeats), or a full band with strings. |
