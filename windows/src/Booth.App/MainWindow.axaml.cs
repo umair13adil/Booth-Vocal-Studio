@@ -40,6 +40,12 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        (DataContext as MainViewModel)?.FlushLyrics();
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);

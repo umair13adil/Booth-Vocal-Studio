@@ -17,6 +17,20 @@ public static class LyricText
 
     static List<string> Split(string text) => text.Replace("\r\n", "\n").Split('\n').ToList();
 
+    /// Every part in order with its sung lines. Words before the first heading are a part without a name.
+    public static List<(string Name, List<string> Lines)> Parts(string text)
+    {
+        var parts = new List<(string Name, List<string> Lines)>();
+        foreach (var raw in Split(text))
+        {
+            if (IsHeader(raw)) { parts.Add((raw.Trim()[1..^1].Trim(), [])); continue; }
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            if (parts.Count == 0) parts.Add(("", []));
+            parts[^1].Lines.Add(raw.Trim());
+        }
+        return parts;
+    }
+
     /// The words under a part's heading, or "" when it has none.
     public static string Get(string lyrics, string part)
     {

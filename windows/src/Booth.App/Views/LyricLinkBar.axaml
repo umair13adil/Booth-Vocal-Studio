@@ -1,0 +1,20 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             x:Class="Booth.App.Views.LyricLinkBar"
+             x:DataType="app:MainViewModel">
+  <!-- Under a song's words: where they are saved, and the way to and from your lyrics -->
+  <StackPanel Spacing="8" IsEnabled="{Binding !Recording}">
+    <TextBlock Classes="mist" FontSize="13" Text="{Binding SongLyricsLine}" TextWrapping="Wrap"/>
+    <WrapPanel>
+      <Button Classes="md" Margin="0,0,8,8" FontSize="14" Content="My lyrics…" Command="{Binding PickSavedLyricsCommand}"
+              ToolTip.Tip="Put words you saved in this song"/>
+      <Button Classes="md" Margin="0,0,8,8" FontSize="14" Content="Save to my lyrics" Command="{Binding SaveSongLyricsCommand}"
+              IsVisible="{Binding CanSaveSongLyrics}" ToolTip.Tip="Keep these words in your lyrics, to sing in other songs too"/>
+      <Button Classes="md" Margin="0,0,8,8" FontSize="14" Content="Update saved" Command="{Binding UpdateSavedLyricsCommand}"
+              IsVisible="{Binding CanUpdateSaved}" ToolTip.Tip="Change your saved lyrics to the words here. Other songs keep theirs."/>
+      <Button Classes="md" Margin="0,0,8,8" FontSize="14" Content="Use saved" Command="{Binding TakeSavedWordsCommand}"
+              IsVisible="{Binding LyricsDiffer}" ToolTip.Tip="Change the words here to your saved lyrics"/>
+    </WrapPanel>
+  </StackPanel>
+</UserControl>

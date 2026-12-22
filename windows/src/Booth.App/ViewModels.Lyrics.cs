@@ -80,7 +80,7 @@ public sealed partial class MainViewModel
     public string LyricsText
     {
         get => Song?.Lyrics ?? "";
-        set { if (Song is { } s && s.Lyrics != value) { s.Lyrics = value ?? ""; OnPropertyChanged(); } }
+        set { if (Song is { } s && s.Lyrics != value) { s.Lyrics = value ?? ""; OnPropertyChanged(); SongLyricsTyped(); } }
     }
 
     public LyricLanguage WriteLanguage => Settings.LyricLanguage;
