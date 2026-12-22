@@ -80,6 +80,8 @@ public sealed class SongVersion
     public string Label { get; set; } = "";
     public required Arrangement Arrangement { get; set; }
     public required VocalSound Vocal { get; set; }
+    /// Pitch correction and harmonies. Missing in versions made before Booth had them.
+    public VocalTuning? Tuning { get; set; }
     public Dictionary<string, double> Levels { get; set; } = [];
     public Dictionary<string, bool> Mutes { get; set; } = [];
     /// Rendered preview WAV.
@@ -107,6 +109,8 @@ public sealed class Song
     public string Engine { get; set; } = "flstudio";
     public required Arrangement Arrangement { get; set; }
     public required VocalSound Vocal { get; set; }
+    /// Pitch correction and harmonies on the vocal.
+    public VocalTuning Tuning { get; set; } = VocalTuning.Off;
     public List<Lane> Lanes { get; set; } = [];
     public List<Take> Takes { get; set; } = [];
     /// The take that goes into the song (1-based take number); the newest when unset.

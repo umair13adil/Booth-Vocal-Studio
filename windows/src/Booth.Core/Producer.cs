@@ -157,12 +157,13 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
         var lane = song.LaneFor(LaneRole.Vocal);
         var v = song.Vocal;
         var fx = song.VocalEffects ? $"{v.Tone:0.00}-{v.Smooth:0.00}-{v.Echo:0.00}-{v.Space:0.00}" : "dry";
-        var key = $"{take.Number}-{song.VocalCleanup}-{fx}-{lane?.LevelDb ?? 0:0.0}-{song.Arrangement.ExactBpm:0.0}";
+        var key = $"{take.Number}-{song.VocalCleanup}-{fx}-{lane?.LevelDb ?? 0:0.0}-{song.Arrangement.ExactBpm:0.0}{TuningKey(song)}";
         var output = Path.Combine(BoothFolder(song), "Vocal", $"vocal {key}.wav");
         if (File.Exists(output) && File.GetLastWriteTimeUtc(output) >= File.GetLastWriteTimeUtc(raw)) return output;
-        var processed = VocalChain.Process(WavFile.Read(raw), v, Options(song, lane?.LevelDb ?? 0));
+        var (processed, _) = ShapeVocal(song, raw, v, song.Tuning, Options(song, lane?.LevelDb ?? 0));
         WavFile.Write(output, processed, 24);
         Log.Step("vocal_chain", $"Take {take.Number} · {v.Name}");
+        if (!song.Tuning.IsOff) Log.Step("vocal_tuning", song.Tuning.Summary);
         return output;
     }
 
@@ -347,7 +348,7 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
         }
         var version = new SongVersion
         {
-            Number = n, Label = label, Arrangement = song.Arrangement, Vocal = song.Vocal,
+            Number = n, Label = label, Arrangement = song.Arrangement, Vocal = song.Vocal, Tuning = song.Tuning,
             Levels = song.Lanes.ToDictionary(l => l.Role.ToString(), l => l.LevelDb),
             Mutes = song.Lanes.ToDictionary(l => l.Role.ToString(), l => l.Muted),
             Preview = preview, Project = projectCopy, Take = song.CurrentTake?.Number,
@@ -362,6 +363,7 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
     {
         song.Arrangement = v.Arrangement;
         song.Vocal = v.Vocal;
+        song.Tuning = v.Tuning ?? VocalTuning.Off;
         foreach (var lane in song.Lanes)
         {
             if (v.Levels.TryGetValue(lane.Role.ToString(), out var db)) lane.LevelDb = db;

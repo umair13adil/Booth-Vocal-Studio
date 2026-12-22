@@ -164,6 +164,9 @@ public static partial class AskGuard
 
         if (Sectional().IsMatch(p)) return null;   // "drums lighter in verse 2" needs the AI
 
+        // "Backing vocals louder" means the harmonies, not the lead's level.
+        if (Has("harmony", "harmonies", "harmonize", "tune", "tuned", "tuning", "autotune", "pitch") || Phrase("backing vocals") || Phrase("backing vocal")) return null;
+
         LaneRole? lane = null;
         foreach (var (w, r) in LaneWords)
             if (Has(w)) { lane = r; break; }
