@@ -9,6 +9,7 @@ public sealed class AudioIO : IDisposable
 {
     WaveOutEvent? output;
     AudioFileReader? reader;
+    HeardClock? heard;
     WaveInEvent? input;
     WaveFileWriter? writer;
     readonly object gate = new();
@@ -43,13 +44,40 @@ public sealed class AudioIO : IDisposable
     }
 
     public TimeSpan Position => reader?.CurrentTime ?? TimeSpan.Zero;
+    /// Where the sound that is heard now is in the file, in seconds. Position is where Booth reads, a little ahead of it.
+    public double Heard
+    {
+        get
+        {
+            if (output is not { } o || heard is not { } h) return Position.TotalSeconds;
+            try { return h.At(o.GetPosition() / o.OutputWaveFormat.BlockAlign); }
+            catch (NAudio.MmException) { return Position.TotalSeconds; }
+        }
+    }
     public TimeSpan Length => reader?.TotalTime ?? TimeSpan.Zero;
+
+    /// The microphones Windows offers, first the one Booth uses unless another is picked.
+    public static string[] Mics()
+    {
+        if (!OperatingSystem.IsWindows()) return [];
+        var names = new List<string>();
+        for (var i = 0; i < WaveInEvent.DeviceCount; i++)
+        {
+            try { names.Add(WaveInEvent.GetCapabilities(i).ProductName); }
+            catch (NAudio.MmException) { names.Add($"Microphone {i + 1}"); }
+        }
+        return [.. names];
+    }
+
+    /// The microphone picked in setup (its Windows name), used for takes and for jamming.
+    public static string? PreferredMic { get; set; }
+    public static int MicDevice => PreferredMic is { } name ? Math.Max(0, Array.IndexOf(Mics(), name)) : 0;
 
     public static string MicName
     {
         get
         {
-            try { return OperatingSystem.IsWindows() && WaveInEvent.DeviceCount > 0 ? WaveInEvent.GetCapabilities(0).ProductName : "No microphone"; }
+            try { return OperatingSystem.IsWindows() && WaveInEvent.DeviceCount > 0 ? WaveInEvent.GetCapabilities(MicDevice).ProductName : "No microphone"; }
             catch { return "Microphone"; }
         }
     }
@@ -61,29 +89,33 @@ public sealed class AudioIO : IDisposable
         reader = new AudioFileReader(file);
         if (from is { } f && f < reader.TotalTime) reader.CurrentTime = f;
         reader.Volume = volume;
-        output = new WaveOutEvent { DesiredLatency = 120 };
-        output.Init(reader);
-        output.PlaybackStopped += (_, _) => Stopped?.Invoke();
+        var mine = output = new WaveOutEvent { DesiredLatency = 120 };
+        heard = new HeardClock(reader.WaveFormat.SampleRate);
+        output.Init(new HeardSource(reader, heard));
+        // Only the end of what's playing now counts: a file stopped to play another one reports late, after the new one started.
+        output.PlaybackStopped += (_, _) => { if (ReferenceEquals(output, mine)) Stopped?.Invoke(); };
         output.Play();
         PlayingFile = file;
     }
 
     public void StopPlayback()
     {
-        output?.Stop();
-        output?.Dispose();
+        var old = output;
         output = null;
+        old?.Stop();
+        old?.Dispose();
         reader?.Dispose();
         reader = null;
+        heard = null;
         PlayingFile = null;
     }
 
-    /// Opens the default microphone (48 kHz mono) for the pitch lane. Recording writes the same input to a file.
+    /// Opens the picked microphone (48 kHz mono) for the pitch lane. Recording writes the same input to a file.
     public void StartListening()
     {
         if (!IsWindows || input is not null || WaveInEvent.DeviceCount == 0) return;
         var rate = 48000;
-        input = new WaveInEvent { WaveFormat = new WaveFormat(rate, 16, 1), BufferMilliseconds = 30 };
+        input = new WaveInEvent { DeviceNumber = MicDevice, WaveFormat = new WaveFormat(rate, 16, 1), BufferMilliseconds = 30 };
         input.DataAvailable += (_, e) =>
         {
             lock (gate) writer?.Write(e.Buffer, 0, e.BytesRecorded);
@@ -153,5 +185,18 @@ public sealed class AudioIO : IDisposable
     {
         StopListening();
         StopPlayback();
+    }
+}
+
+/// Passes the file's sound on and notes which part of it went out.
+sealed class HeardSource(AudioFileReader file, HeardClock heard) : ISampleProvider
+{
+    public WaveFormat WaveFormat => file.WaveFormat;
+    public int Read(float[] buffer, int offset, int count)
+    {
+        var at = file.CurrentTime.TotalSeconds;
+        var n = file.Read(buffer, offset, count);
+        if (n > 0) heard.Wrote(at, n / WaveFormat.Channels);
+        return n;
     }
 }

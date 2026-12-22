@@ -1,5 +1,6 @@
 using Booth.Core.Audio;
 using Booth.Core.Engine;
+using Booth.Core.Memory;
 using Booth.Core.Model;
 using Booth.Core.Music;
 
@@ -57,24 +58,28 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
     }
 
     /// Start screen → a new song with keys and a click to sing to, synced to the engine and rendered as a guide.
-    public async Task<Song> StartSongAsync(string title, string vibe, Genre genre, MusicalKey key, int bpm, CancellationToken ct = default)
+    public async Task<Song> StartSongAsync(string title, string vibe, Genre genre, MusicalKey key, int bpm, CancellationToken ct = default, List<Section>? form = null, bool fresh = false)
     {
         Directory.CreateDirectory(LibraryRoot);
         var (songTitle, auto) = NameFor(title, () => SongNamer.Provisional("band", vibe, genre, key));
         var name = Library.Slug(songTitle, LibraryRoot);
         var v = vibe.ToLowerInvariant();
-        var arrangement = Arrangement.For(genre, key, bpm) with { ChorusLift = v.Contains("lift"), Strings = v.Contains("string") };
+        var arrangement = WithUsualDrums(Arrangement.For(genre, key, bpm), fresh ? Taste.None : TasteFor()) with { ChorusLift = v.Contains("lift"), Strings = v.Contains("string") };
+        if (form is not null) arrangement = arrangement with { Sections = form };
         var song = new Song
         {
             Title = songTitle,
             AutoNamed = auto,
             Vibe = vibe,
+            StartedAs = "band",
+            StartedFresh = fresh,
             Folder = Path.Combine(LibraryRoot, name),
             SessionName = name,
             Engine = Engine.Id,
             Arrangement = arrangement,
-            Vocal = VocalSound.Preset(genre == Genre.Lofi ? "Lo-fi intimate" : "Clean"),
+            Vocal = SongFacts.StockVocal(genre),
         };
+        StartVocal(song);
         song.Lanes.Add(new Lane { Role = LaneRole.Vocal, Sound = "Mic take" });
         song.Lanes.Add(new Lane { Role = LaneRole.Click, Sound = "Click", LevelDb = -8 });
         song.Lanes.Add(new Lane { Role = LaneRole.Keys, Sound = genre.KeysSound(), LevelDb = -6 });
@@ -87,7 +92,7 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
 
     /// Start screen, song sheet → a song with the whole band already playing the sheet. The guide the singer
     /// hears while recording is the full band (plus the click).
-    public async Task<Song> StartFromSheetAsync(SheetPlan plan, TempoOption tempo, string title, string sheetText, CancellationToken ct = default)
+    public async Task<Song> StartFromSheetAsync(SheetPlan plan, TempoOption tempo, string title, string sheetText, CancellationToken ct = default, bool fresh = false)
     {
         Directory.CreateDirectory(LibraryRoot);
         var (songTitle, auto) = NameFor(title, () => plan.SuggestedTitle);
@@ -99,13 +104,16 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
             AutoNamed = auto,
             Vibe = "From a song sheet" + (tempo.Label.Length > 0 ? $" · {tempo.Label}" : ""),
             Lyrics = plan.LyricsText,
+            StartedAs = "sheet",
+            StartedFresh = fresh,
             Sheet = sheetText,
             Folder = Path.Combine(LibraryRoot, name),
             SessionName = name,
             Engine = Engine.Id,
             Arrangement = a,
-            Vocal = VocalSound.Preset(tempo.Genre == Genre.Lofi ? "Lo-fi intimate" : "Clean"),
+            Vocal = SongFacts.StockVocal(tempo.Genre),
         };
+        StartVocal(song);
         song.Lanes.Add(new Lane { Role = LaneRole.Vocal, Sound = "Mic take" });
         song.Lanes.Add(new Lane { Role = LaneRole.Click, Sound = "Click", LevelDb = -14 });
         song.Lanes.Add(new Lane { Role = LaneRole.Keys, Sound = plan.KeysSound, LevelDb = -6 });
@@ -157,12 +165,13 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
         var lane = song.LaneFor(LaneRole.Vocal);
         var v = song.Vocal;
         var fx = song.VocalEffects ? $"{v.Tone:0.00}-{v.Smooth:0.00}-{v.Echo:0.00}-{v.Space:0.00}" : "dry";
-        var key = $"{take.Number}-{song.VocalCleanup}-{fx}-{lane?.LevelDb ?? 0:0.0}-{song.Arrangement.ExactBpm:0.0}";
+        var key = $"{take.Number}-{song.VocalCleanup}-{fx}-{lane?.LevelDb ?? 0:0.0}-{song.Arrangement.ExactBpm:0.0}{TuningKey(song)}";
         var output = Path.Combine(BoothFolder(song), "Vocal", $"vocal {key}.wav");
         if (File.Exists(output) && File.GetLastWriteTimeUtc(output) >= File.GetLastWriteTimeUtc(raw)) return output;
-        var processed = VocalChain.Process(WavFile.Read(raw), v, Options(song, lane?.LevelDb ?? 0));
+        var (processed, _) = ShapeVocal(song, raw, v, song.Tuning, Options(song, lane?.LevelDb ?? 0));
         WavFile.Write(output, processed, 24);
         Log.Step("vocal_chain", $"Take {take.Number} · {v.Name}");
+        if (!song.Tuning.IsOff) Log.Step("vocal_tuning", song.Tuning.Summary);
         return output;
     }
 
@@ -347,9 +356,10 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
         }
         var version = new SongVersion
         {
-            Number = n, Label = label, Arrangement = song.Arrangement, Vocal = song.Vocal,
+            Number = n, Label = label, Arrangement = song.Arrangement, Vocal = song.Vocal, Tuning = song.Tuning,
             Levels = song.Lanes.ToDictionary(l => l.Role.ToString(), l => l.LevelDb),
             Mutes = song.Lanes.ToDictionary(l => l.Role.ToString(), l => l.Muted),
+            Lanes = song.Lanes.Select(l => l.Copy()).ToList(),
             Preview = preview, Project = projectCopy, Take = song.CurrentTake?.Number,
         };
         song.Versions.Add(version);
@@ -358,15 +368,32 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
         return version;
     }
 
+    /// Gives the song these lanes' instruments, levels and mutes. A lane keeps its own track in the DAW, and one the song has
+    /// but `lanes` doesn't is muted, not removed.
+    static void SetLanes(Song song, IEnumerable<Lane> lanes)
+    {
+        var wanted = lanes.ToList();
+        foreach (var lane in song.Lanes.Where(l => l.Role is not (LaneRole.Vocal or LaneRole.Backing) && wanted.All(w => w.Role != l.Role)))
+            lane.Muted = true;
+        foreach (var w in wanted)
+        {
+            if (song.LaneFor(w.Role) is not { } lane) { song.Lanes.Add(w.Copy()); continue; }
+            (lane.Sound, lane.PluginId, lane.LevelDb, lane.Muted) = (w.Sound, w.PluginId, w.LevelDb, w.Muted);
+        }
+    }
+
     public async Task RestoreAsync(Song song, SongVersion v, CancellationToken ct = default)
     {
+        FollowKey(song, v);
         song.Arrangement = v.Arrangement;
         song.Vocal = v.Vocal;
+        song.Tuning = v.Tuning ?? VocalTuning.Off;
         foreach (var lane in song.Lanes)
         {
             if (v.Levels.TryGetValue(lane.Role.ToString(), out var db)) lane.LevelDb = db;
             if (v.Mutes.TryGetValue(lane.Role.ToString(), out var m)) lane.Muted = m;
         }
+        if (v.Lanes is { } saved) SetLanes(song, saved);
         await Engine.SyncAsync(song, Mix(song), Log, ct);
         song.CurrentVersion = v.Number;
         LastSummary = $"Back to v{v.Number} ({v.Label}).";

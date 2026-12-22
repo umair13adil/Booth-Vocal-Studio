@@ -12,16 +12,46 @@ public partial class MainWindow : Window
         InitializeComponent();
         // Tunnel so the player keys work wherever focus is, except while typing.
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        _ = new TourHost(this);   // after the keys above: the newest handler runs first, so an open walkthrough takes the keys
     }
 
     /// Player shortcuts: Space play/pause, ←/→ 10 s, Shift+←/→ part, Home top, L loop, M mute, ↑/↓ volume, Esc close.
     void OnKey(object? sender, KeyEventArgs e)
     {
         if (DataContext is not MainViewModel vm) return;
+        if (vm.FitOpen) { if (e.Key == Key.Escape) { vm.CloseFitCommand.Execute(null); e.Handled = true; } return; }
         if (e.Key == Key.Escape && (vm.HasSheet || vm.IsConfirmSheet)) { vm.CloseSheetCommand.Execute(null); e.Handled = true; return; }
+        if (vm.InBooth && !vm.IsConfirmSheet)
+        {
+            // Space is the tap key while tapping; it never stops a recording.
+            switch (e.Key)
+            {
+                case Key.Escape: vm.LeaveBoothCommand.Execute(null); break;
+                case Key.Space or Key.T when vm.Tapping: vm.TapLineCommand.Execute(null); break;
+                case Key.Back when vm.Tapping: vm.UntapCommand.Execute(null); break;
+                case Key.Space when !vm.Recording: vm.BoothPlayCommand.Execute(null); break;
+                case Key.R when !vm.Tapping: vm.BoothRecordCommand.Execute(null); break;
+                case Key.Home when !vm.Recording && !vm.Tapping: vm.SeekSeconds(0); break;
+                case Key.OemPlus or Key.Add: vm.BoothBiggerCommand.Execute(null); break;
+                case Key.OemMinus or Key.Subtract: vm.BoothSmallerCommand.Execute(null); break;
+                default: return;
+            }
+            e.Handled = true;
+            return;
+        }
+        if (vm.BoothOpen) { if (e.Key == Key.Escape && !vm.IsConfirmSheet) { vm.CloseBoothSheetCommand.Execute(null); e.Handled = true; } return; }
+        if (vm.LyricsOpen) { if (e.Key == Key.Escape) { vm.CloseLyricsCommand.Execute(null); e.Handled = true; } return; }
         if (FocusManager?.GetFocusedElement() is TextBox or AutoCompleteBox or NumericUpDown or ComboBox) return;
+        // Three ideas: 1, 2 and 3 switch between them at the same spot.
+        if (vm.IsIdeas && !vm.HasSheet && !vm.IsConfirmSheet && e.KeyModifiers == KeyModifiers.None && e.Key is (>= Key.D1 and <= Key.D3) or (>= Key.NumPad1 and <= Key.NumPad3))
+        {
+            vm.PlayIdeaNumber(e.Key >= Key.NumPad1 ? e.Key - Key.NumPad0 : e.Key - Key.D0);
+            e.Handled = true;
+            return;
+        }
         if (!vm.ShowPlayer || vm.HasSheet || vm.IsConfirmSheet || e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Alt)) return;
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        if (vm.Setup.IsOpen) return;   // the player is behind the assistant
         switch (e.Key)
         {
             case Key.Space: vm.PlayPauseCommand.Execute(null); break;
@@ -39,10 +69,37 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
+    protected override void OnClosing(WindowClosingEventArgs e)
+    {
+        base.OnClosing(e);
+        (DataContext as MainViewModel)?.CloseBoothSheetCommand.Execute(null);
+        (DataContext as MainViewModel)?.FlushLyrics();
+    }
+
     protected override void OnDataContextChanged(EventArgs e)
     {
         base.OnDataContextChanged(e);
-        if (DataContext is MainViewModel vm) vm.PickFileRequested += backing => _ = PickAsync(vm, backing);
+        if (DataContext is not MainViewModel vm) return;
+        vm.PickFileRequested += backing => _ = PickAsync(vm, backing);
+        vm.PickLyricsFileRequested += () => _ = PickLyricsAsync(vm);
+        vm.PropertyChanged += (_, a) =>
+        {
+            if (a.PropertyName != nameof(MainViewModel.InBooth)) return;
+            if (vm.InBooth) { before = WindowState; WindowState = WindowState.FullScreen; Focus(); }
+            else WindowState = before == WindowState.FullScreen ? WindowState.Normal : before;
+        };
+    }
+    WindowState before;
+
+    async Task PickLyricsAsync(MainViewModel vm)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Choose your lyrics",
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("Text") { Patterns = ["*.txt", "*.md"] }],
+        });
+        if (files.Count > 0 && files[0].TryGetLocalPath() is { } path) vm.OpenLyricsText(path);
     }
 
     async Task PickAsync(MainViewModel vm, bool backing)

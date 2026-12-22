@@ -44,13 +44,20 @@
 
           <!-- Record: which mic -->
           <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="14" IsVisible="{Binding IsRecord}">
-            <TextBlock Classes="mist" FontSize="14" Text="{Binding MicLine}" VerticalAlignment="Center"/>
+            <TextBlock Classes="mist" FontSize="14" Text="Headphones on" VerticalAlignment="Center"/>
+            <v:MicButton DataContext="{Binding MicPicker}"/>
             <Button Classes="md" Content="Sound check" Command="{Binding OpenSoundCheckCommand}" IsVisible="{Binding SongHasSheet}"/>
           </StackPanel>
-          <Button Grid.Column="4" Classes="md" Content="Skip to recording" Command="{Binding SkipSoundCheckCommand}" IsVisible="{Binding IsSoundCheck}"/>
+          <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="14" IsVisible="{Binding IsSoundCheck}">
+            <v:MicButton DataContext="{Binding MicPicker}"/>
+            <Button Classes="md" Content="Skip to recording" Command="{Binding SkipSoundCheckCommand}"/>
+          </StackPanel>
 
           <!-- Guide: back to the studio (a finished song being redone), open in the DAW -->
           <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsGuide}">
+            <Panel IsVisible="{Binding GuideCapture}">
+              <v:MicButton DataContext="{Binding MicPicker}" IsVisible="{Binding $parent[Window].((app:MainViewModel)DataContext).GuideRecords}"/>
+            </Panel>
             <Button Classes="lg" Command="{Binding BackToStudioCommand}" IsVisible="{Binding GuideDone}" IsEnabled="{Binding !IsBusy}"
                     ToolTip.Tip="Back to the finished song. Steps you redid show up when you render the whole song again.">
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -65,6 +72,17 @@
               </StackPanel>
             </Button>
           </StackPanel>
+
+          <!-- Ideas for a song that already plays: back to it -->
+          <Panel Grid.Column="4" IsVisible="{Binding IsIdeas}">
+            <Button Classes="lg" Command="{Binding CloseIdeasCommand}" IsVisible="{Binding IdeasFromStudio}" IsEnabled="{Binding !IsBusy}"
+                    ToolTip.Tip="Back to your song, just as you left it">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconSliders}"/>
+                <TextBlock Text="Back to studio" FontSize="14"/>
+              </StackPanel>
+            </Button>
+          </Panel>
 
           <!-- Studio: version tabs, open, master -->
           <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsStudio}">
@@ -81,6 +99,13 @@
                 </ItemsControl.ItemTemplate>
               </ItemsControl>
             </Border>
+            <Button Classes="lg" Command="{Binding OpenIdeasCommand}" IsVisible="{Binding CanHaveIdeas}" IsEnabled="{Binding !IsBusy}"
+                    ToolTip.Tip="Hear three different productions of this vocal. Your song stays as it is until you keep one.">
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <PathIcon Data="{StaticResource IconSparkles}" Foreground="{StaticResource Lilac}"/>
+                <TextBlock Text="Three ideas" FontSize="14"/>
+              </StackPanel>
+            </Button>
             <Button Classes="lg" Command="{Binding OpenGuideCommand}" IsVisible="{Binding HasGuide}" IsEnabled="{Binding !IsBusy}"
                     ToolTip.Tip="Go back to any step (cleanup, sound, tempo, chords, band, mix) and redo it">
               <StackPanel Orientation="Horizontal" Spacing="8">
@@ -104,8 +129,27 @@
         <v:RecordView IsVisible="{Binding IsRecord}"/>
         <v:GuideView IsVisible="{Binding IsGuide}"/>
         <v:StudioView IsVisible="{Binding IsStudio}"/>
+        <v:IdeasView IsVisible="{Binding IsIdeas}"/>
       </Panel>
     </DockPanel>
+
+    <!-- Help me write: hum a tune, get words that fit it -->
+    <Border Background="#B3000000" IsVisible="{Binding LyricsOpen}">
+      <Border Background="{StaticResource Panel}" CornerRadius="22" BorderBrush="{StaticResource Line}" BorderThickness="1"
+              MaxWidth="980" Margin="40,24" VerticalAlignment="Center" HorizontalAlignment="Stretch" BoxShadow="0 20 60 0 #80000000">
+        <v:LyricHelpView/>
+      </Border>
+    </Border>
+
+    <!-- Booth sheet: the lyrics marked up for singing, and the take log -->
+    <Border Background="#B3000000" IsVisible="{Binding BoothOpen}">
+      <Border Background="{StaticResource Panel}" CornerRadius="22" BorderBrush="{StaticResource Line}" BorderThickness="1"
+              MaxWidth="1180" Margin="40,24" HorizontalAlignment="Stretch" BoxShadow="0 20 60 0 #80000000">
+        <v:BoothSheetView/>
+      </Border>
+    </Border>
+    <!-- The booth screen: dark, large, nothing but the words -->
+    <v:BoothScreenView IsVisible="{Binding InBooth}"/>
 
     <!-- Sheets (Sound picker, Vocal sound, Settings) -->
     <Border Background="#B3000000" IsVisible="{Binding HasSheet}">
@@ -114,8 +158,18 @@
         <Panel>
           <v:SoundSheet IsVisible="{Binding IsSoundSheet}"/>
           <v:VocalSheet IsVisible="{Binding IsVocalSheet}"/>
+          <v:LyricPickSheet IsVisible="{Binding IsLyricsSheet}"/>
           <v:SettingsSheet IsVisible="{Binding IsSettingsSheet}"/>
+          <v:MemorySheet IsVisible="{Binding IsMemorySheet}"/>
         </Panel>
+      </Border>
+    </Border>
+
+    <!-- Fit to my voice: the singer's range against the song's key -->
+    <Border Background="#B3000000" IsVisible="{Binding FitOpen}">
+      <Border Background="{StaticResource Panel}" CornerRadius="22" BorderBrush="{StaticResource Line}" BorderThickness="1"
+              MaxWidth="900" Margin="40,24" VerticalAlignment="Center" HorizontalAlignment="Stretch" BoxShadow="0 20 60 0 #80000000">
+        <v:FitSheet/>
       </Border>
     </Border>
 
@@ -135,6 +189,9 @@
         </StackPanel>
       </Border>
     </Border>
+
+    <!-- First run: the setup assistant -->
+    <Panel IsVisible="{Binding Setup.IsOpen}"><v:SetupView DataContext="{Binding Setup}"/></Panel>
 
     <!-- What Booth is doing / what went wrong -->
     <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="0,0,0,28" Spacing="10" MaxWidth="720">
@@ -158,5 +215,8 @@
         </Grid>
       </Border>
     </StackPanel>
+
+    <!-- The walkthrough of a feature, the first time it's used (TourHost.cs) -->
+    <Panel IsVisible="{Binding Tours.IsOpen}"><v:TourView DataContext="{Binding Tours}"/></Panel>
   </Panel>
 </Window>

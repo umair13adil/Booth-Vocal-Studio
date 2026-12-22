@@ -1,0 +1,214 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             xmlns:m="using:Booth.Core.Music"
+             x:Class="Booth.App.Views.IdeasView"
+             x:DataType="app:MainViewModel">
+  <Panel>
+    <!-- 1. Bring the vocal -->
+    <ScrollViewer IsVisible="{Binding IdeasNeedVocal}">
+      <StackPanel Margin="56,64,56,40" MaxWidth="760" Spacing="22">
+        <PathIcon Data="{StaticResource IconSparkles}" Foreground="{StaticResource Lilac}" Width="30" Height="30" HorizontalAlignment="Left"/>
+        <TextBlock Classes="display" FontSize="46" Text="{Binding IdeasTitle}"/>
+        <TextBlock Classes="mist" FontSize="17" Text="{Binding IdeasIntro}" TextWrapping="Wrap" LineHeight="25"/>
+        <WrapPanel>
+          <Button Classes="lg" Height="52" Padding="20,0" Margin="0,0,12,0" Command="{Binding PickIdeaVocalCommand}" IsEnabled="{Binding !Recording}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <PathIcon Data="{StaticResource IconWave}" Foreground="{StaticResource Paper}"/>
+              <TextBlock Text="{Binding VocalFileLabel}" FontSize="16"/>
+            </StackPanel>
+          </Button>
+          <Button Classes="lg" Classes.coralfill="{Binding Recording}" Height="52" Padding="20,0" Command="{Binding RecordIdeaVocalCommand}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <PathIcon Data="{StaticResource IconMic}" Foreground="{Binding $parent[Button].Foreground}"/>
+              <TextBlock Text="{Binding IdeaRecordLabel}" FontSize="16" Foreground="{Binding $parent[Button].Foreground}"/>
+            </StackPanel>
+          </Button>
+        </WrapPanel>
+        <Border Classes="card" Padding="20,16" IsVisible="{Binding Recording}">
+          <app:PitchLane Height="180" Buffer="{Binding Pitch}"/>
+        </Border>
+        <Border Classes="stage" Padding="18,14" IsVisible="{Binding CanListenIdeas}">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Text="{Binding IdeaVocalLine}" FontSize="16" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            <Button Grid.Column="1" Classes="primary lilac" Margin="16,0,0,0" Command="{Binding ListenIdeasCommand}">
+              <TextBlock Text="Use this vocal" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+            </Button>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+
+    <Grid ColumnDefinitions="470,*" IsVisible="{Binding IdeasHeard}">
+      <!-- 2. What Booth heard, and what the singer wants -->
+      <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,1,0">
+        <DockPanel>
+          <Border DockPanel.Dock="Bottom" Padding="32,16,32,20" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+            <StackPanel Spacing="10">
+              <Button Classes="primary lilac" Height="54" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Command="{Binding MakeIdeasCommand}" IsEnabled="{Binding CanMakeIdeas}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <PathIcon Data="{StaticResource IconSparkles}" Foreground="{StaticResource Ground}" Width="18" Height="18"/>
+                  <TextBlock Text="{Binding IdeasMakeLabel}" FontSize="17" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+                </StackPanel>
+              </Button>
+              <TextBlock Classes="haze" FontSize="13" Text="{Binding IdeasNote}" HorizontalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+          <ScrollViewer>
+            <StackPanel Margin="32,28,32,28" Spacing="0">
+              <TextBlock Classes="eyebrow" Text="WHAT BOOTH HEARD"/>
+              <TextBlock FontSize="16" FontWeight="Medium" Text="{Binding IdeaVocalLine}" TextTrimming="CharacterEllipsis" Margin="0,10,0,0"/>
+              <TextBlock Classes="mist" FontSize="14" Text="{Binding IdeaHeardLine}" TextWrapping="Wrap" LineHeight="20" Margin="0,4,0,0"/>
+              <TextBlock Classes="coral" FontSize="13" TextWrapping="Wrap" Margin="0,6,0,0" IsVisible="{Binding IdeaNoisy}"
+                         Text="There's a lot of room noise or music behind your voice. A cleaner recording gives better ideas."/>
+
+              <!-- Tempo and key: only while no song is built on them -->
+              <StackPanel IsVisible="{Binding IdeasGridOpen}" Margin="0,14,0,0" Spacing="10">
+                <Grid ColumnDefinitions="*,Auto">
+                  <ItemsControl ItemsSource="{Binding IdeaTempos}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="app:IdeaTempoChip">
+                        <Button Classes="sm" Classes.on="{Binding IsSelected}" Padding="12,0" Margin="0,0,8,8" FontSize="13" Content="{Binding Title}" ToolTip.Tip="{Binding Tip}"
+                                Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickIdeaTempoCommand}" CommandParameter="{Binding}"/>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <ComboBox Grid.Column="1" ItemsSource="{Binding IdeaKeys}" SelectedItem="{Binding IdeaKey}" Height="32" MinWidth="116" VerticalAlignment="Top" ToolTip.Tip="The key">
+                    <ComboBox.ItemTemplate>
+                      <DataTemplate x:DataType="m:MusicalKey"><TextBlock Text="{Binding LongName}" FontFamily="{StaticResource Mono}" FontSize="13"/></DataTemplate>
+                    </ComboBox.ItemTemplate>
+                  </ComboBox>
+                </Grid>
+                <WrapPanel>
+                  <Button Classes="sm" Padding="12,0" Margin="0,0,8,0" Command="{Binding IdeaClickCommand}" IsEnabled="{Binding CanMakeIdeas}">
+                    <TextBlock Text="{Binding IdeaClickLabel}" FontSize="13"/>
+                  </Button>
+                  <Button Classes="sm" Classes.on="{Binding IdeaFreeTime}" Padding="12,0" Command="{Binding ToggleFreeTimeCommand}" IsEnabled="{Binding CanMakeIdeas}"
+                          ToolTip.Tip="For a vocal sung freely, without a beat: held chords follow you, and there are no drums">
+                    <TextBlock Text="I sang without a beat" FontSize="13" Foreground="{Binding $parent[Button].Foreground}"/>
+                  </Button>
+                </WrapPanel>
+              </StackPanel>
+              <TextBlock Classes="mono" FontSize="13" Text="{Binding IdeaTempoLine}" IsVisible="{Binding IdeasGridFixed}" Margin="0,12,0,0"/>
+              <app:SectionStrip Height="34" Sections="{Binding Sections}" Margin="0,12,0,0"/>
+              <TextBlock Classes="haze" FontSize="13" Text="{Binding IdeaPartsLine}" TextWrapping="Wrap" IsVisible="{Binding IdeasGridOpen}" Margin="0,2,0,0"/>
+              <Button Classes="plain" Margin="0,10,0,0" Command="{Binding PickIdeaVocalCommand}" IsVisible="{Binding IdeasGridOpen}" IsEnabled="{Binding CanMakeIdeas}">
+                <TextBlock Classes="lilac" FontSize="13" Text="Use a different vocal"/>
+              </Button>
+
+              <Border Height="1" Background="{StaticResource Line}" Margin="0,22,0,22"/>
+
+              <!-- The five choices -->
+              <ItemsControl ItemsSource="{Binding IdeaRows}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="app:IdeaRow">
+                    <StackPanel Margin="0,0,0,18" Spacing="8">
+                      <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="26">
+                        <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        <TextBlock Grid.Column="1" Classes="haze" FontSize="13" Text="{Binding About}" VerticalAlignment="Center" Margin="10,1,0,0" TextTrimming="CharacterEllipsis"/>
+                        <Button Grid.Column="2" Classes="plain" Padding="8,4" Command="{Binding ToggleLockCommand}" IsVisible="{Binding CanLock}" ToolTip.Tip="{Binding LockTip}">
+                          <Panel>
+                            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding Locked}">
+                              <PathIcon Data="{StaticResource IconLock}" Width="12" Height="12" Foreground="{StaticResource Lilac}"/>
+                              <TextBlock Classes="lilac" Text="{Binding LockLabel}" FontSize="13" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding !Locked}">
+                              <PathIcon Data="{StaticResource IconLock}" Width="12" Height="12" Foreground="{StaticResource Haze}"/>
+                              <TextBlock Classes="haze" Text="{Binding LockLabel}" FontSize="13"/>
+                            </StackPanel>
+                          </Panel>
+                        </Button>
+                      </Grid>
+                      <ItemsControl ItemsSource="{Binding Chips}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="app:IdeaChip">
+                            <Button Classes="sm" Classes.on="{Binding IsSelected}" Padding="12,0" Margin="0,0,8,8" FontSize="13" Content="{Binding Title}" Command="{Binding PickCommand}"/>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <TextBlock Classes="lilac" FontSize="13" Text="{Binding Hears, StringFormat='Booth would pick: {0}'}" IsVisible="{Binding ShowsHears}" Margin="0,-6,0,0"/>
+                      <TextBlock Classes="lilac" FontSize="13" Text="Filled in from your past songs" IsVisible="{Binding IsUsual}" Margin="0,-6,0,0"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </ScrollViewer>
+        </DockPanel>
+      </Border>
+
+      <!-- 3. The three ideas -->
+      <ScrollViewer Grid.Column="1">
+        <StackPanel Margin="48,36,48,110" MaxWidth="900">
+          <TextBlock Classes="display" FontSize="42" Text="{Binding IdeasTitle}" TextWrapping="Wrap"/>
+          <TextBlock Classes="mist" FontSize="16" Text="{Binding IdeasIntro}" TextWrapping="Wrap" LineHeight="24" Margin="0,12,0,24"/>
+
+          <StackPanel IsVisible="{Binding IdeasWaiting}" Spacing="14">
+            <Border Classes="stage" Padding="22,18">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="semi" FontSize="18" Text="1. Closest match"/>
+                <TextBlock Classes="haze" FontSize="15" Text="Everything you picked, fitted to how you sing." TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="stage" Padding="22,18">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="semi" FontSize="18" Text="2. Different feel"/>
+                <TextBlock Classes="haze" FontSize="15" Text="The same genre, with the band playing it another way." TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+            <Border Classes="stage" Padding="22,18">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="semi" FontSize="18" Text="3. Surprise"/>
+                <TextBlock Classes="haze" FontSize="15" Text="Something you might not have asked for. It can leave your genre, unless you lock it." TextWrapping="Wrap"/>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <ItemsControl ItemsSource="{Binding IdeaCards}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="app:IdeaCard">
+                <Border Classes="card" Classes.sel="{Binding Playing}" Padding="22,20" Margin="0,0,0,16">
+                  <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
+                    <Button Classes="plain" Width="60" Height="60" VerticalAlignment="Top" Margin="0,2,22,0" ToolTip.Tip="{Binding PlayTip}"
+                            Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PlayIdeaCommand}" CommandParameter="{Binding}">
+                      <Panel>
+                        <Ellipse Width="60" Height="60" Fill="{StaticResource Raised}" IsVisible="{Binding !Playing}"/>
+                        <Ellipse Width="60" Height="60" Fill="{StaticResource Coral}" IsVisible="{Binding Playing}"/>
+                        <PathIcon Data="{StaticResource IconPlay}" Width="22" Height="22" Foreground="{StaticResource Paper}" IsVisible="{Binding !Playing}" Margin="4,0,0,0"/>
+                        <PathIcon Data="{StaticResource IconStop}" Width="20" Height="20" Foreground="{StaticResource Ground}" IsVisible="{Binding Playing}"/>
+                      </Panel>
+                    </Button>
+                    <StackPanel Grid.Column="1" Spacing="6">
+                      <StackPanel Orientation="Horizontal" Spacing="12">
+                        <TextBlock Classes="eyebrow lilac" Text="{Binding Role}" VerticalAlignment="Center"/>
+                        <TextBlock Classes="mint" FontSize="13" Text="Your song now" IsVisible="{Binding Chosen}" VerticalAlignment="Center"/>
+                      </StackPanel>
+                      <TextBlock Classes="semi" FontSize="23" Text="{Binding Title}" TextWrapping="Wrap"/>
+                      <TextBlock FontSize="15" Text="{Binding Why}" TextWrapping="Wrap" LineHeight="21"/>
+                      <TextBlock Classes="mist" FontSize="14" Text="{Binding Band}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                      <TextBlock Classes="haze" FontSize="14" Text="{Binding Facts}" TextWrapping="Wrap"/>
+                      <TextBlock Classes="mono lilac" FontSize="13" Text="{Binding Chords}" TextWrapping="Wrap"/>
+                      <ProgressBar Minimum="0" Maximum="100" Value="{Binding Progress}" Height="4" MinHeight="4" Margin="0,10,0,0" Foreground="{StaticResource Mist}" Background="{StaticResource Line}"/>
+                    </StackPanel>
+                    <WrapPanel Grid.Row="1" Grid.Column="1" Margin="0,14,0,0">
+                      <Button Classes="md lilacfill" Padding="18,0" Margin="0,0,10,0" IsEnabled="{Binding $parent[UserControl].((app:MainViewModel)DataContext).CanMakeIdeas}"
+                              Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).UseIdeaCommand}" CommandParameter="{Binding}">
+                        <TextBlock Text="Use this one" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+                      </Button>
+                      <Button Classes="md" Padding="16,0" IsEnabled="{Binding $parent[UserControl].((app:MainViewModel)DataContext).CanMakeIdeas}"
+                              Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).MoreLikeIdeaCommand}" CommandParameter="{Binding}">
+                        <TextBlock Text="More like this" FontSize="15"/>
+                      </Button>
+                    </WrapPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+      </ScrollViewer>
+    </Grid>
+  </Panel>
+</UserControl>

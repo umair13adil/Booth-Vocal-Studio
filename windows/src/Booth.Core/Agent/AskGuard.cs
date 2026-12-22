@@ -78,6 +78,24 @@ public static partial class AskGuard
         return new(AskVerdict.Send, EstimateLow: estimate.Low, EstimateHigh: estimate.High);
     }
 
+    /// The budget part of Check, for AI jobs that aren't a typed ask (writing lyrics).
+    public static AskCheck CheckBudget(string what, UsageLedger ledger, Budget budget, (long Low, long High) estimate, DateTime now)
+    {
+        var used = ledger.Month(now).Total;
+        var left = Math.Max(0, budget.MonthlyTokens - used);
+        var range = $"{TokenUse.Short(estimate.Low)}–{TokenUse.Short(estimate.High)} tokens";
+        if (budget.MonthlyTokens > 0 && left <= 0 && budget.HardStop)
+            return new(AskVerdict.Block, "Monthly AI budget used up",
+                $"Booth has used {TokenUse.Short(used)} of your {TokenUse.Short(budget.MonthlyTokens)} tokens this month, so it won't send more. Raise the budget in Settings, or switch to a model on this computer (free).");
+        if (budget.MonthlyTokens > 0 && estimate.High > left)
+            return new(AskVerdict.Confirm, "This could go over your budget",
+                $"You have {TokenUse.Short(left)} tokens left this month, and {what} could use {range}.", "Write anyway", null, estimate.Low, estimate.High);
+        if (budget.ConfirmAbove > 0 && estimate.High > budget.ConfirmAbove)
+            return new(AskVerdict.Confirm, "This one looks big",
+                $"Booth expects {what} to use {range}, above the {TokenUse.Short(budget.ConfirmAbove)} you set to check first.", "Write anyway", null, estimate.Low, estimate.High);
+        return new(AskVerdict.Send, EstimateLow: estimate.Low, EstimateHigh: estimate.High);
+    }
+
     static string Ago(TimeSpan t) => t.TotalMinutes < 1 ? "just now" : t.TotalMinutes < 60 ? $"{(int)t.TotalMinutes} min ago" : $"{(int)t.TotalHours} h ago";
 
     public static string Normalize(string s) => Spaces().Replace(NotWord().Replace(s.ToLowerInvariant(), " "), " ").Trim();
@@ -163,6 +181,9 @@ public static partial class AskGuard
         }
 
         if (Sectional().IsMatch(p)) return null;   // "drums lighter in verse 2" needs the AI
+
+        // "Backing vocals louder" means the harmonies, not the lead's level.
+        if (Has("harmony", "harmonies", "harmonize", "tune", "tuned", "tuning", "autotune", "pitch") || Phrase("backing vocals") || Phrase("backing vocal")) return null;
 
         LaneRole? lane = null;
         foreach (var (w, r) in LaneWords)

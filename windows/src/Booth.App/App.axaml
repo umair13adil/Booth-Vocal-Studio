@@ -60,6 +60,7 @@
     <!-- Material "delete" (trash can) -->
     <StreamGeometry x:Key="IconTrash">M6,19 C6,20.1 6.9,21 8,21 H16 C17.1,21 18,20.1 18,19 V7 H6 Z M19,4 H15.5 L14.5,3 H9.5 L8.5,4 H5 V6 H19 Z</StreamGeometry>
     <StreamGeometry x:Key="IconPencil">M3,17.25 V21 H6.75 L17.81,9.94 L14.06,6.19 Z M20.71,7.04 C21.1,6.65 21.1,6.02 20.71,5.63 L18.37,3.29 C17.98,2.9 17.35,2.9 16.96,3.29 L15.13,5.12 L18.88,8.87 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconLock">M12,2 C9.24,2 7,4.24 7,7 V10 H6 C4.9,10 4,10.9 4,12 V20 C4,21.1 4.9,22 6,22 H18 C19.1,22 20,21.1 20,20 V12 C20,10.9 19.1,10 18,10 H17 V7 C17,4.24 14.76,2 12,2 Z M9,10 V7 C9,5.34 10.34,4 12,4 C13.66,4 15,5.34 15,7 V10 Z</StreamGeometry>
     <StreamGeometry x:Key="IconFolder">M3,5 H10 L12,7 H21 V19 H3 Z</StreamGeometry>
   </Application.Resources>
 

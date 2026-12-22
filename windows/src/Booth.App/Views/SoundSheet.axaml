@@ -18,10 +18,10 @@
     <!-- Drums: kits + how the drummer plays -->
     <StackPanel IsVisible="{Binding SoundIsDrums}" Margin="0,24,0,0" Spacing="18">
       <ItemsControl ItemsSource="{Binding Kits}">
-        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+        <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="app:KitCard">
-            <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,12,0"
+            <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,12,12"
                     Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickKitCommand}" CommandParameter="{Binding}">
               <Border Classes="card" Classes.lsel="{Binding IsSelected}" Background="{StaticResource Stage}" Padding="18" MinHeight="130">
                 <StackPanel Spacing="10">
@@ -45,7 +45,7 @@
             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="app:StyleChoice">
-                <Button Classes="lg" Classes.on="{Binding IsSelected}" FontSize="15" Margin="0,0,10,0" Content="{Binding Title}"
+                <Button Classes="lg" Classes.on="{Binding IsSelected}" FontSize="15" Margin="0,0,10,8" Content="{Binding Title}"
                         Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickStyleCommand}" CommandParameter="{Binding}"/>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

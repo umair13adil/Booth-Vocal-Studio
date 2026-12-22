@@ -31,7 +31,7 @@ public sealed partial class MainViewModel
     public string SheetGroove => sheetPlan?.Groove is { } g ? $"Drums: {g.Summary}" : "Drums: Booth's groove for the genre";
     public string SheetKeys => sheetPlan is { } p ? $"Keys: {p.KeysSound}" : "";
     public string SheetBandLine => sheetPlan is { } p
-        ? $"Booth will add keys ({p.KeysSound.ToLowerInvariant()}), bass and drums for {p.TotalBars} bars" : "Paste a sheet to see the band";
+        ? $"Booth will add keys ({p.KeysSound.ToLowerInvariant()}), bass and drums for {p.TotalBars} bars" : HasVocalSheet ? "The band comes after your first take" : "Paste a sheet to see the band";
     TempoOption? ChosenTempo => TempoChips.FirstOrDefault(c => c.IsSelected)?.Value ?? sheetPlan?.Tempos.FirstOrDefault();
 
     partial void OnSheetTextChanged(string value)
@@ -41,7 +41,7 @@ public sealed partial class MainViewModel
         else
         {
             try { sheetPlan = SongSheet.Parse(value); SheetError = null; }
-            catch (Exception e) { sheetPlan = null; SheetError = e.Message; }
+            catch (Exception e) { sheetPlan = null; SheetError = BoothSheet.LooksLike(value) ? null : e.Message; }
         }
         if (sheetPlan is { } p)
         {
@@ -56,7 +56,7 @@ public sealed partial class MainViewModel
             foreach (var n in p.Notes) SheetNotes.Add("• " + n);
         }
         else { TempoChips.Clear(); SheetRows.Clear(); SheetNotes.Clear(); }
-        foreach (var n in new[] { nameof(HasSheetPlan), nameof(SheetHeadline), nameof(SheetGroove), nameof(SheetKeys), nameof(SheetBandLine), nameof(CanStart) })
+        foreach (var n in new[] { nameof(HasSheetPlan), nameof(SheetHeadline), nameof(SheetGroove), nameof(SheetKeys), nameof(SheetBandLine), nameof(CanStart), nameof(HasVocalSheet), nameof(VocalSheetLine), nameof(StartLabel) })
             OnPropertyChanged(n);
     }
     partial void OnSheetErrorChanged(string? value) => OnPropertyChanged(nameof(HasSheetError));
@@ -83,7 +83,7 @@ public sealed partial class MainViewModel
     {
         if (sheetPlan is not { } plan || ChosenTempo is not { } tempo) return;
         Song? made = null;
-        await Run("Booth is building your band from the sheet", async ct => made = await Producer.StartFromSheetAsync(plan, tempo, NewTitle, SheetText, ct));
+        await Run("Booth is building your band from the sheet", async ct => made = await Producer.StartFromSheetAsync(plan, tempo, NewTitle, SheetText, ct, StartFresh));
         RefreshSongs();
         if (made is null) return;
         Steps.Clear();
@@ -138,6 +138,14 @@ public sealed partial class MainViewModel
         goodMicFrames = loudFrames = noteFrames = 0;
         HeardBand = false;
         Pitch.Clear();
+        RaiseSoundCheck();
+    }
+
+    /// Another mic: what the sound check heard from the last one doesn't count.
+    internal void MicSwitched()
+    {
+        goodMicFrames = loudFrames = 0;
+        MicLevel = 0;
         RaiseSoundCheck();
     }
 

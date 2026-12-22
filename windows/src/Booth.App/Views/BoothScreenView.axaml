@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             x:Class="Booth.App.Views.BoothScreenView"
+             x:DataType="app:MainViewModel">
+  <!-- What the singer sees in the booth. Darker than the rest of Booth, and only the words are large. -->
+  <DockPanel Background="#0C0B0E">
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" Margin="64,12,64,24">
+      <StackPanel Orientation="Horizontal" Spacing="10">
+        <Button Classes="lg coralfill" Padding="22,0" MinWidth="116" Command="{Binding BoothRecordCommand}" IsVisible="{Binding !Tapping}" IsEnabled="{Binding !IsBusy}"
+                Focusable="False" ToolTip.Tip="R">
+          <TextBlock Text="{Binding BoothRecordLabel}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ground}" HorizontalAlignment="Center"/>
+        </Button>
+        <Button Classes="lg" Padding="20,0" FontSize="15" Content="{Binding BoothPlayLabel}" Command="{Binding BoothPlayCommand}" IsVisible="{Binding BoothIdle}"
+                IsEnabled="{Binding !IsBusy}" Focusable="False" ToolTip.Tip="Space"/>
+        <Button Classes="lg" Padding="20,0" FontSize="15" Content="Tap the lines" Command="{Binding StartTappingCommand}" IsVisible="{Binding BoothIdle}"
+                IsEnabled="{Binding !IsBusy}" Focusable="False" ToolTip.Tip="Play the song and press Space when each line starts"/>
+        <Button Classes="lg" Padding="20,0" FontSize="15" Content="Done tapping" Command="{Binding KeepTapsCommand}" IsVisible="{Binding Tapping}" Focusable="False"/>
+      </StackPanel>
+      <TextBlock Grid.Column="1" Classes="haze" FontSize="15" Text="{Binding BoothHint}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="24,0"/>
+      <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="10">
+        <Button Classes="lg" Padding="16,0" FontSize="15" Content="A−" Command="{Binding BoothSmallerCommand}" Focusable="False" ToolTip.Tip="Smaller words"/>
+        <Button Classes="lg" Padding="16,0" FontSize="15" Content="A+" Command="{Binding BoothBiggerCommand}" Focusable="False" ToolTip.Tip="Bigger words"/>
+        <Button Classes="lg" Padding="20,0" FontSize="15" Content="Leave" Command="{Binding LeaveBoothCommand}" IsVisible="{Binding BoothIdle}" Focusable="False" ToolTip.Tip="Esc"/>
+      </StackPanel>
+    </Grid>
+    <app:BoothLyrics x:Name="Words" Timeline="{Binding Timeline}" TextSize="{Binding BoothTextSize}" Moving="{Binding BoothMoving}"
+                     TapLine="{Binding TapLineAt}" Take="{Binding MarkedTake}" Seconds="{Binding PositionSeconds}"/>
+  </DockPanel>
+</UserControl>

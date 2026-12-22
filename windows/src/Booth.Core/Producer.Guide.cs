@@ -13,7 +13,7 @@ public sealed partial class Producer
     readonly Dictionary<Guid, VocalAnalysis> analyses = [];
 
     /// Start screen → a quiet booth: just a vocal lane (and a backing lane when singing over a song). No click yet.
-    public Song StartGuided(string title, string vibe, Genre genre, GuideSource source)
+    public Song StartGuided(string title, string vibe, Genre genre, GuideSource source, bool fresh = false)
     {
         Directory.CreateDirectory(LibraryRoot);
         var mode = source switch { GuideSource.File => "file", GuideSource.OverSong => "overSong", _ => "raw" };
@@ -28,6 +28,8 @@ public sealed partial class Producer
             Title = songTitle,
             AutoNamed = auto,
             Vibe = vibe,
+            StartedAs = mode,
+            StartedFresh = fresh,
             Folder = Path.Combine(LibraryRoot, name),
             SessionName = name,
             Engine = Engine.Id,
@@ -107,14 +109,18 @@ public sealed partial class Producer
         var g = song.Guide;
         if (g?.Analysis is null || g.VocalFile is not { } f || !File.Exists(f)) return g?.Analysis;
         var fresh = VocalAnalyzer.Analyze(f);
-        a = g.Analysis with { Pitch = fresh.Pitch, Energy = fresh.Energy, FrameSeconds = fresh.FrameSeconds };
+        a = g.Analysis with { Pitch = fresh.Pitch, Energy = fresh.Energy, Onset = fresh.Onset, FrameSeconds = fresh.FrameSeconds };
         analyses[song.Id] = a;
         return a;
     }
 
     // ---------- options per step ----------
 
-    public List<GuideOption> GuideOptions(Song song, GuideStep step)
+    public List<GuideOption> GuideOptions(Song song, GuideStep step) =>
+        song.Guide is null ? StockOptions(song, step) : Personal(song, step, StockOptions(song, step));
+
+    /// What Booth offers anyone, before it knows the singer.
+    List<GuideOption> StockOptions(Song song, GuideStep step)
     {
         var a = song.Guide?.Analysis;
         var arr = song.Arrangement;
@@ -134,7 +140,7 @@ public sealed partial class Producer
             {
                 var pick = arr.Genre switch
                 {
-                    Genre.Lofi => "Lo-fi intimate", Genre.Ballad => "Big Room", Genre.Rnb or Genre.Afrobeats => "Pop shine", _ => "Warm",
+                    Genre.Lofi => "Lo-fi intimate", Genre.Ballad => "Big Room", Genre.Rnb or Genre.Afrobeats or Genre.Funk or Genre.Rock or Genre.House => "Pop shine", _ => "Warm",
                 };
                 return VocalSound.Presets.Select(p => new GuideOption(p.Name, p.Name, VocalSoundInfo.Blurb(p.Name), p.Name == pick))
                     .Append(new GuideOption("dry", "No effects", "Your dry voice, nothing added.")).ToList();
@@ -187,7 +193,9 @@ public sealed partial class Producer
             case GuideStep.Band:
             {
                 var o = new List<GuideOption> { new("keys", "Just keys", "Piano chords under your voice. Nothing else.") };
-                foreach (var g in GenreInfo.All)
+                // A song made from an idea can be in a genre the guide doesn't offer; keep it on the list.
+                var usual = TasteFor(song).Genre?.Value ?? arr.Genre;
+                foreach (var g in GenreInfo.Starters.Append(arr.Genre).Append(usual).Distinct())
                     o.Add(new($"g:{g}", $"{g.Title()} band",
                         $"{g.KeysSound()}, bass and a {g.DefaultKit().Name().ToLowerInvariant()} ({g.DefaultDrums().Title().ToLowerInvariant()}).", g == arr.Genre));
                 o.Add(new("full", "Full band + strings", "Your genre's band with a string pad on the choruses."));
@@ -216,7 +224,7 @@ public sealed partial class Producer
     static double BpmOf(string id) =>
         double.TryParse(id.AsSpan(2), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0;
 
-    static string CompactNames(List<Chord> chords, MusicalKey key)
+    internal static string CompactNames(List<Chord> chords, MusicalKey key)
     {
         var names = new List<string>();
         foreach (var c in chords.Take(48))
@@ -295,8 +303,8 @@ public sealed partial class Producer
                 break;
             case GuideStep.Sound:
                 if (option == "dry") song.VocalEffects = false;
-                else { song.Vocal = VocalSound.Preset(option); song.VocalEffects = true; }
-                Log.Step("vocal_chain", option == "dry" ? "Vocal effects off (dry)" : option);
+                else { song.Vocal = UsualSound(option) ?? VocalSound.Preset(option); song.VocalEffects = true; }
+                Log.Step("vocal_chain", option == "dry" ? "Vocal effects off (dry)" : song.Vocal.Name);
                 break;
             case GuideStep.Tempo:
                 AlignTake(song, BpmOf(option));
@@ -503,16 +511,16 @@ public sealed partial class Producer
         return output;
     }
 
-    /// The chosen take with a vocal sound on it (for the Vocal sound sheet), and where the singing starts.
-    public (string File, double VoiceStart) PreviewVocal(Song song, VocalSound sound)
+    /// The chosen take with a vocal sound on it (for the Vocal sound sheet), and where to start listening: the
+    /// first line, or the first line with harmonies. `tuning` is the song's own when not given.
+    public (string File, double Start) PreviewVocal(Song song, VocalSound sound, VocalTuning? tuning = null)
     {
         var take = song.CurrentTake?.File ?? throw new InvalidOperationException("Record a take first.");
-        var processed = VocalChain.Process(WavFile.Read(take), sound,
-            new VocalChain.Options(song.Arrangement.ExactBpm, 0, song.VocalCleanup == "rumble", song.VocalCleanup != "raw", Effects: true));
+        var (processed, firstHarmony) = ShapeVocal(song, take, sound, tuning ?? song.Tuning, Options(song, 0) with { Effects = true });
         var output = Path.Combine(BoothFolder(song), "Vocal", "preview.wav");
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         WavFile.Write(output, processed, 16);
-        var start = song.Guide?.Analysis?.VoiceStart ?? 0;
+        var start = firstHarmony ?? song.Guide?.Analysis?.VoiceStart ?? 0;
         return (output, Math.Max(0, start - 0.5));
     }
 

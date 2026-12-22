@@ -1,0 +1,152 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             x:Class="Booth.App.Views.LyricHelpView"
+             x:DataType="app:MainViewModel">
+  <UserControl.Styles>
+    <!-- Dark text on a disabled fill can't be read -->
+    <Style Selector="Button.lilacfill:disabled /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{StaticResource Lilac}"/></Style>
+    <Style Selector="Button.coralfill:disabled /template/ ContentPresenter#PART_ContentPresenter"><Setter Property="Background" Value="{StaticResource Coral}"/></Style>
+  </UserControl.Styles>
+  <DockPanel Margin="36,28,36,28">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto">
+      <StackPanel>
+        <TextBlock Classes="mist" FontSize="15" Text="{Binding SongTitle}"/>
+        <TextBlock Classes="display" FontSize="34" Text="Words for your tune" Margin="0,2,0,0"/>
+      </StackPanel>
+      <Button Grid.Column="1" Classes="plain" Width="36" Height="36" VerticalAlignment="Top" Command="{Binding CloseLyricsCommand}" IsEnabled="{Binding !IsBusy}">
+        <PathIcon Data="{StaticResource IconClose}" Foreground="{StaticResource Mist}" Width="18" Height="18"/>
+      </Button>
+    </Grid>
+
+    <!-- Keep -->
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" Margin="0,18,0,0" IsVisible="{Binding HasTune}">
+      <Button Classes="lg" Height="50" Padding="18,0" Command="{Binding PlayHumCommand}" IsEnabled="{Binding CanPlayHum}" ToolTip.Tip="Hear your tune while you read the words">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <PathIcon Data="{StaticResource IconPlay}" Foreground="{StaticResource Paper}"/>
+          <TextBlock Text="Play my tune" FontSize="15"/>
+        </StackPanel>
+      </Button>
+      <Button Grid.Column="2" Classes="primary lilac" Height="50" Padding="24,0" Command="{Binding KeepWordsCommand}" IsEnabled="{Binding CanKeepWords}">
+        <TextBlock Text="{Binding KeepWordsLabel}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+      </Button>
+    </Grid>
+
+    <ScrollViewer>
+      <StackPanel Spacing="14" Margin="0,18,0,0">
+        <Grid ColumnDefinitions="*,14,*">
+          <!-- 1. The tune -->
+          <Border Classes="card" Background="{StaticResource Stage}" Padding="20,16">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Spacing="10" Margin="0,12,0,0">
+                <Button Classes="lg coralfill" Padding="18,0" Command="{Binding HumTuneCommand}" IsEnabled="{Binding CanHum}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Data="{StaticResource IconMic}" Foreground="{StaticResource Ground}" Width="16" Height="16"/>
+                    <TextBlock Text="{Binding HumButton}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+                  </StackPanel>
+                </Button>
+                <Button Classes="lg" Padding="18,0" FontSize="15" Content="{Binding TakeTuneLabel}" Command="{Binding UseTakeTuneCommand}"
+                        IsVisible="{Binding HasTakes}" IsEnabled="{Binding CanUseTakeTune}" ToolTip.Tip="Read the tune from what you already sang"/>
+              </StackPanel>
+              <StackPanel Spacing="8">
+                <TextBlock Classes="eyebrow" FontSize="12" Text="1 · YOUR TUNE"/>
+                <TextBlock Classes="semi" FontSize="22" Text="{Binding TuneHeard}"/>
+                <ItemsControl ItemsSource="{Binding LyricParts}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="app:LyricPart">
+                      <Button Classes="md" Classes.on="{Binding IsSelected}" Margin="0,0,6,6" Content="{Binding Title}"
+                              Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickLyricPartCommand}" CommandParameter="{Binding}"/>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="mist" FontSize="14" LineHeight="20" TextWrapping="Wrap" Text="{Binding HumHint}"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+
+          <!-- 2. What it's about -->
+          <Border Grid.Column="2" Classes="card" Background="{StaticResource Stage}" Padding="20,16">
+            <DockPanel>
+              <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*" Margin="0,12,0,0">
+                <Button Classes="lg lilacfill" Padding="18,0" Command="{Binding WriteWordsCommand}" IsEnabled="{Binding CanWrite}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Data="{StaticResource IconSparkle}" Foreground="{StaticResource Ground}" Width="16" Height="16"/>
+                    <TextBlock Text="{Binding WriteLabel}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+                  </StackPanel>
+                </Button>
+                <TextBlock Grid.Column="1" Classes="haze" FontSize="13" TextWrapping="Wrap" Text="{Binding WriteCost}" VerticalAlignment="Center" Margin="14,0,0,0"/>
+              </Grid>
+              <StackPanel Spacing="8">
+                <TextBlock Classes="eyebrow" FontSize="12" Text="2 · WHAT IT'S ABOUT"/>
+                <TextBox Text="{Binding LyricAbout}" AcceptsReturn="True" TextWrapping="Wrap" FontSize="15" Height="84" VerticalContentAlignment="Top"
+                         Watermark="e.g. driving home alone after saying goodbye. Add a word or line you want in it."/>
+                <ItemsControl ItemsSource="{Binding LyricLanguages}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="app:LanguageChoice">
+                      <Button Classes="md" Classes.on="{Binding IsSelected}" Margin="0,0,6,6" Content="{Binding Title}"
+                              Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickLyricLanguageCommand}" CommandParameter="{Binding}"/>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="haze" FontSize="13" LineHeight="18" TextWrapping="Wrap" Text="{Binding LyricPrivacy}"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+        </Grid>
+
+        <!-- While humming -->
+        <Border Classes="card" Background="{StaticResource Stage}" Padding="20,12" IsVisible="{Binding Humming}">
+          <app:PitchLane Height="90" Buffer="{Binding Pitch}"/>
+        </Border>
+
+        <TextBlock Classes="coral" FontSize="14" LineHeight="20" TextWrapping="Wrap" Text="{Binding LyricNote}"
+                   IsVisible="{Binding LyricNote, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+        <!-- 3. The words -->
+        <Border Classes="card" Background="{StaticResource Stage}" Padding="20,16" IsVisible="{Binding HasTune}">
+          <StackPanel Spacing="12">
+            <Grid ColumnDefinitions="*,Auto">
+              <StackPanel Spacing="4">
+                <TextBlock Classes="eyebrow lilac" FontSize="12" Text="3 · YOUR WORDS"/>
+                <TextBlock Classes="haze" FontSize="13" Text="Each dot is a syllable, each dash a held note. Change any word: Booth keeps counting."/>
+              </StackPanel>
+              <ItemsControl Grid.Column="1" ItemsSource="{Binding LyricIdeaChips}" VerticalAlignment="Center">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="app:IdeaChoice">
+                    <Button Classes="md" Classes.on="{Binding IsSelected}" Content="{Binding Title}"
+                            Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickIdeaCommand}" CommandParameter="{Binding}"/>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </Grid>
+            <ItemsControl ItemsSource="{Binding LyricRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="app:LyricRow">
+                  <Grid ColumnDefinitions="*,150,Auto" Margin="0,0,0,12">
+                    <StackPanel Spacing="4">
+                      <TextBlock Classes="mono lilac" FontSize="14" Text="{Binding Rhythm}" Margin="14,0,0,0"/>
+                      <TextBox Text="{Binding Text}" FontSize="18" Watermark="Your words, or let Booth write them"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Margin="16,0,0,4" VerticalAlignment="Bottom" Spacing="2">
+                      <TextBlock Classes="mono" FontSize="16" Text="{Binding CountText}" Foreground="{Binding FitBrush}"/>
+                      <TextBlock FontSize="13" Text="{Binding FitText}" Foreground="{Binding FitBrush}"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Bottom" Margin="0,0,0,4">
+                      <Button Classes="md" Width="34" Padding="0" HorizontalContentAlignment="Center" Content="−" Command="{Binding FewerCommand}" ToolTip.Tip="My tune has one syllable less here"/>
+                      <Button Classes="md" Width="34" Padding="0" HorizontalContentAlignment="Center" Content="+" Command="{Binding MoreCommand}" ToolTip.Tip="My tune has one syllable more here"/>
+                      <Button Classes="md lilacline" Content="Another" Command="{Binding AnotherCommand}" ToolTip.Tip="Another wording for this line"
+                              IsEnabled="{Binding $parent[UserControl].((app:MainViewModel)DataContext).CanWrite}"/>
+                    </StackPanel>
+                  </Grid>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>

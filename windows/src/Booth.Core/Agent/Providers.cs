@@ -124,6 +124,49 @@ public static class OpenAiCompatible
         return ("I made the changes I could.", use, made);
     }
 
+    /// A request for one JSON answer. `format` is "json_schema", "json_object" or "text", for servers that know fewer of them.
+    public static JsonObject JsonRequest(string model, string system, string prompt, JsonObject schema, string format)
+    {
+        var req = new JsonObject
+        {
+            ["model"] = model,
+            ["messages"] = new JsonArray(
+                // Without a schema to hold the model to, the shape goes into the text.
+                new JsonObject { ["role"] = "system", ["content"] = format == "json_schema" ? system : $"{system}\nThe JSON must match this schema: {schema.ToJsonString()}" },
+                new JsonObject { ["role"] = "user", ["content"] = prompt }),
+        };
+        if (format == "json_schema")
+            req["response_format"] = new JsonObject
+            {
+                ["type"] = "json_schema",
+                ["json_schema"] = new JsonObject { ["name"] = "booth_answer", ["strict"] = true, ["schema"] = schema.DeepClone() },
+            };
+        else if (format == "json_object") req["response_format"] = new JsonObject { ["type"] = "json_object" };
+        return req;
+    }
+
+    public static Task<(string Json, TokenUse Usage)> JsonAsync(AgentSettings s, string system, string prompt, JsonObject schema, CancellationToken ct) =>
+        JsonAsync(Http, s.Provider.Name, format =>
+        {
+            CloudGuard.Count(s.Endpoint);
+            return Post(s, "/chat/completions", JsonRequest(s.Model, system, prompt, schema, format));
+        }, ct);
+
+    /// Sends a JSON request, stepping down to a simpler answer format when the server doesn't take the first one.
+    internal static async Task<(string Json, TokenUse Usage)> JsonAsync(HttpClient http, string name, Func<string, HttpRequestMessage> request, CancellationToken ct)
+    {
+        foreach (var format in new[] { "json_schema", "json_object", "text" })
+        {
+            using var res = await http.SendAsync(request(format), ct);
+            var body = await res.Content.ReadAsStringAsync(ct);
+            if ((int)res.StatusCode is 400 or 422 && format != "text") continue;
+            if (!res.IsSuccessStatusCode) throw new InvalidOperationException($"{name}: {Error(body, (int)res.StatusCode)}");
+            var json = JsonNode.Parse(body);
+            return (Text(json?["choices"]?[0]?["message"]?["content"]), Usage(json?["usage"]));
+        }
+        throw new InvalidOperationException($"{name} didn't accept Booth's request.");
+    }
+
     /// OpenAI-style usage: prompt_tokens (with cached ones inside), completion_tokens.
     public static TokenUse Usage(JsonNode? u)
     {

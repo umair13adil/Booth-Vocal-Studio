@@ -44,7 +44,7 @@ public sealed partial class JamViewModel : ObservableObject
     public JamViewModel(MainViewModel main)
     {
         this.main = main;
-        foreach (var g in GenreInfo.All) Genres.Add(new GenreChoice(g, g.Title()) { IsSelected = g == genre });
+        foreach (var g in GenreInfo.Starters) Genres.Add(new GenreChoice(g, g.Title()) { IsSelected = g == genre });
         foreach (var p in JamPartInfo.All) Parts.Add(new JamPartRow(this, p));
         audio.Frame += (midi, _) => Pitch.Push(midi);
     }
@@ -69,6 +69,7 @@ public sealed partial class JamViewModel : ObservableObject
     [ObservableProperty] string title = "";   // empty: Booth names it "Jam in <key>"
     [ObservableProperty] string? error;
 
+    public MicPickerViewModel MicPicker => main.MicPicker;
     public bool Setup => !Running && Finished is null;
     public bool Live => Running;
     public bool Reviewing => Finished is not null;

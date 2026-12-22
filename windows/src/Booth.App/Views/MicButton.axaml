@@ -1,0 +1,42 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             x:Class="Booth.App.Views.MicButton"
+             x:DataType="app:MicPickerViewModel"
+             VerticalAlignment="Center">
+  <!-- Which mic Booth hears, and a list to switch it. Put it on any screen with DataContext="{Binding MicPicker}". -->
+  <Button Classes="md" IsEnabled="{Binding CanPick}" ToolTip.Tip="{Binding Tip}" ToolTip.ShowOnDisabled="True" AutomationProperties.Name="Microphone">
+    <StackPanel Orientation="Horizontal" Spacing="8">
+      <PathIcon Data="{StaticResource IconMic}" Foreground="{StaticResource Mist}"/>
+      <TextBlock Text="{Binding Name}" FontSize="13" MaxWidth="230" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+      <PathIcon Data="{StaticResource IconChevronDown}" Width="10" Height="10" Foreground="{StaticResource Haze}"/>
+    </StackPanel>
+    <Button.Flyout>
+      <Flyout Placement="BottomEdgeAlignedRight" Opened="OnOpened" Closed="OnClosed">
+        <StackPanel Width="340" Spacing="10" Margin="4">
+          <TextBlock Classes="eyebrow" Text="YOUR MIC"/>
+          <ItemsControl ItemsSource="{Binding Mics}">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="app:MicItem">
+                <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+                        Command="{Binding $parent[ItemsControl].((app:MicPickerViewModel)DataContext).PickItemCommand}" CommandParameter="{Binding}">
+                  <Border Classes="row" Classes.sel="{Binding IsSelected}">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <TextBlock Text="{Binding Name}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                      <PathIcon Grid.Column="1" Margin="10,0,0,0" Data="{StaticResource IconCheck}" Foreground="{StaticResource Mint}" IsVisible="{Binding IsSelected}"/>
+                    </Grid>
+                  </Border>
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+          <ProgressBar Minimum="0" Maximum="1" Value="{Binding Level}" Height="8" MinWidth="0" CornerRadius="4"
+                       Foreground="{StaticResource Mint}" Background="{StaticResource Line}" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNull}}"/>
+          <TextBlock Classes="haze" FontSize="12" Text="Say something: the bar moves when Booth hears you." TextWrapping="Wrap"
+                     IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNull}}"/>
+          <TextBlock FontSize="13" Text="{Binding Note}" TextWrapping="Wrap" IsVisible="{Binding Note, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+        </StackPanel>
+      </Flyout>
+    </Button.Flyout>
+  </Button>
+</UserControl>

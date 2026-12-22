@@ -139,7 +139,7 @@
           <TextBlock Classes="mist" FontSize="14" Text="Tell Booth what to change"/>
           <Border Background="{StaticResource Stage}" CornerRadius="16" BorderBrush="{StaticResource Line2}" BorderThickness="1" Padding="6,6,8,6">
             <Grid ColumnDefinitions="*,Auto">
-              <TextBox Classes="bare" Text="{Binding AskText}" Watermark="{Binding AskPlaceholder}" FontSize="16" Padding="12,10"
+              <TextBox app:TourHost.Feature="ask" Classes="bare" Text="{Binding AskText}" Watermark="{Binding AskPlaceholder}" FontSize="16" Padding="12,10"
                        VerticalContentAlignment="Center" AcceptsReturn="False" TextWrapping="Wrap">
                 <TextBox.KeyBindings>
                   <KeyBinding Gesture="Enter" Command="{Binding AskCommand}"/>

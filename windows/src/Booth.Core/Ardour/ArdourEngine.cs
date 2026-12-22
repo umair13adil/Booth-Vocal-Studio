@@ -226,7 +226,7 @@ public sealed class ArdourEngine(McpClient mcp) : IStudioEngine
         var control = (d?["parameters"] as JsonArray)?.FirstOrDefault(p => p?["label"]?.GetValue<string>() == "Kit")?["controlId"]?.GetValue<int>();
         if (control is int c)
             await mcp.CallAsync("plugin_set_parameter_by_control_value",
-                Args(("id", trackId), ("pluginIndex", 0), ("controlId", c), ("value", (int)kit)), ct);
+                Args(("id", trackId), ("pluginIndex", 0), ("controlId", c), ("value", (int)(kit > DrumKit.Brushed ? DrumKit.Tight : kit))), ct);
     }
 
     public async Task<string> RenderAsync(Song song, string outputWav, IStepLog log, CancellationToken ct = default)

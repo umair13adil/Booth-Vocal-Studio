@@ -10,7 +10,7 @@
       <StackPanel Margin="40,36,40,32" Spacing="18" MaxWidth="880" HorizontalAlignment="Left">
         <StackPanel Spacing="6">
           <TextBlock Classes="display" FontSize="46" Text="Sound check"/>
-          <TextBlock Classes="haze" FontSize="17" Text="Your band is ready. Three quick checks, then you go straight into recording."/>
+          <TextBlock Classes="haze" FontSize="17" Text="Your band is ready. A few quick checks, then you go straight into recording."/>
         </StackPanel>
 
         <!-- 1. Mic -->
@@ -66,6 +66,20 @@
                 <TextBlock Classes="haze" FontSize="14" Text="{Binding NoteAdvice}" VerticalAlignment="Center"/>
               </StackPanel>
               <app:PitchLane Height="100" Buffer="{Binding Pitch}"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+
+        <!-- 4. Key -->
+        <Border Classes="card" Padding="20" IsVisible="{Binding CanFit}">
+          <Grid ColumnDefinitions="Auto,*">
+            <Border Width="32" Height="32" CornerRadius="16" Background="{Binding FitChecked, Converter={x:Static app:Converters.Done}}" VerticalAlignment="Top">
+              <TextBlock Classes="mono" Text="4" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="16,0,0,0" Spacing="10">
+              <TextBlock Classes="semi" FontSize="19" Text="Your key"/>
+              <TextBlock Classes="mist" FontSize="15" TextWrapping="Wrap" Text="{Binding FitTeaser}"/>
+              <Button Classes="lg deep" Padding="18,0" Content="Fit to my voice" FontSize="15" Command="{Binding OpenFitCommand}" IsEnabled="{Binding CanOpenFit}"/>
             </StackPanel>
           </Grid>
         </Border>
