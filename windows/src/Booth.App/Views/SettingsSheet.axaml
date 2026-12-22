@@ -139,6 +139,20 @@
         <TextBlock Classes="haze" FontSize="12" TextWrapping="Wrap"
                    Text="Before every ask Booth checks if it can do it itself for free (play, undo, louder drums, mute bass, one-tap changes, what key or chords), and asks you first before a redo, a repeated ask or a big one."/>
         <Button Classes="md" Content="Clear usage history" Command="{Binding ClearUsageCommand}" HorizontalAlignment="Left"/>
+
+        <!-- Walkthroughs -->
+        <TextBlock Classes="eyebrow" Text="WALKTHROUGHS" Margin="0,14,0,0"/>
+        <CheckBox IsChecked="{Binding Tours.Enabled}" Content="Show a short walkthrough the first time I use a feature"/>
+        <TextBlock Classes="mist" FontSize="13" Text="Watch one again" Margin="0,4,0,0"/>
+        <ItemsControl ItemsSource="{Binding Tours.Library}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="app:TourItem">
+              <Button Classes="sm" Margin="0,0,8,8" Content="{Binding Name}" Command="{Binding PlayCommand}"/>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button Classes="md" Content="Show them all again as I go" Command="{Binding Tours.ShowAllAgainCommand}" HorizontalAlignment="Left"/>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

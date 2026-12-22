@@ -24,6 +24,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Booth.Core\Booth.Core.csproj" />
+    <!-- Only to check that the walkthroughs name buttons and views that exist; no window is opened. -->
+    <ProjectReference Include="..\..\src\Booth.App\Booth.App.csproj" />
   </ItemGroup>
 
 </Project>
