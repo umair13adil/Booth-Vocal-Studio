@@ -231,6 +231,27 @@ track. The code is `SungNotes`, `KeyFitter` and `Producer.Key.cs` in `Booth.Core
 extra template folders, Ardour MCP port, songs folder (`Music\Booth` by default), previews on/off, the Ask Booth
 provider, model and (DPAPI-encrypted) keys.
 
+## Help me write: words for a hummed tune
+
+"Help me write" is next to the lyrics on Record and in the first guided step.
+
+1. **Your tune.** Pick the part, hum it on "da da da" with a breath between lines, or use the take you have. `HumReader`
+   finds the lines, the syllables in each and the held notes from the sound alone, on this PC. If the band is ready it plays
+   along from one bar before the part. Closed-mouth humming ("mmm") hides repeated notes, so its counts can be low; − and +
+   correct a line.
+2. **What it's about.** A few words, and English, Urdu or Hindi (Roman letters).
+3. **Your words.** The AI from Settings (this computer or cloud) writes three ideas. It gets the number of syllables per
+   line, the held ones, your description, the mood and the song's other lyrics, never the recording. Booth counts every line
+   itself (`Syllables`) and sends lines that are off by more than one back to be reworded. Edit any word, ask for another
+   wording of one line, or type everything yourself without AI: the count follows.
+
+"Put in my lyrics" writes them under the part's heading, and asks before replacing words. In a song made from a song sheet
+the lines shown while recording change too. Cloud use counts in the monthly budget like Ask Booth.
+
+![Help me write](../docs/screenshots/windows-lyrics.png)
+
+(The words in this picture are sample text, not a real model's answer.)
+
 ## Screens
 
 <table>

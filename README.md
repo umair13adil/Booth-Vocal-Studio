@@ -83,6 +83,9 @@ Once there's a band, the Studio is where the song gets finished:
 * **One-tap changes:** *More upbeat*, *Chorus lift*, *Add strings*, *Warmer*, and more. Each makes a new version.
 * **Pick your sounds:** drum kits, patterns, swing and fills; instruments for every lane; a vocal effects chain with
   an *Advanced* drawer one click deeper when you want it.
+* **Help me write** (Windows for now): hum a tune on "da da da" and Booth counts the syllables of every line, then
+  writes three ideas that fit it, in English, or in Urdu or Hindi in Roman letters. Change any word and Booth keeps counting.
+  The humming is measured on your PC and never sent anywhere.
 * **Ask Booth:** say what you want in plain words ("make the drums lighter in the verse") and Booth does it, then
   tells you what it changed like a session musician would.
 * **A player built for singers:** play, loop a part, jump between verse and chorus, and a clickable map of the song.

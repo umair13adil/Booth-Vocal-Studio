@@ -634,7 +634,7 @@ public sealed partial class MainViewModel : ObservableObject
                      nameof(SongTitle), nameof(SongMeta), nameof(GenreText), nameof(Arrangement), nameof(Sections), nameof(SongSeconds),
                      nameof(HasTakes), nameof(NoTakes), nameof(Mastered), nameof(MasterLine), nameof(CanUndo), nameof(HasCompare),
                      nameof(PitchCaption), nameof(BarText), nameof(TransportText), nameof(Fraction), nameof(VocalFileLabel), nameof(BackingLabel),
-                     nameof(CanRecordGuide), nameof(AgentLine), nameof(BandButtonLabel), nameof(BandButtonHint),
+                     nameof(CanRecordGuide), nameof(AgentLine), nameof(BandButtonLabel), nameof(BandButtonHint), nameof(LyricsText),
                  })
             OnPropertyChanged(n);
         RaisePlayer();
@@ -891,7 +891,7 @@ public sealed partial class MainViewModel : ObservableObject
             }, cancel: "Keep it");
     }
 
-    [RelayCommand] void GoHome() { Renaming = false; StopAll(); Sheet = Sheet.None; Screen = Screen.Start; RefreshSongs(); }
+    [RelayCommand] void GoHome() { Renaming = false; LyricsOpen = false; StopAll(); Sheet = Sheet.None; Screen = Screen.Start; RefreshSongs(); }
 
     void StopAll()
     {
