@@ -376,6 +376,7 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
 
     public async Task RestoreAsync(Song song, SongVersion v, CancellationToken ct = default)
     {
+        FollowKey(song, v);
         song.Arrangement = v.Arrangement;
         song.Vocal = v.Vocal;
         song.Tuning = v.Tuning ?? VocalTuning.Off;

@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using Booth.Core.Agent;
+using Booth.Core.Audio;
 using Booth.Core.Model;
 
 namespace Booth.App;
@@ -34,6 +35,8 @@ public sealed class Settings
     public Dictionary<string, string> KeysProtected { get; set; } = [];
     /// Player volume, 0..100.
     public double Volume { get; set; } = 100;
+    /// The singer's comfortable range, from the range check in "Fit to my voice". Null until they've done it.
+    public VoiceRange? VoiceRange { get; set; }
 
     /// Ask Booth's token budget: tokens per calendar month (0 = no limit), the size of an ask that needs a yes first,
     /// and whether Booth refuses to send once the month's budget is used.

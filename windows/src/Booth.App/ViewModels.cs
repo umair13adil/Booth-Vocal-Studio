@@ -787,6 +787,8 @@ public sealed partial class MainViewModel : ObservableObject
         if (Screen == Screen.Studio)
             LastSummary = s.Versions.Count == 0 ? "Your band and take are here. Press play to hear them together."
                 : $"Back on v{s.CurrentVersion}. Press play or space to listen.";
+        // Moved to another key and not sung again yet: that's what's left to do.
+        if (Screen == Screen.Studio && Producer.TakeOutOfKey(s)) { Screen = Screen.Record; TakeKeyClash(s); }
         RefreshCue();
     }
 
@@ -901,6 +903,7 @@ public sealed partial class MainViewModel : ObservableObject
                 take.InKey = Pitch.Score;
                 Library.Save(s);
                 LastSummary = $"Take {s.Takes.Count} saved. Record another, or build your band.";
+                _ = SpotStrainAsync(s, take);
             }
             recordingFile = null;
             RefreshSong();
@@ -927,7 +930,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     async Task ListenBack()
     {
-        if (Song is not { } s) return;
+        if (Song is not { } s || TakeKeyClash(s)) return;
         string? file = null;
         await Run("Lining up your take", ct => Task.Run(() => file = Producer.ListenBack(s), ct));
         if (file is null) return;
@@ -979,7 +982,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     async Task BuildBand()
     {
-        if (Song is not { } s) return;
+        if (Song is not { } s || TakeKeyClash(s)) return;
         StopAll();
         if (s.BandReady)
         {

@@ -42,6 +42,7 @@ way a good session band does: they listen to you first, then play around you.
 | 🧑‍🎤 **A production team, in singer words** | Five roles guide you one step at a time and talk like musicians, not manuals: "a bit warmer", "lift the chorus", "vocal up front". Every option has a **Preview** rendered with *your own take*, so you choose with your ears. |
 | 🔒 **Private by design** | **Ask Booth** can run on a free AI model on your own computer. Booth reads your machine, recommends a model that fits, downloads and starts it for you, and shows a 🔒 line proving every ask stays on `127.0.0.1`. Prefer the cloud? Switch to Claude (and on Windows, OpenAI, Gemini and more) any time. |
 | 📝 **From idea to song, any way it arrives** | Hum it, sing it raw, sing over a backing track, bring a vocal you already have, paste a song sheet from Gemini, ChatGPT or Claude, or jam it live. Six ways in, one finished track out. |
+| 🎯 **In your key** (Windows) | **Fit to my voice** learns your range once, hears the tune, points out the notes that sit too high or low, and moves the band to a key you can sing. |
 | 🕰️ **Fearless experimenting** | Every change is a new version with real audio. Compare v3 with v1, undo anything, and never lose the take you loved. |
 
 ## Six ways to start

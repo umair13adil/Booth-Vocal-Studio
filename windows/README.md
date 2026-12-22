@@ -97,6 +97,7 @@ The project writer is a C# port of the format work in
 | Guided flow previews | clean-up, sound and tempo instant; chords, band, mix and master render only the preview's bars in FL, and a preview you've heard before plays at once. The whole song renders once, when you finish | rendered by Ardour |
 | Redo any guided step | yes: click a step in the checklist (or **Redo a step** in the studio) | not yet |
 | Delete a song | yes, after you confirm (right-click or the bin icon in Your songs) | not yet |
+| Fit the song to your range (**Fit to my voice**) | yes, before you record or after a take | not yet |
 
 Pin your own instruments in `%APPDATA%\Booth\fl-kit.json`, e.g.
 `{ "base": "My Template", "keys": "My Template/Rhodes", "drums": "Trap" }`.
@@ -202,6 +203,27 @@ vibe, the key it hears, the sheet or the jam. Click the name at the top of any s
 **Your songs** → **Rename…**, to rename it any time. Only the name changes: the song folder and the FL Studio
 project keep theirs. The rules live in `Booth.Core/Model/SongNamer.cs` (port of `SongNamer.swift`; the tests check
 the same names on both).
+
+## Fit to my voice
+
+On the Record screen and in the sound check. Booth finds the notes that sit too high or low for you and suggests a better
+key, before you spend takes on the wrong one.
+
+1. **Your range**: one slow slide from your lowest easy note to your highest. Booth remembers it for every song, and you can
+   nudge either end by a semitone.
+2. **The tune**: sing the part with the highest or lowest notes over the band. Booth can't know the tune before it hears it,
+   because a song here starts as chords. If you already have a take, Booth reads the notes from that instead.
+3. **Your key**: the notes that are out of reach, the key that suits you best, and a chart to try other keys on.
+
+**Use** moves the band as it stands: same parts, chord changes, sounds and levels, rendered once in the new key. Takes are kept
+and remember the key they were sung in, so Booth won't mix an old take with a band in another key. Going back to an older
+version brings its take back too. Once Booth knows your range, it also tells you when a new take strained past it.
+
+It runs on fixed rules on this PC: no AI and no tokens. The range and try-out recordings are deleted once measured. Songs
+that start from your own vocal don't need it (they're already in the key you sang), and Booth can't change the key of a backing
+track. The code is `SungNotes`, `KeyFitter` and `Producer.Key.cs` in `Booth.Core`.
+
+![Fit to my voice](../docs/screenshots/windows-fit.png)
 
 ## Settings
 
