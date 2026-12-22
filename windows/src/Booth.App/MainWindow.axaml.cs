@@ -10,6 +10,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SizeChanged += (_, e) => Classes.Set("narrow", e.NewSize.Width < 1400);
         // Tunnel so the player keys work wherever focus is, except while typing.
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
         _ = new TourHost(this);   // after the keys above: the newest handler runs first, so an open walkthrough takes the keys

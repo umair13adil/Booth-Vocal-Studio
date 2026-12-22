@@ -29,8 +29,8 @@ public sealed class StepLog : IStepLog
 /// Source is the instrument the singer picked for this lane (FL Studio "Template/Channel", or an Ardour plugin id).
 public sealed record MixLane(LaneRole Role, string Sound, IReadOnlyList<NoteEvent> Notes, double LevelDb, bool Muted, string? Source = null);
 
-/// An instrument an engine can put on a lane.
-public sealed record InstrumentChoice(string Id, string Name, string Detail);
+/// An instrument an engine can put on a lane. Kind groups it in the sound picker.
+public sealed record InstrumentChoice(string Id, string Name, string Detail, InstrumentKind Kind = InstrumentKind.Synth);
 
 /// Everything an engine needs to make its project match the song. Booth computes it; engines don't arrange.
 public sealed record SongMix

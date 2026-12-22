@@ -227,6 +227,49 @@ public class FlStudioEngineTests : IDisposable
     }
 
     [Fact]
+    public async Task InstrumentsWithTheSameNameAreAllListedUnderNamesThatDiffer()
+    {
+        Template("Jazz", ("Keyboard 1", "DirectWave", @"C:\FL\jazz.wav"));
+        Template("Funk", ("Keyboard 1", "DirectWave", @"C:\FL\funk.wav"));
+        Template("My band", ("Keyboard 1", "DirectWave", @"C:\FL\mine.wav"), ("Lead", "Sytrus", ""));
+        Template("Copy of Funk", ("Keyboard 1", "DirectWave", @"C:\FL\funk.wav"));
+        Template("NightBuild (autosaved at 22h06)", ("Odd one", "Sytrus", ""));
+        var list = await Engine().InstrumentsAsync(LaneRole.Keys);
+
+        Assert.Equal(["Funk/Keyboard 1", "Jazz/Keyboard 1", "My band/Keyboard 1"], list.Where(i => i.Id.EndsWith("Keyboard 1")).Select(i => i.Id).Order());
+        Assert.Equal(["Funk keys", "Jazz keys", "Keyboard 1 (My band)"], list.Where(i => i.Id.EndsWith("Keyboard 1")).Select(i => i.Name).Order());
+        Assert.DoesNotContain(list, i => i.Name == "Odd one");
+        Assert.Equal(list.Count, list.Select(i => i.Name).Distinct().Count());
+    }
+
+    [Theory]
+    [InlineData(LaneRole.Keys, InstrumentKind.Keys)]
+    [InlineData(LaneRole.Bass, InstrumentKind.Bass)]
+    [InlineData(LaneRole.Pad, InstrumentKind.Strings)]
+    public async Task TheKindThatSuitsTheLaneComesFirst(LaneRole role, InstrumentKind kind)
+    {
+        Template("Jazz", ("Keyboard 1", "DirectWave", @"C:\FL\jazz.wav"), ("Bass", "DirectWave", @"C:\FL\bass.wav"));
+        var list = await Engine().InstrumentsAsync(role);
+        var groups = InstrumentKinds.Grouped(role, list);
+        Assert.Equal(kind, groups[0].Kind);
+        Assert.Equal(list.Count, groups.Sum(g => g.Sounds.Count));
+        Assert.DoesNotContain(groups.First(g => g.Kind == InstrumentKind.Keys).Sounds, s => s.Name.Contains("bass", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("Keyboard 1", "Sytrus", InstrumentKind.Keys)]
+    [InlineData("Channel 4", "FL Keys", InstrumentKind.Keys)]
+    [InlineData("Sub 1", "3x Osc", InstrumentKind.Bass)]
+    [InlineData("Moog Bass", "Minisynth", InstrumentKind.Bass)]
+    [InlineData("808 Kick", "Sytrus", InstrumentKind.Effects)]
+    [InlineData("Pad 2", "Harmor", InstrumentKind.Strings)]
+    [InlineData("Synth 1", "FLEX", InstrumentKind.Synth)]
+    [InlineData("Key change", "FLEX", InstrumentKind.Keys)]
+    [InlineData("Something", "Sytrus", InstrumentKind.Synth)]
+    public void InstrumentsAreSortedByNameThenPlugin(string name, string plugin, InstrumentKind kind) =>
+        Assert.Equal(kind, InstrumentKinds.Of(name, plugin));
+
+    [Fact]
     public void KitWithoutFpcMapsPiecesToSamplers()
     {
         var a = Arrangement.For(Genre.Rnb, new MusicalKey(0, false), 78) with { Kit = DrumKit.EightOhEight };
