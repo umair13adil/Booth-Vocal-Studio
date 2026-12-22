@@ -118,7 +118,7 @@ enum LocalAI {
 
     static func searchLocations() -> [(label: String, dir: URL, depth: Int)] {
         let env = ProcessInfo.processInfo.environment
-        var out: [(String, URL, Int)] = []
+        var out: [(label: String, dir: URL, depth: Int)] = []
         if let lc = env["LLAMA_CACHE"], !lc.isEmpty { out.append(("llama.cpp cache", URL(fileURLWithPath: lc), 2)) }
         out.append(("llama.cpp cache", home.appendingPathComponent("Library/Caches/llama.cpp"), 2))
         out.append(("llama.cpp cache", home.appendingPathComponent(".cache/llama.cpp"), 2))
@@ -181,7 +181,7 @@ enum LocalAI {
     static func ollamaManifests(_ modelsDir: URL) -> [(tag: String, blob: URL)] {
         let manifests = modelsDir.appendingPathComponent("manifests")
         guard let e = FileManager.default.enumerator(at: manifests, includingPropertiesForKeys: [.isRegularFileKey]) else { return [] }
-        var out: [(String, URL)] = []
+        var out: [(tag: String, blob: URL)] = []
         for case let m as URL in e {
             guard (try? m.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true,
                   let data = try? Data(contentsOf: m),
@@ -407,15 +407,15 @@ final class FileDownload: NSObject, URLSessionDownloadDelegate, @unchecked Senda
 }
 
 extension LocalCatalog {
-    typealias Progress = @MainActor (String, Double) -> Void   // text, fraction (negative = unknown)
+    typealias ProgressFn = @MainActor (String, Double) -> Void   // text, fraction (negative = unknown)
 
     /// Pull a model with Ollama (it must be running).
-    static func pullWithOllama(_ c: CatalogModel, progress: @escaping Progress) async throws {
+    static func pullWithOllama(_ c: CatalogModel, progress: @escaping ProgressFn) async throws {
         var req = URLRequest(url: URL(string: LocalAI.ollamaURL + "/api/pull")!)
         req.httpMethod = "POST"
         req.timeoutInterval = 3600
         req.setValue("application/json", forHTTPHeaderField: "content-type")
-        req.httpBody = try JSONSerialization.data(withJSONObject: ["model": c.ollamaTag, "stream": true])
+        req.httpBody = try JSONSerialization.data(withJSONObject: ["model": c.ollamaTag, "stream": true] as [String: Any])
         let (bytes, resp) = try await URLSession.shared.bytes(for: req)
         guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw MCPError(message: "Ollama couldn't start the download.") }
         for try await line in bytes.lines {
@@ -430,7 +430,7 @@ extension LocalCatalog {
     }
 
     /// Download the GGUF file into Booth's models folder.
-    static func downloadGguf(_ c: CatalogModel, progress: @escaping Progress) async throws -> URL {
+    static func downloadGguf(_ c: CatalogModel, progress: @escaping ProgressFn) async throws -> URL {
         try FileManager.default.createDirectory(at: modelsDir, withIntermediateDirectories: true)
         let final = modelsDir.appendingPathComponent(c.ggufFile)
         if LocalAI.isGguf(final) { return final }
@@ -449,7 +449,7 @@ extension LocalCatalog {
     }
 
     /// Fetch llama.cpp's llama-server from its GitHub releases into Booth's folder, when nothing else can run a model.
-    static func ensureLlamaServer(progress: @escaping Progress) async throws -> String {
+    static func ensureLlamaServer(progress: @escaping ProgressFn) async throws -> String {
         if let have = LocalAI.findProgram("llama-server") { return have }
         await progress("Finding llama.cpp, the engine that runs the model", -1)
         // llama.cpp publishes its builds (b1234) as prereleases, and "latest" can be a release with no builds in it,

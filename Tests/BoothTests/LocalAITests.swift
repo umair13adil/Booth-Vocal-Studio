@@ -77,8 +77,9 @@ final class LocalAITests: XCTestCase {
     }
 
     func testNeverOffersOllamaCloudModels() {
-        let tags: [String: Any] = ["models": [["name": "qwen3:4b", "size": 2_500_000_000], ["name": "gpt-oss:120b-cloud", "size": 384],
-                                              ["name": "deepseek-v3.1:671b", "remote_host": "https://ollama.com:443"]]]
+        let models: [[String: Any]] = [["name": "qwen3:4b", "size": 2_500_000_000], ["name": "gpt-oss:120b-cloud", "size": 384],
+                                       ["name": "deepseek-v3.1:671b", "remote_host": "https://ollama.com:443"]]
+        let tags: [String: Any] = ["models": models]
         XCTAssertEqual(LocalAI.ollamaTags(tags, endpoint: "http://127.0.0.1:11434/v1").map(\.serveName), ["qwen3:4b"])
     }
 
@@ -98,6 +99,8 @@ final class LocalAITests: XCTestCase {
         XCTAssertEqual(plan.steps.map(\.tool), ["booth_change", "booth_set_level", "booth_set_vocal_sound", "booth_set_drums"])
         XCTAssertEqual(plan.steps[1].input["db"] as? Double, 6)
         XCTAssertEqual(plan.steps[2].input["tone"] as? Double, 1)
+        // A plain 1 or 0 is a number, not a JSON bool.
+        XCTAssertEqual(try LocalPlanner.parse(#"{"steps":[{"do":"drums","fills":1,"swing":0}],"reply":""}"#).steps.first?.input["fills"] as? Double, 1)
         XCTAssertNil(plan.steps[3].input["style"])
         XCTAssertEqual(plan.dropped, 2)
         XCTAssertEqual(plan.reply, "More bounce.")

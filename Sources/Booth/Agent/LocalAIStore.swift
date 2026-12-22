@@ -73,7 +73,7 @@ final class LocalAIStore: ObservableObject {
         }
         downloading = true
         downloadTask = Task {
-            let progress: LocalCatalog.Progress = { [weak self] text, fraction in
+            let progress: LocalCatalog.ProgressFn = { [weak self] text, fraction in
                 self?.downloadText = text
                 self?.downloadFraction = fraction
             }

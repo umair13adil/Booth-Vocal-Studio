@@ -40,7 +40,7 @@ enum LocalPlanner {
                         "required": ["do"],
                     ] as [String: Any],
                 ] as [String: Any],
-                "reply": ["type": "string", "maxLength": 300],
+                "reply": ["type": "string", "maxLength": 300] as [String: Any],
             ] as [String: Any],
             "required": ["steps", "reply"],
         ]
@@ -80,7 +80,7 @@ enum LocalPlanner {
         ]
         switch format {
         case "json_schema":
-            r["response_format"] = ["type": "json_schema", "json_schema": ["name": "booth_plan", "strict": true, "schema": schema()] as [String: Any]]
+            r["response_format"] = ["type": "json_schema", "json_schema": ["name": "booth_plan", "strict": true, "schema": schema()] as [String: Any]] as [String: Any]
         case "json_object":
             r["response_format"] = ["type": "json_object"]
         default: break
@@ -108,7 +108,8 @@ enum LocalPlanner {
         guard let s else { return nil }
         func str(_ k: String) -> String? { (s[k] as? String)?.trimmingCharacters(in: .whitespaces).lowercased() }
         func num(_ k: String) -> Double? {
-            guard let n = s[k] as? NSNumber, !(s[k] is Bool) else { return nil }
+            // JSON true/false also arrive as NSNumber; `is Bool` would also match 0 and 1, so check the CF type.
+            guard let n = s[k] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID() else { return nil }
             let d = n.doubleValue
             return d.isFinite ? d : nil
         }
