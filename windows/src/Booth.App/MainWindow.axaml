@@ -158,5 +158,8 @@
         </Grid>
       </Border>
     </StackPanel>
+
+    <!-- The walkthrough of a feature, the first time it's used (TourHost.cs) -->
+    <Panel IsVisible="{Binding Tours.IsOpen}"><v:TourView DataContext="{Binding Tours}"/></Panel>
   </Panel>
 </Window>

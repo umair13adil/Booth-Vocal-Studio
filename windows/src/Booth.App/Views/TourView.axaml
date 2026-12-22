@@ -1,0 +1,47 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             x:Class="Booth.App.Views.TourView"
+             x:DataType="app:TourViewModel">
+  <!-- A feature's walkthrough, over whatever is on screen. The first use only; Skip is always there. -->
+  <Border Background="#D9100E12" KeyboardNavigation.TabNavigation="Cycle">
+    <Border Background="{StaticResource Panel}" CornerRadius="22" BorderBrush="{StaticResource Line2}" BorderThickness="1" ClipToBounds="True"
+            Width="800" Margin="40,24" VerticalAlignment="Center" HorizontalAlignment="Center" BoxShadow="0 20 60 0 #80000000">
+      <StackPanel>
+        <app:TourStage Height="320" Art="{Binding Art}" Labels="{Binding Labels}" Drawn="{Binding Drawn}"/>
+        <StackPanel Margin="36,22,36,26">
+          <Grid ColumnDefinitions="*,Auto">
+            <TextBlock Classes="lilac" FontSize="14" FontWeight="SemiBold" Text="{Binding FeatureName}" VerticalAlignment="Center"/>
+            <!-- How far along; click one to go there -->
+            <ItemsControl Grid.Column="1" ItemsSource="{Binding Dots}" VerticalAlignment="Center">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="app:TourDot">
+                  <Button Classes="plain" Height="24" ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Tip}"
+                          Command="{Binding $parent[ItemsControl].((app:TourViewModel)DataContext).VisitCommand}" CommandParameter="{Binding}">
+                    <ProgressBar Width="44" MinWidth="44" Height="5" MinHeight="5" CornerRadius="3" Minimum="0" Maximum="1" Value="{Binding Fill}"
+                                 Foreground="{StaticResource Lilac}" Background="{StaticResource Line2}"/>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </Grid>
+          <TextBlock Classes="display" FontSize="30" Text="{Binding Title}" TextWrapping="Wrap" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+          <TextBlock Classes="mist" FontSize="17" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="25" MinHeight="50" Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+          <TextBlock Classes="haze" FontSize="14" Text="{Binding ThenText}" IsVisible="{Binding HasThen}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+          <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Margin="0,22,0,0">
+            <Button Classes="plain" Height="40" Command="{Binding TurnOffCommand}" IsVisible="{Binding CanTurnOff}"
+                    ToolTip.Tip="You can turn them back on, or watch any of them again, in Settings">
+              <TextBlock Classes="haze" FontSize="14" Text="Turn off all walkthroughs"/>
+            </Button>
+            <Button Grid.Column="2" Classes="lg clear" Height="48" Padding="22,0" FontSize="16" Content="Back" Command="{Binding BackCommand}" IsVisible="{Binding CanGoBack}" Margin="0,0,10,0"/>
+            <Button Grid.Column="3" Classes="lg" Height="48" Padding="22,0" FontSize="16" Content="Skip" Command="{Binding SkipCommand}" ToolTip.Tip="Esc" Margin="0,0,10,0"/>
+            <Button Grid.Column="4" x:Name="NextButton" Classes="primary lilac" Height="48" MinWidth="112" HorizontalContentAlignment="Center" Command="{Binding NextCommand}">
+              <TextBlock Text="{Binding NextLabel}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+            </Button>
+          </Grid>
+        </StackPanel>
+      </StackPanel>
+    </Border>
+  </Border>
+</UserControl>

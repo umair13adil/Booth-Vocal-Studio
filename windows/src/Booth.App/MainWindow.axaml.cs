@@ -12,6 +12,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         // Tunnel so the player keys work wherever focus is, except while typing.
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        _ = new TourHost(this);   // after the keys above: the newest handler runs first, so an open walkthrough takes the keys
     }
 
     /// Player shortcuts: Space play/pause, ←/→ 10 s, Shift+←/→ part, Home top, L loop, M mute, ↑/↓ volume, Esc close.

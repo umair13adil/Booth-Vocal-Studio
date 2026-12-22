@@ -115,6 +115,19 @@ vibe, the key it hears, the sheet or the jam. Click the name at the top of any s
 project keep theirs. The rules live in `Booth.Core/Model/SongNamer.cs` (port of `SongNamer.swift`; the tests check
 the same names on both).
 
+## Walkthroughs
+
+The first time you use a feature, Booth plays a short animated walkthrough of it: two or three moving pictures with a
+line or two each. **Skip** (or Esc) closes it and Booth carries on with what you clicked. Each one plays once.
+*Turn off all walkthroughs* stops them; **Settings → Walkthroughs** turns them back on and lets you watch any of them again.
+With Windows' animation effects turned off, the pictures are still and wait for you. They never open while you record.
+
+![A walkthrough](../docs/screenshots/windows-walkthrough.gif)
+
+To add one for a new feature, add it to `Booth.Core/Tours/TourCatalog.cs` and name the button command or the view that
+opens the feature; the feature's own code doesn't change. `TourStage.cs` draws the pictures. What's been seen is in
+`%APPDATA%\Booth\tours.json`.
+
 ## Settings
 
 `%APPDATA%\Booth\settings.json`: engine (`flstudio` or `ardour`), FL64.exe path (found in Program Files when empty),
