@@ -5,7 +5,7 @@ namespace Booth.Core.Model;
 /// What Booth can tell about a microphone from its Windows name.
 public static partial class Mics
 {
-    /// Inputs that carry another program's sound instead of a voice (Voicemeeter, virtual cables, "Stereo Mix").
+    /// Inputs that carry another program's sound instead of a voice (Voicemeeter, virtual cables, "Stereo Mix") or a processed copy of a mic (Maono's "AI Microphone").
     public static bool IsVirtual(string name) => VirtualNames().IsMatch(name);
 
     /// The mic to use, as its place in the list: the one picked, or else the first real one. -1 when there are none.
@@ -28,7 +28,7 @@ public static partial class Mics
         ? $"Nothing is coming in from {name}. It's a virtual mic: it stays silent unless its own app sends it sound. Pick your real mic."
         : $"Nothing is coming in from {name}. It may be muted, or the wrong mic.";
 
-    [GeneratedRegex(@"voicemeeter|vb-audio|virtual|\bcable\b|stereo mix|what u hear|wave out mix|internal aux", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"voicemeeter|vb-audio|virtual|\bcable\b|stereo mix|what u hear|wave out mix|internal aux|\bai microphone\b", RegexOptions.IgnoreCase)]
     private static partial Regex VirtualNames();
 }
 
