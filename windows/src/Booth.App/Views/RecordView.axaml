@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="using:Booth.App"
+             xmlns:v="using:Booth.App.Views"
              x:Class="Booth.App.Views.RecordView"
              x:DataType="app:MainViewModel">
   <Grid ColumnDefinitions="*,460">
@@ -107,7 +108,7 @@
               <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="app:TakeItem">
                   <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,0,8"
-                          Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).ChooseTakeCommand}" CommandParameter="{Binding}">
+                          Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).ChooseTakeCommand}" CommandParameter="{Binding}" ToolTip.Tip="{Binding Take.Lyrics}">
                     <Border Classes="stage" Padding="12" BorderBrush="{StaticResource Lilac}" BorderThickness="{Binding Chosen, Converter={x:Static app:Converters.Thick}}">
                       <Grid ColumnDefinitions="Auto,*,Auto">
                         <Border Width="42" Height="42" CornerRadius="10" Background="{StaticResource Raised}">
@@ -137,6 +138,7 @@
             </StackPanel>
           </Button>
         </Grid>
+        <v:LyricLinkBar DockPanel.Dock="Bottom" Margin="0,12,0,0"/>
         <TextBox Text="{Binding LyricsText}" AcceptsReturn="True" TextWrapping="Wrap" FontSize="16" Padding="16"
                  VerticalContentAlignment="Top" Watermark="Type or paste your lyrics. Booth keeps them with the song."/>
       </DockPanel>

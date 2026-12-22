@@ -86,6 +86,8 @@ Once there's a band, the Studio is where the song gets finished:
 * **Help me write** (Windows for now): hum a tune on "da da da" and Booth counts the syllables of every line, then
   writes three ideas that fit it, in English, or in Urdu or Hindi in Roman letters. Change any word and Booth keeps counting.
   The humming is measured on your PC and never sent anywhere.
+* **Your lyrics, apart from your songs** (Windows for now): save words once and sing them in any song. Each song and take
+  keeps the words it was sung with until you ask for the new ones.
 * **Ask Booth:** say what you want in plain words ("make the drums lighter in the verse") and Booth does it, then
   tells you what it changed like a session musician would.
 * **A player built for singers:** play, loop a part, jump between verse and chorus, and a clickable map of the song.

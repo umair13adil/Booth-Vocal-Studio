@@ -71,6 +71,8 @@ public sealed class Take
     public int Number { get; set; }
     /// Ardour region id when Ardour recorded it.
     public string? RegionId { get; set; }
+    /// The words on screen when it was recorded, so a take keeps them when the song gets other lyrics.
+    public string? Lyrics { get; set; }
     /// The raw WAV Booth recorded (Booth records the vocal itself for engines that can't, like FL Studio).
     public string? File { get; set; }
     public int? InKey { get; set; }
@@ -108,6 +110,8 @@ public sealed class Song
     public bool AutoNamed { get; set; }
     public string Vibe { get; set; } = "";
     public string Lyrics { get; set; } = "";
+    /// The saved lyrics (LyricBook) the words came from. The song's own copy only changes when the singer asks.
+    public Guid? LyricsId { get; set; }
     public DateTime Created { get; set; } = DateTime.Now;
     /// Absolute path of the song folder.
     public string Folder { get; set; } = "";

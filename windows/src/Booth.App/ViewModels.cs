@@ -17,7 +17,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Booth.App;
 
 public enum Screen { Start, Record, Studio, Guide, SoundCheck, Jam, Ideas }
-public enum Sheet { None, Sound, Vocal, Settings, Confirm }
+public enum Sheet { None, Sound, Vocal, Settings, Confirm, Lyrics }
 
 public static class BoothColors
 {
@@ -379,6 +379,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool HasSheet => Sheet is not (Sheet.None or Sheet.Confirm);
     public bool IsSoundSheet => Sheet == Sheet.Sound;
     public bool IsVocalSheet => Sheet == Sheet.Vocal;
+    public bool IsLyricsSheet => Sheet == Sheet.Lyrics;
     public bool IsSettingsSheet => Sheet == Sheet.Settings;
     public bool IsBusy => Busy is not null;
     public bool HasError => Error is not null;
@@ -490,7 +491,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
     partial void OnSheetChanged(Sheet value)
     {
-        foreach (var n in new[] { nameof(HasSheet), nameof(IsSoundSheet), nameof(IsVocalSheet), nameof(IsSettingsSheet), nameof(IsConfirmSheet) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(HasSheet), nameof(IsSoundSheet), nameof(IsVocalSheet), nameof(IsLyricsSheet), nameof(IsSettingsSheet), nameof(IsConfirmSheet) }) OnPropertyChanged(n);
     }
     partial void OnSongChanged(Song? value)
     {
@@ -530,6 +531,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(StartLabel));
         OnPropertyChanged(nameof(SheetMode));
         OnPropertyChanged(nameof(NotSheetMode));
+        OnPropertyChanged(nameof(CanPickLyrics));
         OnPropertyChanged(nameof(CanStart));
     }
     partial void OnNewGenreChanged(Genre value)
@@ -592,6 +594,7 @@ public sealed partial class MainViewModel : ObservableObject
         Songs.Clear();
         foreach (var s in Producer.LoadSongs()) Songs.Add(new SongItem(s, BeginRenameItem, AskDeleteSong) { IsSelected = s.Id == Song?.Id });
         OnPropertyChanged(nameof(HasSongs));
+        RefreshBook();
     }
 
     /// The song changed and no version has it yet. Only a new version (or going back to one) clears this, in Run.
@@ -623,12 +626,13 @@ public sealed partial class MainViewModel : ObservableObject
                     ? (t == latest ? "Latest · Booth uses this one" : "Kept underneath")
                     : chosen ? (t == latest ? "Latest · plays on top" : "In the song") : "Kept underneath";
                 if (s.Guide?.Source == GuideSource.File) note = t.Note;
-                Takes.Add(new TakeItem(t, note, chosen));
+                Takes.Add(new TakeItem(t, WordsNote(s, t) + note, chosen));
             }
             Pitch.Key = s.Arrangement.Key;
         }
         foreach (var item in Songs) item.IsSelected = item.Song.Id == s?.Id;
         RefreshGuide();
+        RaiseSongLyrics();
         foreach (var n in new[]
                  {
                      nameof(SongTitle), nameof(SongMeta), nameof(GenreText), nameof(Arrangement), nameof(Sections), nameof(SongSeconds),
@@ -725,11 +729,14 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand] void BpmDown() => NewBpm = Math.Max(50, NewBpm - 1);
     [RelayCommand] void BpmUp() => NewBpm = Math.Min(180, NewBpm + 1);
     [RelayCommand] void ToggleStrings() => NewStrings = !NewStrings;
-    [RelayCommand] void NewSong() { NewTitle = ""; NewVibe = ""; Song = null; GoHome(); }
+    [RelayCommand] void NewSong() { FlushLyrics(); NewTitle = ""; NewVibe = ""; NewLyrics = null; Song = null; GoHome(); ShowSongs(); }
 
     [RelayCommand]
     async Task Start()
     {
+        FlushLyrics();
+        var words = CanPickLyrics ? NewLyrics?.Saved : null;
+        var title = TitleForNew;
         if (StartMode == "sheet")
         {
             await StartFromSheet();
@@ -753,12 +760,13 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var vibe = NewStrings && !NewVibe.Contains("string", StringComparison.OrdinalIgnoreCase) ? NewVibe + " Add strings." : NewVibe;
             Song? made = null;
-            await Run("Setting up the studio", async ct => made = await Producer.StartSongAsync(NewTitle, vibe, NewGenre, NewKey, NewBpm, ct));
+            await Run("Setting up the studio", async ct => made = await Producer.StartSongAsync(title, vibe, NewGenre, NewKey, NewBpm, ct));
             RefreshSongs();
             if (made is null) return;
             Steps.Clear();
             Transcript.Clear();
             LastSummary = $"Your {NewGenre.Title().ToLowerInvariant()} sketch is ready: a click and guide chords in {NewKey.LongName}. Sing when you're ready.";
+            PutNewLyrics(made, words);
             Song = made;
             Screen = Screen.Record;
         }
@@ -767,7 +775,9 @@ public sealed partial class MainViewModel : ObservableObject
             var source = StartMode switch { "file" => GuideSource.File, "overSong" => GuideSource.OverSong, _ => GuideSource.Raw };
             Steps.Clear();
             Transcript.Clear();
-            Song = Producer.StartGuided(NewTitle, NewVibe, NewGenre, source);
+            var guided = Producer.StartGuided(title, NewVibe, NewGenre, source);
+            PutNewLyrics(guided, words);
+            Song = guided;
             RefreshSongs();
             Screen = Screen.Guide;
             if (source != GuideSource.Raw) PickFileRequested?.Invoke(source == GuideSource.OverSong);
@@ -796,6 +806,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     void OpenSong(SongItem item)
     {
+        CloseEditor();
         StopAll();
         Steps.Clear();
         Transcript.Clear();
@@ -891,7 +902,7 @@ public sealed partial class MainViewModel : ObservableObject
             }, cancel: "Keep it");
     }
 
-    [RelayCommand] void GoHome() { Renaming = false; LyricsOpen = false; StopAll(); Sheet = Sheet.None; Screen = Screen.Start; RefreshSongs(); }
+    [RelayCommand] void GoHome() { Renaming = false; LyricsOpen = false; StopAll(); FlushLyrics(); Sheet = Sheet.None; Screen = Screen.Start; RefreshSongs(); }
 
     void StopAll()
     {
@@ -922,6 +933,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 var take = Producer.AddTake(s, f);
                 take.InKey = Pitch.Score;
+                if (!string.IsNullOrWhiteSpace(s.Lyrics)) take.Lyrics = s.Lyrics;
                 Library.Save(s);
                 LastSummary = $"Take {s.Takes.Count} saved. Record another, or build your band.";
                 _ = SpotStrainAsync(s, take);
@@ -1639,6 +1651,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     async Task SaveSettings()
     {
+        FlushLyrics();
         Settings.Engine = SettingsEngine;
         Settings.FlExe = string.IsNullOrWhiteSpace(SettingsFlExe) ? null : SettingsFlExe.Trim();
         Settings.ExtraTemplates = string.IsNullOrWhiteSpace(SettingsTemplates) ? null : SettingsTemplates.Trim();

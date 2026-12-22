@@ -252,6 +252,24 @@ the lines shown while recording change too. Cloud use counts in the monthly budg
 
 (The words in this picture are sample text, not a real model's answer.)
 
+## Your lyrics: a list of their own
+
+The first screen has two lists, **Songs** and **Lyrics**. Lyrics are saved apart from songs, so the same words can be sung
+in as many songs and takes as you like.
+
+- **Write or bring in.** "Write lyrics" opens a page that saves as you type. "Add the words of … songs" copies in what your
+  songs already have; songs with the same words share one entry. In a song, "Save to my lyrics" does it for that one.
+- **Use them.** Pick lyrics in the new song form, press "Start a song with these" in the lyrics page, or "My lyrics…" under
+  a song's words (Record and the first guided step).
+- **Editing.** Every song has its own copy, so changing or deleting saved lyrics never changes a song. The lyrics page lists
+  the songs that use them, and "Use these words" updates one. In the song, "Update saved" and "Use saved" go either way.
+  Booth asks before it replaces words that are kept nowhere else.
+- **Takes** remember the words they were sung to: a take sung to different words says so, and its tooltip shows them.
+
+Each entry is a JSON file in `Music\Booth\.lyrics` (`Booth.Core/Model/LyricBook.cs`); fields from a newer Booth are kept.
+
+![Your lyrics](../docs/screenshots/windows-my-lyrics.png)
+
 ## Screens
 
 <table>

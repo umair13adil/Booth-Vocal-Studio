@@ -1,6 +1,7 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:app="using:Booth.App"
+             xmlns:v="using:Booth.App.Views"
              x:Class="Booth.App.Views.GuideView"
              x:DataType="app:MainViewModel">
   <Grid ColumnDefinitions="*,440">
@@ -84,6 +85,7 @@
                   </Grid>
                   <TextBox Text="{Binding LyricsText}" AcceptsReturn="True" TextWrapping="Wrap" FontSize="16" MinHeight="64" MaxHeight="220"
                            VerticalContentAlignment="Top" Watermark="No words yet? Hum the tune and let Booth suggest some."/>
+                  <v:LyricLinkBar/>
                 </StackPanel>
               </Border>
             </StackPanel>
