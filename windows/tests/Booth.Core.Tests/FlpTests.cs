@@ -225,7 +225,7 @@ public class FlStudioEngineTests : IDisposable
     {
         Template("Rock", ("Drums", "FPC", ""), ("Bass", "DirectWave", ""), ("Keyboard 1", "DirectWave", ""));
         Template("EDM-House", ("Bass 1", "3x Osc", ""), ("Sub 1", "3x Osc", ""), ("Pad", "Autogun", ""));
-        Template("HipHop-Trap", ("Drums", "FPC", ""), ("Pad", "Autogun", ""));
+        Template("Chillout", ("Drums", "FPC", ""), ("Piano", "FL Keys", ""), ("Strings", "DirectWave", ""));
         List<int> Notes(Genre g, out FlStudioEngine.Wiring wiring)
         {
             var a = Arrangement.For(g, new MusicalKey(9, true), 120) with { Strings = true };
@@ -237,10 +237,10 @@ public class FlStudioEngineTests : IDisposable
         var rock = Arrangement.For(Genre.Rock, new MusicalKey(9, true), 120);
         Assert.Equal(Arranger.Bass(rock).OrderBy(n => n.StartBeats).Select(n => n.Note + 12), Notes(Genre.Rock, out _));
         Assert.All(Notes(Genre.Rock, out _), n => Assert.True(n >= 40, $"{n}"));
-        // A synth sub plays what is written; House gets the one that is in tune, and a pad that can be heard.
+        // A synth sub plays what is written; House gets the one that is in tune, and the "Soft strings" the studio names: its own pad is silent.
         Assert.Contains(33, Notes(Genre.House, out var house));
         Assert.EndsWith("Sub 1", house.Lanes[LaneRole.Bass]);
-        Assert.StartsWith("HipHop-Trap", house.Lanes[LaneRole.Pad]);
+        Assert.Equal("Chillout / Strings", house.Lanes[LaneRole.Pad]);
     }
 
     [Fact]
