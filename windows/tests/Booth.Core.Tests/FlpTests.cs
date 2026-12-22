@@ -308,11 +308,12 @@ public class FlStudioEngineTests : IDisposable
         Template("My band", ("Keyboard 1", "DirectWave", @"C:\FL\mine.wav"), ("Lead", "Sytrus", ""));
         Template("Copy of Funk", ("Keyboard 1", "DirectWave", @"C:\FL\funk.wav"));
         Template("NightBuild (autosaved at 22h06)", ("Odd one", "Sytrus", ""));
+        Template("Breakbeat", ("Vocals 1", "Slicex", ""), ("FLS_SpokenWord 001", "Fruity granulizer", ""));
         var list = await Engine().InstrumentsAsync(LaneRole.Keys);
 
         Assert.Equal(["Funk/Keyboard 1", "Jazz/Keyboard 1", "My band/Keyboard 1"], list.Where(i => i.Id.EndsWith("Keyboard 1")).Select(i => i.Id).Order());
         Assert.Equal(["Funk keys", "Jazz keys", "Keyboard 1 (My band)"], list.Where(i => i.Id.EndsWith("Keyboard 1")).Select(i => i.Name).Order());
-        Assert.DoesNotContain(list, i => i.Name == "Odd one");
+        Assert.DoesNotContain(list, i => i.Name is "Odd one" or "Vocals 1" or "FLS_SpokenWord 001");
         Assert.Equal(list.Count, list.Select(i => i.Name).Distinct().Count());
     }
 
@@ -336,6 +337,8 @@ public class FlStudioEngineTests : IDisposable
     [InlineData("Sub 1", "3x Osc", InstrumentKind.Bass)]
     [InlineData("Moog Bass", "Minisynth", InstrumentKind.Bass)]
     [InlineData("808 Kick", "Sytrus", InstrumentKind.Effects)]
+    [InlineData("DRUMS", "FLEX", InstrumentKind.Effects)]
+    [InlineData("Woodwind", "DirectWave", InstrumentKind.Brass)]
     [InlineData("Pad 2", "Harmor", InstrumentKind.Strings)]
     [InlineData("Synth 1", "FLEX", InstrumentKind.Synth)]
     [InlineData("Key change", "FLEX", InstrumentKind.Keys)]

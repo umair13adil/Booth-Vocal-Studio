@@ -351,6 +351,7 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
             {
                 if (c.Plugin.Length == 0 || c.Plugin.Equals("FPC", StringComparison.OrdinalIgnoreCase)) continue;
                 if (c.Plugin.Contains("Drum", StringComparison.OrdinalIgnoreCase) || c.Plugin.Equals("Sampler", StringComparison.OrdinalIgnoreCase)) continue;
+                if (!InstrumentKinds.PlaysNotes(c.Plugin)) continue;
                 found.Add((t.Name, c, SoundOf(p, c)));
             }
         }
