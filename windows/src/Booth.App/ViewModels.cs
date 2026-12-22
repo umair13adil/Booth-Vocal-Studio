@@ -594,7 +594,13 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(HasSongs));
     }
 
-    public void MarkDirty() => Dirty = true;
+    /// The song changed and no version has it yet. Only a new version (or going back to one) clears this, in Run.
+    public void MarkDirty()
+    {
+        Dirty = true;
+        openedInFl = null;
+        if (Song is { } s) s.Unrendered = true;
+    }
 
     public void RefreshSong()
     {
@@ -674,26 +680,40 @@ public sealed partial class MainViewModel : ObservableObject
         };
     }
 
-    /// Runs one piece of studio work off the UI thread, showing what Booth is doing.
-    async Task Run(string label, Func<CancellationToken, Task> work)
+    /// Runs one piece of studio work off the UI thread, showing what Booth is doing. False when it failed.
+    async Task<bool> Run(string label, Func<CancellationToken, Task> work)
     {
-        if (Busy is not null) return;
+        if (Busy is not null) return false;
+        var s = Song;
+        var before = (Sound: s?.SoundKey(), Versions: s?.Versions.Count, Current: s?.CurrentVersion);
         Busy = label;
         Error = null;
         try
         {
             await Task.Run(() => work(CancellationToken.None));
             if (Producer.LastSummary is { } sum) LastSummary = sum;
+            return true;
         }
         catch (Exception e)
         {
             Error = e.Message;
+            return false;
         }
         finally
         {
             Busy = null;
+            if (s is not null && s == Song)
+            {
+                // A change can be made and then not rendered (FL Studio is open): it must not look saved.
+                if (s.Versions.Count > before.Versions || s.CurrentVersion != before.Current)
+                {
+                    s.Unrendered = false;
+                    Dirty = false;
+                }
+                else if (s.SoundKey() != before.Sound) MarkDirty();
+            }
             RefreshSong();
-            if (Song is { } s) Library.Save(s);
+            if (Song is { } now) Library.Save(now);
         }
     }
 
@@ -765,6 +785,7 @@ public sealed partial class MainViewModel : ObservableObject
         Transcript.Clear();
         Song = made;
         Screen = Screen.Studio;
+        Dirty = made.NeedsRender;
     }
 
     /// The window shows a file picker: true for the backing track, false for the vocal.
@@ -783,7 +804,7 @@ public sealed partial class MainViewModel : ObservableObject
         Song = s;
         // A song with its band and a take opens in the studio, as you left it: no rebuilding, no AI.
         Screen = ChoosingIdeas(s) ? Screen.Ideas : s.Guide is { Finished: false } ? Screen.Guide : s.BandReady && s.Takes.Count > 0 ? Screen.Studio : Screen.Record;
-        Dirty = Screen == Screen.Studio && (s.Versions.Count == 0 || s.TakeChangedSinceVersion);
+        Dirty = Screen == Screen.Studio && s.NeedsRender;
         if (Screen == Screen.Studio)
             LastSummary = s.Versions.Count == 0 ? "Your band and take are here. Press play to hear them together."
                 : $"Back on v{s.CurrentVersion}. Press play or space to listen.";
@@ -989,13 +1010,13 @@ public sealed partial class MainViewModel : ObservableObject
             // The band is already built (or came from a song sheet): just go to the studio. Nothing is rebuilt and no AI is used.
             Producer.UseExistingBand(s);
             Library.Save(s);
-            Dirty = s.Versions.Count == 0 || s.TakeChangedSinceVersion;
+            Dirty = s.NeedsRender;
             LastSummary = Dirty ? "Your band and your take are together now. Press play to hear them." : "Back in the studio.";
             Screen = Screen.Studio;
             return;
         }
         await Run("Booth is building your band", ct => Producer.BuildBandAsync(s, ct));
-        if (s.BandBuilt) { Screen = Screen.Studio; Dirty = false; }
+        if (s.BandBuilt) { Screen = Screen.Studio; Dirty = s.NeedsRender; }
     }
 
     // ---------- guide ----------
@@ -1041,7 +1062,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (Song is not { } s) return;
         StopAll();
         Screen = Screen.Studio;
-        Dirty = s.Versions.Count == 0 || s.TakeChangedSinceVersion;
+        Dirty = s.NeedsRender;
         RefreshSong();
     }
 
@@ -1075,9 +1096,9 @@ public sealed partial class MainViewModel : ObservableObject
         if (Song is not { } s || GuideOptions.FirstOrDefault(o => o.IsChosen) is not { } o) return;
         StopAll();
         var last = s.Guide?.Step == GuideStep.Master;
-        await Run(last ? $"Rendering the whole song{(Producer.Engine is FlStudioEngine ? " in FL Studio" : "")} and mastering it" : "Locking it in",
+        var done = await Run(last ? $"Rendering the whole song{(Producer.Engine is FlStudioEngine ? " in FL Studio" : "")} and mastering it" : "Locking it in",
             ct => Producer.GuideAcceptAsync(s, o.Id, ct));
-        if (last && s.Guide?.Finished == true) { Screen = Screen.Studio; Dirty = false; LastSummary = "Your track is finished and exported. Keep shaping it here, or go back to any step."; }
+        if (done && last && s.Guide?.Finished == true) { Screen = Screen.Studio; LastSummary = "Your track is finished and exported. Keep shaping it here, or go back to any step."; }
     }
 
     [RelayCommand]
@@ -1086,8 +1107,8 @@ public sealed partial class MainViewModel : ObservableObject
         if (Song is not { } s) return;
         StopAll();
         var last = s.Guide?.Step == GuideStep.Master;
-        await Run(last ? "Rendering the whole song and exporting it" : $"Skipping {s.Guide?.Step.Title().ToLowerInvariant()}", ct => Producer.GuideSkipAsync(s, ct));
-        if (last && s.Guide?.Finished == true) { Screen = Screen.Studio; Dirty = false; LastSummary = "Your track is exported. Keep shaping it here, or go back to any step."; }
+        var done = await Run(last ? "Rendering the whole song and exporting it" : $"Skipping {s.Guide?.Step.Title().ToLowerInvariant()}", ct => Producer.GuideSkipAsync(s, ct));
+        if (done && last && s.Guide?.Finished == true) { Screen = Screen.Studio; LastSummary = "Your track is exported. Keep shaping it here, or go back to any step."; }
     }
 
     // ---------- studio ----------
@@ -1098,15 +1119,13 @@ public sealed partial class MainViewModel : ObservableObject
         if (Rolling) { StopAll(); return; }
         if (Song is not { } s) return;
         // Changes FL hasn't got yet can only be heard by rendering them.
-        if (!Dirty && await TryPlayInFl(s)) return;
+        if ((!Dirty || openedInFl == s.Id) && await TryPlayInFl(s)) return;
         var v = s.Versions.FirstOrDefault(x => x.Number == s.CurrentVersion);
         if (v?.Preview is not { } p || !File.Exists(p) || Dirty)
         {
-            await Run("Rendering what you hear", async ct =>
-            {
-                await Producer.CommitVersionAsync(s, Dirty ? "mix" : "preview", ct);
-                Dirty = false;
-            });
+            var label = Dirty ? "mix" : "preview";
+            // When it can't be rendered, say so rather than play the version without the change.
+            if (!await Run("Rendering what you hear", ct => Producer.CommitVersionAsync(s, label, ct))) return;
             v = s.Versions.FirstOrDefault(x => x.Number == s.CurrentVersion);
             if (v?.Preview is not { } p2 || !File.Exists(p2)) { Error ??= "Turn on previews in Settings to play the song here."; return; }
         }
@@ -1140,7 +1159,6 @@ public sealed partial class MainViewModel : ObservableObject
         if (Song is not { } s) return;
         StopAll();
         await Run(change.Title(), ct => Producer.OneTapAsync(s, change, ct));
-        Dirty = false;
     }
 
     [RelayCommand]
@@ -1148,7 +1166,6 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (Song is not { } s) return;
         await Run("Saving your mix", ct => Producer.CommitVersionAsync(s, "mix", ct));
-        Dirty = false;
     }
 
     [RelayCommand]
@@ -1244,9 +1261,19 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (Song is not { } s) return;
         StopAll();
-        if (Dirty || s.Versions.Count == 0) { await Run("Saving your mix", ct => Producer.CommitVersionAsync(s, "mix", ct)); Dirty = false; }
-        await Run($"Opening {EngineName}", ct => Producer.Engine.OpenInDawAsync(s, ct));
-        if (Producer.Engine is FlStudioEngine)
+        if (Dirty || s.Versions.Count == 0) { await Run("Saving your mix", ct => Producer.CommitVersionAsync(s, "mix", ct)); }
+        var unsaved = Dirty;
+        var opened = await Run($"Opening {EngineName}", async ct =>
+        {
+            // Not rendered (FL is already open), but the project can still have the changes.
+            if (unsaved) await Producer.Engine.SyncAsync(s, Producer.Mix(s), Producer.Log, ct);
+            await Producer.Engine.OpenInDawAsync(s, ct);
+        });
+        if (!opened) return;
+        openedInFl = Producer.Engine is FlStudioEngine ? s.Id : null;
+        if (unsaved)
+            LastSummary = $"The song is open in {EngineName} with your latest changes. Booth couldn't render them yet, so they aren't saved as a version.";
+        else if (Producer.Engine is FlStudioEngine)
             LastSummary = $"The song is open in FL Studio. {(FlLiveSetUp ? "Once it has loaded, Play in Booth plays it there. " : "")}Close FL Studio before asking Booth for more changes, so Booth can render.";
     }
 
@@ -1339,15 +1366,16 @@ public sealed partial class MainViewModel : ObservableObject
         if (SoundRole == LaneRole.Drums)
         {
             ApplyDrumChoice(s);
+            MarkDirty();
             var label = $"{s.Arrangement.Kit.Name().ToLowerInvariant()}, {s.Arrangement.DrumStyle.Title().ToLowerInvariant()}";
             await Run("Changing the drums", ct => Producer.CommitVersionAsync(s, label, ct));
         }
         else if (Instruments.FirstOrDefault(i => i.IsSelected) is { } pick)
         {
             Producer.SetInstrument(s, SoundRole, pick.Choice);
+            MarkDirty();
             await Run($"Swapping the {SoundRole.Title().ToLowerInvariant()} sound", ct => Producer.CommitVersionAsync(s, $"{SoundRole.Title().ToLowerInvariant()} on {pick.Name}", ct));
         }
-        Dirty = false;
     }
 
     // ---------- vocal sound sheet ----------
@@ -1467,7 +1495,8 @@ public sealed partial class MainViewModel : ObservableObject
         if (s.Versions.Count == before)
         {
             // Not rendered (FL Studio was open, say): the last preview still has the old vocal, so Play must make a new one.
-            Dirty = true;
+            MarkDirty();
+            Library.Save(s);
             LastSummary = "Your vocal change is kept, but it isn't in the song yet. Press play to try again.";
             return;
         }
