@@ -147,13 +147,28 @@ public sealed class FlStudioInstall : IFlRenderer
         var outputs = Directory.GetFiles(folder, "*.flp").Select(f => Path.ChangeExtension(f, ".wav")).ToList();
         foreach (var o in outputs) File.Delete(o);
         var told = -1;
-        await RunAsync(psi => psi.Arguments = FolderArguments(folder), folder, () =>
+        var stopped = false;
+        try
         {
-            // FL writes them one after the other, so the newest one is still being written.
-            var n = Math.Max(0, outputs.Count(File.Exists) - 1);
-            if (n != told) ready?.Invoke(told = n);
-        }, timeout, ct);
-        return outputs.Where(o => File.Exists(o) && new FileInfo(o).Length > 44).ToList();
+            await RunAsync(psi => psi.Arguments = FolderArguments(folder), folder, () =>
+            {
+                // FL writes them one after the other, so the newest one is still being written.
+                var n = Math.Max(0, outputs.Count(File.Exists) - 1);
+                if (n != told) ready?.Invoke(told = n);
+            }, timeout, ct);
+        }
+        catch (RenderStoppedException) { stopped = true; }
+        return Finished(outputs, stopped);
+    }
+
+    /// Booth stopped its own FL Studio because it took too long. (A plain TimeoutException means it was left running.)
+    sealed class RenderStoppedException() : TimeoutException("FL Studio did not finish rendering in time (a dialog may be open in FL Studio).");
+
+    /// The files of a folder render that are complete. When FL was stopped halfway, the newest one was still being written.
+    public static IReadOnlyList<string> Finished(IEnumerable<string> outputs, bool stopped)
+    {
+        var made = outputs.Where(o => File.Exists(o) && new FileInfo(o).Length > 44).OrderBy(File.GetLastWriteTimeUtc).ToList();
+        return stopped ? made.SkipLast(1).ToList() : made;
     }
 
     /// Runs one FL64 render and waits for it, with the rules described on RenderAsync.
@@ -187,8 +202,12 @@ public sealed class FlStudioInstall : IFlRenderer
                             "FL Studio is still busy, and it now holds the project you opened, so Booth left it running. Save your work there, close FL Studio, and try again.");
                     // Only the process Booth started (and its plugin hosts); another FL64 is never a child of it.
                     try { p.Kill(entireProcessTree: true); } catch { /* already gone */ }
+                    // Windows takes a moment to close it. Until then the next render would take it for an FL Studio the
+                    // singer has open, and refuse to start.
+                    using (var gone = new CancellationTokenSource(TimeSpan.FromSeconds(20)))
+                        try { await p.WaitForExitAsync(gone.Token); } catch (OperationCanceledException) { }
                     ct.ThrowIfCancellationRequested();
-                    throw new TimeoutException("FL Studio did not finish rendering in time (a dialog may be open in FL Studio).");
+                    throw new RenderStoppedException();
                 }
                 await Task.Delay(100, CancellationToken.None);
             }

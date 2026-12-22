@@ -35,6 +35,8 @@ public sealed class IdeaClipsTests : IDisposable
         /// How many of a folder's songs come out before FL stops.
         public int Finishes = int.MaxValue;
         public bool Hangs;
+        public TimeSpan? Allowed;
+        public readonly List<FlpProject> Projects = [];
         public string? LastRenderNote => null;
 
         static string Write(string flp)
@@ -49,6 +51,8 @@ public sealed class IdeaClipsTests : IDisposable
         public Task<IReadOnlyList<string>> RenderFolderAsync(string folder, Action<int>? ready = null, TimeSpan? timeout = null, CancellationToken ct = default)
         {
             Folders++;
+            Allowed = timeout;
+            Projects.AddRange(Directory.GetFiles(folder, "*.flp").Select(FlpProject.Load));
             if (Hangs) throw new TimeoutException("FL Studio took too long.");
             var made = Directory.GetFiles(folder, "*.flp").Take(Finishes).Select(Write).ToList();
             ready?.Invoke(made.Count);
@@ -145,14 +149,61 @@ public sealed class IdeaClipsTests : IDisposable
     }
 
     [Fact]
+    public async Task ASoundThatWasSilentWhenMeasuredIsNotOffered()
+    {
+        var kitFile = Path.Combine(dir, "fl-kit.json");
+        File.WriteAllText(Path.Combine(dir, FlKit.LevelsFile), $$"""{ "Chillout/Pad 2": {{FlKit.SilentHere}}, "Chillout/Piano": -40 }""");
+        var sounds = await Engine(new FakeFl(), FlKit.LoadOrDefault(kitFile)).IdeaSoundsAsync();
+        Assert.DoesNotContain(sounds, s => s.Id == "Chillout/Pad 2");
+        Assert.Equal(-24, sounds.First(s => s.Id == "Chillout/Piano").TrimDb);
+    }
+
+    [Fact]
+    public async Task ManyClipsGetMoreTimeAndAStoppedLaunchKeepsWhatWasFinished()
+    {
+        var fl = new FakeFl();
+        await Engine(fl).RenderClipsAsync(Song(), Jobs(Enumerable.Range(70, 23).ToArray()), 0, 8, new StepLog());
+        // 23 sounds took FL Studio about 4.5 minutes.
+        Assert.True(fl.Allowed > TimeSpan.FromMinutes(9), $"{fl.Allowed}");
+
+        var files = Enumerable.Range(1, 4).Select(i => Path.Combine(dir, $"{i}.wav")).ToList();
+        for (var i = 0; i < 3; i++)
+        {
+            File.WriteAllBytes(files[i], new byte[100]);
+            File.SetLastWriteTimeUtc(files[i], new DateTime(2026, 1, 1, 0, 0, i));
+        }
+        Assert.Equal(files[..3], FlStudioInstall.Finished(files, stopped: false));
+        Assert.Equal(files[..2], FlStudioInstall.Finished(files, stopped: true));   // the third was still being written
+    }
+
+    [Fact]
+    public async Task ClipProjectsCarryOnlyTheChannelsTheyPlay()
+    {
+        var fl = new FakeFl();
+        await Engine(fl).RenderClipsAsync(Song(), Jobs(80, 90), 24, 8, new StepLog());   // past the intro, so the bass plays
+        Assert.Equal(2, fl.Projects.Count);
+        foreach (var p in fl.Projects)
+        {
+            // The template also has drums, pads and strings, which FL Studio would load for nothing.
+            Assert.Equal(["Booth Keys", "Sub 1"], p.Channels().Select(c => c.Label).Order());
+            Assert.Equal([0, 1], p.Channels().Select(c => c.Id));
+            var bass = p.Channels().Single(c => c.Label == "Sub 1").Id;
+            var patterns = p.Patterns();
+            var names = p.PatternNames();
+            Assert.All(patterns[names.Single(n => n.Value == "Bass").Key], n => Assert.Equal(bass, n.Channel));
+            Assert.All(patterns[names.Single(n => n.Value == "Keys").Key], n => Assert.NotEqual(bass, n.Channel));
+        }
+    }
+
+    [Fact]
     public void TrimsMakeEverySoundAsLoudAsTheMiddleKeyboard()
     {
         IdeaSound S(string id, LaneRole r, double trim = 0) => new(id, id, r, [], 0.5, trim);
         var trims = FlSounds.Trims([(S("a", LaneRole.Keys), -20), (S("b", LaneRole.Keys), -24), (S("c", LaneRole.Keys), -28),
-            (S("bass", LaneRole.Bass, -5), -20), (S("quiet", LaneRole.Pad), -60), (S("silent", LaneRole.Pad), Loudness.Silence)]);
+            (S("bass", LaneRole.Bass, -5), -20), (S("quiet", LaneRole.Pad), -45), (S("hardly there", LaneRole.Pad), -72 + 6), (S("silent", LaneRole.Pad), Loudness.Silence)]);
         Assert.Equal((-4, 0, 4), (trims["a"], trims["b"], trims["c"]));
         Assert.Equal(-9, trims["bass"]);    // it was already 5 dB down, and is still 4 dB too loud
         Assert.Equal(6, trims["quiet"]);    // never pushed further than this
-        Assert.DoesNotContain("silent", trims.Keys);
+        Assert.Equal((FlKit.SilentHere, FlKit.SilentHere), (trims["silent"], trims["hardly there"]));
     }
 }

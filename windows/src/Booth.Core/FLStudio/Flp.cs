@@ -77,7 +77,7 @@ public sealed class FlpProject
     public const byte Tempo = 156, PatternName = 193, Title = 194, Comment = 195, GenreEv = 206, Artists = 207;
     public const byte SamplePath = 196, Version = 199, PluginInternal = 201, ChannelName = 203;
     public const byte Notes = 224, Unknown226 = 226, Playlist = 233, TrackData = 238, TrackName = 239;
-    public const byte MixerSlot = 98, RoutedTo = 143, InsertFlags = 236;
+    public const byte LayerChild = 94, MixerSlot = 98, RoutedTo = 143, InsertFlags = 236;
     public const int PatternBase = 20480;
 
     static readonly byte[] Fl24Tail = Convert.FromHexString("00000000000000000000f03f0000000000000000");
@@ -360,6 +360,26 @@ public sealed class FlpProject
         }
         Events = keep;
         UpdateChannelCount();
+    }
+
+    /// Drops every channel no note plays, and numbers the rest from 0. FL Studio loads every channel's plugin and samples
+    /// when it opens a project, so a short clip built on a template shouldn't carry the template's unused instruments.
+    public void KeepPlayedChannels()
+    {
+        var played = Patterns().Values.SelectMany(n => n).Select(n => n.Channel).ToHashSet();
+        var blocks = ChannelBlocks();
+        // A Layer channel plays through other channels, so leave a project that uses one as it is.
+        if (!blocks.Any(b => played.Contains(b.Id)) || blocks.Any(b => played.Contains(b.Id) && b.Block.Any(e => e.Id == LayerChild))) return;
+        RemoveChannels(blocks.Select(b => b.Id).Where(id => !played.Contains(id)).ToHashSet());
+        var number = Channels().Select((c, i) => (c.Id, i)).ToDictionary(x => x.Id, x => x.i);
+        foreach (var e in Events)
+        {
+            if (e.Id == ChannelNew) e.Data = U16(number[ReadU16(e.Data)]);
+            else if (e.Id == Notes)
+                for (var i = 0; i + FlpNote.Size <= e.Data.Length; i += FlpNote.Size)
+                    if (number.TryGetValue(BinaryPrimitives.ReadUInt16LittleEndian(e.Data.AsSpan(i + 6)), out var n))
+                        BinaryPrimitives.WriteUInt16LittleEndian(e.Data.AsSpan(i + 6), (ushort)n);
+        }
     }
 
     // ---------- patterns ----------

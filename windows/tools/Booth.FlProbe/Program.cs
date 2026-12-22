@@ -327,12 +327,24 @@ async Task Ideas(string root, string[] vocals)
         Console.WriteLine($"Kept the first: whole song ({song.Seconds:0} s) rendered in {sw.Elapsed.TotalSeconds:0.0} s, {song.Current?.Preview}");
     }
 
-    // The same three clips with one launch each, to see what the shared launch saves.
+    // The same three clips both ways, twice, so neither way always comes second and finds everything already in memory.
     var last = producer.LoadSongs().First();
     var clips = Path.Combine(last.Folder, "Booth previews", "clips");
-    foreach (var f in Directory.GetFiles(clips, "clip-*.wav")) File.Delete(f);
-    var single = Stopwatch.StartNew();
-    foreach (var job in producer.IdeaJobs(last, last.Ideas!.Ideas))
-        await engine.RenderClipAsync(last, job.Mix, last.Ideas.ClipStart, last.Ideas.ClipSeconds, Path.Combine(root, "single.wav"), new StepLog());
-    Console.WriteLine($"\nThe same three with a launch each: {single.Elapsed.TotalSeconds:0.0} s");
+    var (start, length) = (last.Ideas!.ClipStart, last.Ideas.ClipSeconds);
+    var jobs = producer.IdeaJobs(last, last.Ideas.Ideas).Select((j, i) => j with { OutputWav = Path.Combine(root, $"timing-{i + 1}.wav") }).ToList();
+    Console.WriteLine();
+    foreach (var together in new[] { true, false, false, true })
+    {
+        foreach (var f in Directory.GetFiles(clips, "clip-*.wav")) File.Delete(f);
+        var sw = Stopwatch.StartNew();
+        var at = new List<string>();
+        if (together) await engine.RenderClipsAsync(last, jobs, start, length, new StepLog());
+        else
+            foreach (var job in jobs)
+            {
+                await engine.RenderClipAsync(last, job.Mix, start, length, job.OutputWav, new StepLog());
+                at.Add($"{sw.Elapsed.TotalSeconds:0.0}");
+            }
+        Console.WriteLine(together ? $"The same three in one launch: {sw.Elapsed.TotalSeconds:0.0} s" : $"The same three with a launch each: {sw.Elapsed.TotalSeconds:0.0} s (ready at {string.Join(", ", at)})");
+    }
 }
