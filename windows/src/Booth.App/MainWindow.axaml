@@ -119,6 +119,14 @@
       </Border>
     </Border>
 
+    <!-- Fit to my voice: the singer's range against the song's key -->
+    <Border Background="#B3000000" IsVisible="{Binding FitOpen}">
+      <Border Background="{StaticResource Panel}" CornerRadius="22" BorderBrush="{StaticResource Line}" BorderThickness="1"
+              MaxWidth="900" Margin="40,24" VerticalAlignment="Center" HorizontalAlignment="Stretch" BoxShadow="0 20 60 0 #80000000">
+        <v:FitSheet/>
+      </Border>
+    </Border>
+
     <!-- "Are you sure?" -->
     <Border Background="#B3000000" IsVisible="{Binding IsConfirmSheet}">
       <Border Background="{StaticResource Panel}" CornerRadius="22" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="34,30,34,26"

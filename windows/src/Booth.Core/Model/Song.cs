@@ -72,6 +72,8 @@ public sealed class Take
     public string? File { get; set; }
     public int? InKey { get; set; }
     public string Note { get; set; } = "";
+    /// The key it was sung in, kept once the song has moved to another key. Null = the key the song is in.
+    public MusicalKey? Key { get; set; }
 }
 
 public sealed class SongVersion

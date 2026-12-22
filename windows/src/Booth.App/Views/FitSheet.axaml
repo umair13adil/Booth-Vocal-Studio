@@ -1,0 +1,99 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             x:Class="Booth.App.Views.FitSheet"
+             x:DataType="app:MainViewModel">
+  <DockPanel Margin="36,28,36,28">
+    <Grid DockPanel.Dock="Top" ColumnDefinitions="*,Auto">
+      <StackPanel>
+        <TextBlock Classes="mist" FontSize="15" Text="{Binding SongTitle}"/>
+        <TextBlock Classes="display" FontSize="34" Text="Fit to my voice" Margin="0,2,0,0"/>
+      </StackPanel>
+      <Button Grid.Column="1" Classes="plain" Width="36" Height="36" VerticalAlignment="Top" Command="{Binding CloseFitCommand}" IsEnabled="{Binding !IsBusy}">
+        <PathIcon Data="{StaticResource IconClose}" Foreground="{StaticResource Mist}" Width="18" Height="18"/>
+      </Button>
+    </Grid>
+
+    <ScrollViewer>
+      <StackPanel Spacing="14" Margin="0,18,0,0">
+        <Grid ColumnDefinitions="*,14,*">
+          <!-- 1. The singer's range -->
+          <Border Classes="card" Background="{StaticResource Stage}" Padding="20,16">
+            <DockPanel>
+              <Button DockPanel.Dock="Bottom" Classes="lg deep" Padding="18,0" Margin="0,12,0,0" FontSize="15" Content="{Binding RangeButton}"
+                      Command="{Binding CheckRangeCommand}" IsEnabled="{Binding CanHearRange}"/>
+              <StackPanel Spacing="8">
+                <TextBlock Classes="eyebrow" FontSize="12" Text="1 · YOUR RANGE"/>
+                <TextBlock Classes="semi" FontSize="22" Text="{Binding RangeText}"/>
+                <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasMyRange}">
+                  <TextBlock Classes="haze" FontSize="13" Text="Low" VerticalAlignment="Center"/>
+                  <Button Classes="md" Width="34" Padding="0" HorizontalContentAlignment="Center" Content="−" Command="{Binding NudgeRangeCommand}" CommandParameter="low-" ToolTip.Tip="Lowest note a semitone lower"/>
+                  <Button Classes="md" Width="34" Padding="0" HorizontalContentAlignment="Center" Content="+" Command="{Binding NudgeRangeCommand}" CommandParameter="low+" ToolTip.Tip="Lowest note a semitone higher"/>
+                  <TextBlock Classes="haze" FontSize="13" Text="High" VerticalAlignment="Center" Margin="12,0,0,0"/>
+                  <Button Classes="md" Width="34" Padding="0" HorizontalContentAlignment="Center" Content="−" Command="{Binding NudgeRangeCommand}" CommandParameter="high-" ToolTip.Tip="Highest note a semitone lower"/>
+                  <Button Classes="md" Width="34" Padding="0" HorizontalContentAlignment="Center" Content="+" Command="{Binding NudgeRangeCommand}" CommandParameter="high+" ToolTip.Tip="Highest note a semitone higher"/>
+                </StackPanel>
+                <TextBlock Classes="mist" FontSize="14" LineHeight="20" TextWrapping="Wrap" Text="{Binding RangeHint}"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+
+          <!-- 2. The tune -->
+          <Border Grid.Column="2" Classes="card" Background="{StaticResource Stage}" Padding="20,16">
+            <DockPanel>
+              <Button DockPanel.Dock="Bottom" Classes="lg deep" Padding="18,0" Margin="0,12,0,0" FontSize="15" Content="{Binding TuneButton}"
+                      Command="{Binding TryTuneCommand}" IsEnabled="{Binding CanHearTune}"/>
+              <StackPanel Spacing="8">
+                <TextBlock Classes="eyebrow" FontSize="12" Text="2 · THE TUNE"/>
+                <TextBlock Classes="semi" FontSize="22" Text="{Binding TuneText}" TextWrapping="Wrap"/>
+                <ItemsControl ItemsSource="{Binding FitParts}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="app:PartChoice">
+                      <Button Classes="md" Classes.on="{Binding IsSelected}" Margin="0,0,6,6" Content="{Binding Title}"
+                              Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickFitPartCommand}" CommandParameter="{Binding}"/>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <TextBlock Classes="mist" FontSize="14" LineHeight="20" TextWrapping="Wrap" Text="{Binding TuneHint}"/>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+        </Grid>
+
+        <!-- While listening -->
+        <Border Classes="card" Background="{StaticResource Stage}" Padding="20,12" IsVisible="{Binding FitListening}">
+          <Grid ColumnDefinitions="90,*">
+            <TextBlock Classes="display" FontSize="32" Text="{Binding FitHeard}" VerticalAlignment="Center"/>
+            <app:PitchLane Grid.Column="1" Height="90" Buffer="{Binding Pitch}"/>
+          </Grid>
+        </Border>
+
+        <TextBlock Classes="coral" FontSize="14" LineHeight="20" TextWrapping="Wrap" Text="{Binding FitNote}"
+                   IsVisible="{Binding FitNote, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+
+        <!-- 3. The key -->
+        <Border Classes="card" Background="{StaticResource Stage}" Padding="20,16" IsVisible="{Binding HasAdvice}">
+          <StackPanel Spacing="10">
+            <TextBlock Classes="eyebrow lilac" FontSize="12" Text="3 · YOUR KEY"/>
+            <TextBlock Classes="semi" FontSize="24" Text="{Binding AdviceTitle}" TextWrapping="Wrap"/>
+            <TextBlock Classes="mist" FontSize="15" LineHeight="21" Text="{Binding AdviceDetail}" TextWrapping="Wrap"/>
+            <app:FitChart Height="150" Margin="0,6,0,0" Notes="{Binding FitNotes}" Range="{Binding MyRange}"/>
+            <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,4,0,0">
+              <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Classes="md" Width="40" Padding="0" HorizontalContentAlignment="Center" Content="−" FontSize="18" Command="{Binding FitDownCommand}" ToolTip.Tip="A semitone lower"/>
+                <TextBlock Classes="semi" FontSize="18" Width="110" TextAlignment="Center" VerticalAlignment="Center" Text="{Binding ShownKey}"/>
+                <Button Classes="md" Width="40" Padding="0" HorizontalContentAlignment="Center" Content="+" FontSize="18" Command="{Binding FitUpCommand}" ToolTip.Tip="A semitone higher"/>
+              </StackPanel>
+              <TextBlock Grid.Column="1" Classes="haze" FontSize="13" LineHeight="18" Margin="18,0" VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding ShownLine}"/>
+              <Button Grid.Column="2" Classes="primary lilac" Height="50" Padding="24,0" Command="{Binding UseKeyCommand}" IsEnabled="{Binding CanUseKey}">
+                <TextBlock Text="{Binding UseKeyLabel}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+              </Button>
+            </Grid>
+            <TextBlock Classes="haze" FontSize="13" TextWrapping="Wrap" Text="{Binding UseKeyHint}" IsVisible="{Binding CanUseKey}"/>
+          </StackPanel>
+        </Border>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>
