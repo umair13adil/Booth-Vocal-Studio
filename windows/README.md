@@ -270,6 +270,33 @@ Each entry is a JSON file in `Music\Booth\.lyrics` (`Booth.Core/Model/LyricBook.
 
 ![Your lyrics](../docs/screenshots/windows-my-lyrics.png)
 
+## Vocal booth sheet: words that move with the beat
+
+"Booth sheet" is next to the lyrics on Record and in the first guided step.
+
+1. **Your lyrics.** Type them, paste them, open a text file or pick saved ones. A finished booth sheet can be pasted too.
+2. **The marks.** The AI from Settings adds breaths (`/` quick, `//` full), held notes (`[—]`), loud words (CAPITALS), soft
+   words (*italics*) and a cue per part. It gets the lyrics, the song's name, tempo, key and style, never a recording. Booth
+   compares every line word by word (`SheetWriter`), asks once more when words changed, and else marks the line itself.
+   "Quick marks, no AI" uses only Booth's rules. Tone, hold, breath and cues can be changed per line.
+3. **The booth.** Full screen. The line to sing is big and lights up word by word, with beat dots, a count-in and a map of
+   the song. Keys: R record, Space play, Esc back, + and − text size.
+4. **The take log.** Booth fills in which take covered which part. After a take, mark lines good or redo in the booth. "Save
+   as Markdown" writes header, legend, cue sheet and log into the song's folder.
+
+**Timing.** `SheetTimeline` puts the parts on the song's bars and shares the bars out over the lines by syllables, breaths and
+held notes. That is an estimate. "Tap the lines" plays the song once and takes each line's start from the space bar; a tempo
+change moves the taps along. The screen follows the sound as it is heard (`HeardClock`), not where Booth reads the file. A
+song sung raw has no band or backing track to move with, so there the sheet can be made but not played.
+
+A vocal sheet pasted under "From a song sheet" starts a song with the same parts, with a click and guide chords.
+
+![The booth](../docs/screenshots/windows-booth-screen.png)
+
+![The sheet](../docs/screenshots/windows-booth-sheet.png)
+
+(Sample lyrics, marked by Booth's own rules.)
+
 ## Screens
 
 <table>

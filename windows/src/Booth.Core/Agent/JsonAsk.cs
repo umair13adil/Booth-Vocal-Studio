@@ -15,14 +15,14 @@ public static class JsonAsk
         s.Provider.Kind == ProviderKind.Anthropic ? Claude(s, effort, system, prompt, schema, ct) : OpenAiCompatible.JsonAsync(s, system, prompt, schema, ct);
 
     /// With a model on this computer. Refuses any other address.
-    public static JsonCall Local(string endpoint, string model, bool think) => async (system, prompt, schema, ct) =>
+    public static JsonCall Local(string endpoint, string model, bool think, int room = 1500, double temperature = 0.8) => async (system, prompt, schema, ct) =>
     {
         CloudGuard.RequireThisComputer(endpoint);
         var (text, use) = await OpenAiCompatible.JsonAsync(LocalHttp, "The local AI", format =>
         {
             var body = OpenAiCompatible.JsonRequest(model, system, prompt, schema, format);
-            body["temperature"] = 0.8;   // writing wants more variety than planning
-            body["max_tokens"] = think ? 5000 : 1500;
+            body["temperature"] = temperature;   // writing wants more variety than planning
+            body["max_tokens"] = think ? room + 3500 : room;
             body["stream"] = false;
             body["chat_template_kwargs"] = new JsonObject { ["enable_thinking"] = think };
             return new HttpRequestMessage(HttpMethod.Post, endpoint.TrimEnd('/') + "/chat/completions")

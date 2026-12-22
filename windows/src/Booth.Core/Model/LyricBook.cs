@@ -12,6 +12,8 @@ public sealed class SavedLyrics
     public Guid Id { get; set; } = Guid.NewGuid();
     public string Title { get; set; } = "";
     public string Text { get; set; } = "";
+    /// Their vocal booth sheet (BoothSheet's Markdown). It has no takes or tapped times, so it goes with the words into any song.
+    public string? BoothSheet { get; set; }
     public DateTime Created { get; set; } = DateTime.Now;
     public DateTime Updated { get; set; } = DateTime.Now;
     /// Fields written by a newer Booth: kept as they are when this one saves.
@@ -56,6 +58,8 @@ public static partial class LyricBook
         title = title.Trim();
         if (title.Length == 0) title = TitleFrom(text);
         if (title != lyrics.Title || text != lyrics.Text) lyrics.Updated = DateTime.Now;
+        // The sheet follows the words: lines that stay keep their marks.
+        if (lyrics.BoothSheet is { } sheet && !Same(text, lyrics.Text)) lyrics.BoothSheet = Followed(sheet, text);
         lyrics.Title = title;
         lyrics.Text = text;
         Directory.CreateDirectory(Folder(root));
@@ -63,6 +67,13 @@ public static partial class LyricBook
         var tmp = file + ".tmp";
         File.WriteAllText(tmp, JsonSerializer.Serialize(lyrics, Library.Json));
         File.Move(tmp, file, overwrite: true);
+    }
+
+    /// A sheet for changed words, or null when there are none left.
+    public static string? Followed(string sheet, string text)
+    {
+        var old = BoothSheet.Read(sheet);
+        return Words(text).Count == 0 ? null : old.Fits(text) ? sheet : old.Follow(text).Body;
     }
 
     /// Songs that used the lyrics keep their words.
@@ -95,7 +106,16 @@ public static partial class LyricBook
         var name = song.AutoNamed ? TitleFrom(song.Lyrics) : song.Title;
         var l = Add(root, SongNamer.Unique(name, Load(root).Select(x => x.Title)), song.Lyrics);
         song.LyricsId = l.Id;
+        KeepSheet(root, song, l);
         return l;
+    }
+
+    /// Keeps a song's booth sheet with its saved lyrics too, when both have the same words.
+    public static void KeepSheet(string root, Song song, SavedLyrics lyrics)
+    {
+        if (song.BoothSheet is null || song.LyricsId != lyrics.Id || !Same(song.Lyrics, lyrics.Text)) return;
+        lyrics.BoothSheet = song.BoothSheet;
+        Save(root, lyrics, lyrics.Title, lyrics.Text);
     }
 
     /// Songs whose words aren't linked to saved lyrics yet.
@@ -118,8 +138,9 @@ public static partial class LyricBook
     public static void UseIn(Song song, SavedLyrics lyrics)
     {
         song.LyricsId = lyrics.Id;
-        if (Same(song.Lyrics, lyrics.Text)) return;
+        if (Same(song.Lyrics, lyrics.Text)) { song.BoothSheet ??= lyrics.BoothSheet; return; }
         song.Lyrics = lyrics.Text;
+        song.BoothSheet = lyrics.BoothSheet;
         if (song.Arrangement.Sections.All(s => s.Cues is not { Lines.Count: > 0 })) return;
         var parts = LyricText.Parts(lyrics.Text);
         var seen = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

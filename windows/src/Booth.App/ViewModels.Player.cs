@@ -200,7 +200,7 @@ public sealed partial class MainViewModel
             return $"This song: {TokenUse.Short(t)} tokens{(cost.Length > 0 ? $" · {cost}" : "")}";
         }
     }
-    public string BudgetTip => "One-tap changes, sliders, sounds, playback and mastering never use AI. Only Ask Booth and Help me write do.";
+    public string BudgetTip => "One-tap changes, sliders, sounds, playback and mastering never use AI. Only Ask Booth, Help me write and making a booth sheet do.";
 
     void RaiseTokens()
     {

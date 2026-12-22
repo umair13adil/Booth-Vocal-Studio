@@ -387,11 +387,11 @@ public sealed partial class MainViewModel : ObservableObject
     public bool HasSongs => Songs.Count > 0;
     public bool HasTakes => Song?.Takes.Count > 0;
     public bool BandMode => StartMode == "band";
-    public string StartLabel => StartMode switch { "jam" => "Start jamming", "file" or "ideas" => "Bring in my vocal", "overSong" => "Choose the song", "sheet" => "Build the band", _ => "Start singing" };
+    public string StartLabel => StartMode switch { "jam" => "Start jamming", "file" or "ideas" => "Bring in my vocal", "overSong" => "Choose the song", "sheet" => HasVocalSheet ? "Set up the booth" : "Build the band", _ => "Start singing" };
     public string StringsLabel => NewStrings ? "Strings ✓" : "+ Strings";
     public string BpmText => $"{NewBpm} BPM";
     public string KeyText => $"Key: {NewKey.LongName}";
-    public bool CanStart => !IsBusy && (EngineReady || StartMode == "jam") && (StartMode != "sheet" || sheetPlan is not null);
+    public bool CanStart => !IsBusy && (EngineReady || StartMode == "jam") && (StartMode != "sheet" || sheetPlan is not null || HasVocalSheet);
     public string EngineName => Producer.Engine.DisplayName;
     public string OpenInDawLabel => $"Open in {EngineName}";
     public IBrush EngineDot => new SolidColorBrush(EngineReady ? BoothColors.Mint : EngineOffline ? BoothColors.Haze : BoothColors.Coral);
@@ -504,19 +504,20 @@ public sealed partial class MainViewModel : ObservableObject
     }
     partial void OnBusyChanged(string? value)
     {
-        foreach (var n in new[] { nameof(IsBusy), nameof(BusyNote), nameof(HasBusyNote), nameof(ShowToast), nameof(CanStart), nameof(CanUndo), nameof(CanKeep), nameof(CanUsePlayer) })
+        foreach (var n in new[] { nameof(IsBusy), nameof(BusyNote), nameof(HasBusyNote), nameof(ShowToast), nameof(CanStart), nameof(CanUndo), nameof(CanKeep), nameof(CanUsePlayer), nameof(CanMakeSheet), nameof(CanEnterBooth) })
             OnPropertyChanged(n);
         Jam.EngineChanged();
     }
     partial void OnErrorChanged(string? value) { OnPropertyChanged(nameof(HasError)); OnPropertyChanged(nameof(ShowToast)); }
     partial void OnEngineReadyChanged(bool value) { OnPropertyChanged(nameof(EngineDot)); OnPropertyChanged(nameof(CanStart)); Jam.EngineChanged(); }
     partial void OnEngineOfflineChanged(bool value) => OnPropertyChanged(nameof(EngineDot));
-    partial void OnRollingChanged(bool value) { if (!value) StopFlLive(); RaisePlayer(); OnPropertyChanged(nameof(PlayBandLabel)); OnPropertyChanged(nameof(RecordEyebrow)); OnPropertyChanged(nameof(RecordHint)); OnPropertyChanged(nameof(GuideRecordHint)); }
+    partial void OnRollingChanged(bool value) { if (!value) StopFlLive(); RaisePlayer(); OnPropertyChanged(nameof(PlayBandLabel)); OnPropertyChanged(nameof(RecordEyebrow)); OnPropertyChanged(nameof(RecordHint)); OnPropertyChanged(nameof(GuideRecordHint)); BoothMoved(); }
     partial void OnRecordingChanged(bool value)
     {
         foreach (var n in new[] { nameof(RecordEyebrow), nameof(RecordHint), nameof(GuideRecordHint), nameof(GuideRecordState), nameof(HasLiveTake), nameof(NoTakes), nameof(LiveTake) })
             OnPropertyChanged(n);
         RaisePlayer();
+        BoothMoved();
     }
     partial void OnPositionSecondsChanged(double value)
     {
@@ -739,6 +740,7 @@ public sealed partial class MainViewModel : ObservableObject
         var title = TitleForNew;
         if (StartMode == "sheet")
         {
+            if (sheetPlan is null) { await StartFromVocalSheet(); return; }
             await StartFromSheet();
             return;
         }
@@ -902,7 +904,7 @@ public sealed partial class MainViewModel : ObservableObject
             }, cancel: "Keep it");
     }
 
-    [RelayCommand] void GoHome() { Renaming = false; LyricsOpen = false; StopAll(); FlushLyrics(); Sheet = Sheet.None; Screen = Screen.Start; RefreshSongs(); }
+    [RelayCommand] void GoHome() { Renaming = false; LyricsOpen = false; BoothOpen = false; StopAll(); FlushLyrics(); Sheet = Sheet.None; Screen = Screen.Start; RefreshSongs(); }
 
     void StopAll()
     {
@@ -933,6 +935,7 @@ public sealed partial class MainViewModel : ObservableObject
             {
                 var take = Producer.AddTake(s, f);
                 take.InKey = Pitch.Score;
+                take.Seconds = recordClock.Elapsed.TotalSeconds;
                 if (!string.IsNullOrWhiteSpace(s.Lyrics)) take.Lyrics = s.Lyrics;
                 Library.Save(s);
                 LastSummary = $"Take {s.Takes.Count} saved. Record another, or build your band.";

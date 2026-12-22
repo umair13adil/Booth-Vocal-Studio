@@ -290,7 +290,7 @@ public sealed partial class MainViewModel
     }
 
     /// Runs one writing job with the AI from Settings: budget first for a cloud model, no tokens for one on this PC.
-    async Task WithWriter(Song s, string what, (long Low, long High) estimate, Func<JsonCall, bool, CancellationToken, Task<(TokenUse Use, int Calls)>> job)
+    async Task WithWriter(Song s, string what, (long Low, long High) estimate, Func<JsonCall, bool, CancellationToken, Task<(TokenUse Use, int Calls)>> job, int room = 1500, double temperature = 0.8)
     {
         LyricNote = null;
         if (Settings.Local)
@@ -299,7 +299,7 @@ public sealed partial class MainViewModel
             {
                 var m = await FindLocalModelAsync(ct);
                 var (endpoint, model) = await LocalRuntime.EnsureAsync(m, null, ct);
-                await job(JsonAsk.Local(endpoint, model, Settings.AskEffort == "high"), true, ct);
+                await job(JsonAsk.Local(endpoint, model, Settings.AskEffort == "high", room, temperature), true, ct);
             });
             RaiseLyrics();
             return;

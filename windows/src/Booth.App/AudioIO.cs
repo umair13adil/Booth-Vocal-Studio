@@ -9,6 +9,7 @@ public sealed class AudioIO : IDisposable
 {
     WaveOutEvent? output;
     AudioFileReader? reader;
+    HeardClock? heard;
     WaveInEvent? input;
     WaveFileWriter? writer;
     readonly object gate = new();
@@ -43,6 +44,16 @@ public sealed class AudioIO : IDisposable
     }
 
     public TimeSpan Position => reader?.CurrentTime ?? TimeSpan.Zero;
+    /// Where the sound that is heard now is in the file, in seconds. Position is where Booth reads, a little ahead of it.
+    public double Heard
+    {
+        get
+        {
+            if (output is not { } o || heard is not { } h) return Position.TotalSeconds;
+            try { return h.At(o.GetPosition() / o.OutputWaveFormat.BlockAlign); }
+            catch (NAudio.MmException) { return Position.TotalSeconds; }
+        }
+    }
     public TimeSpan Length => reader?.TotalTime ?? TimeSpan.Zero;
 
     public static string MicName
@@ -62,7 +73,8 @@ public sealed class AudioIO : IDisposable
         if (from is { } f && f < reader.TotalTime) reader.CurrentTime = f;
         reader.Volume = volume;
         var mine = output = new WaveOutEvent { DesiredLatency = 120 };
-        output.Init(reader);
+        heard = new HeardClock(reader.WaveFormat.SampleRate);
+        output.Init(new HeardSource(reader, heard));
         // Only the end of what's playing now counts: a file stopped to play another one reports late, after the new one started.
         output.PlaybackStopped += (_, _) => { if (ReferenceEquals(output, mine)) Stopped?.Invoke(); };
         output.Play();
@@ -77,6 +89,7 @@ public sealed class AudioIO : IDisposable
         old?.Dispose();
         reader?.Dispose();
         reader = null;
+        heard = null;
         PlayingFile = null;
     }
 
@@ -155,5 +168,18 @@ public sealed class AudioIO : IDisposable
     {
         StopListening();
         StopPlayback();
+    }
+}
+
+/// Passes the file's sound on and notes which part of it went out.
+sealed class HeardSource(AudioFileReader file, HeardClock heard) : ISampleProvider
+{
+    public WaveFormat WaveFormat => file.WaveFormat;
+    public int Read(float[] buffer, int offset, int count)
+    {
+        var at = file.CurrentTime.TotalSeconds;
+        var n = file.Read(buffer, offset, count);
+        if (n > 0) heard.Wrote(at, n / WaveFormat.Channels);
+        return n;
     }
 }

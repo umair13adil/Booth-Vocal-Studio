@@ -134,6 +134,16 @@
       </Border>
     </Border>
 
+    <!-- Booth sheet: the lyrics marked up for singing, and the take log -->
+    <Border Background="#B3000000" IsVisible="{Binding BoothOpen}">
+      <Border Background="{StaticResource Panel}" CornerRadius="22" BorderBrush="{StaticResource Line}" BorderThickness="1"
+              MaxWidth="1180" Margin="40,24" HorizontalAlignment="Stretch" BoxShadow="0 20 60 0 #80000000">
+        <v:BoothSheetView/>
+      </Border>
+    </Border>
+    <!-- The booth screen: dark, large, nothing but the words -->
+    <v:BoothScreenView IsVisible="{Binding InBooth}"/>
+
     <!-- Sheets (Sound picker, Vocal sound, Settings) -->
     <Border Background="#B3000000" IsVisible="{Binding HasSheet}">
       <Border Background="{StaticResource Panel}" CornerRadius="22" BorderBrush="{StaticResource Line}" BorderThickness="1"

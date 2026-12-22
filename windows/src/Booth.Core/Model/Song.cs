@@ -73,6 +73,10 @@ public sealed class Take
     public string? RegionId { get; set; }
     /// The words on screen when it was recorded, so a take keeps them when the song gets other lyrics.
     public string? Lyrics { get; set; }
+    /// How long it was recorded for, in seconds (null for a file the singer brought in).
+    public double? Seconds { get; set; }
+    /// The singer's marks on its lines, by the line's place in the song.
+    public Dictionary<int, LineMark>? Marks { get; set; }
     /// The raw WAV Booth recorded (Booth records the vocal itself for engines that can't, like FL Studio).
     public string? File { get; set; }
     public int? InKey { get; set; }
@@ -112,6 +116,14 @@ public sealed class Song
     public string Lyrics { get; set; } = "";
     /// The saved lyrics (LyricBook) the words came from. The song's own copy only changes when the singer asks.
     public Guid? LyricsId { get; set; }
+    /// The vocal booth sheet: the words with breaths, holds and cues (BoothSheet's Markdown).
+    public string? BoothSheet { get; set; }
+    /// When each line starts, tapped by the singer.
+    public LineTaps? LineTaps { get; set; }
+    /// Doubles, harmonies and notes per part, beside the takes.
+    public List<LogRow>? Log { get; set; }
+    /// The singer's name on the booth sheet.
+    public string? Vocalist { get; set; }
     public DateTime Created { get; set; } = DateTime.Now;
     /// Absolute path of the song folder.
     public string Folder { get; set; } = "";
