@@ -67,7 +67,7 @@ public class SetupTests
     [Fact]
     public void NamesTheMicsTurnedOffInWindows()
     {
-        var note = Mics.OffNote([Array, "Stereo Mix (Realtek(R) Audio)", "Voicemeeter Out A1 (VB-Audio Voicemeeter VAIO)", "Internal AUX Jack (FxSound Audio Enhancer)"]);
+        var note = Mics.OffNote(["Microphone (Maono AI Microphone)", Array, "Stereo Mix (Realtek(R) Audio)", "Voicemeeter Out A1 (VB-Audio Voicemeeter VAIO)", "Internal AUX Jack (FxSound Audio Enhancer)"]);
         Assert.StartsWith($"Turned off in Windows: {Array}. To use it,", note);
         Assert.Null(Mics.OffNote(["Stereo Mix (Realtek(R) Audio)"]));
         Assert.Null(Mics.OffNote([]));
