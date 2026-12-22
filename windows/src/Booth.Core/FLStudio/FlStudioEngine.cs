@@ -85,10 +85,12 @@ public sealed class FlKit
 
     /// Where a genre's own template has an instrument of the right name that doesn't work for a song.
     /// EDM-House's "Bass 1" doesn't sound the notes written for it, and its "Pad" is silent (measured on FL Studio 2024).
+    /// The pad is Chillout's strings, the "Soft strings" the studio shows: HipHop-Trap's pad (Autogun) made a full song
+    /// take 84 seconds to render instead of under 42.
     public Dictionary<(Genre, LaneRole), string> GenreSounds { get; init; } = new()
     {
         [(Genre.House, LaneRole.Bass)] = "EDM-House/Sub 1",
-        [(Genre.House, LaneRole.Pad)] = "HipHop-Trap/Pad",
+        [(Genre.House, LaneRole.Pad)] = "Chillout/Strings",
     };
 
     /// Kits FL ships much hotter than the others, in dB. The Funk kit alone went 2 dB over full scale.
