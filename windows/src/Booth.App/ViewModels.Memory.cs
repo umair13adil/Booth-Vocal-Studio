@@ -29,6 +29,7 @@ public sealed partial class MainViewModel
     public ObservableCollection<MemoryRow> MemoryRows { get; } = [];
     bool hearingVoices;
     bool fillingMemory;
+    string? learnedMode;
 
     Taste Usual => Memory.TasteFor();
 
@@ -67,7 +68,7 @@ public sealed partial class MainViewModel
             if (t.Key is { } k) parts.Add(k.Value.LongName);
             if (t.Strings(NewGenre) is { Value: true }) parts.Add("strings");
             if (t.Drums(NewGenre) is { } d) parts.Add(d.Value.Name);
-            if (t.Vocal(NewGenre) is { } v) parts.Add(v.Value == SongFacts.Dry ? "vocal with no effects" : v.Value.Name == Taste.UsualVocal ? $"{Taste.Describe(v.Value).ToLowerInvariant()} vocal" : $"{v.Value.Name} vocal");
+            if (t.Vocal(NewGenre) is { } v) parts.Add(v.Value == SongFacts.Dry ? "vocal with no effects" : v.Value.Name == Taste.UsualVocal ? $"Vocal: {Taste.Describe(v.Value).ToLowerInvariant()}" : $"{v.Value.Name} vocal");
             if (t.Tuning is { Value.IsOff: false } u) parts.Add(u.Value.Summary);
             return string.Join(" · ", parts);
         }
@@ -85,7 +86,13 @@ public sealed partial class MainViewModel
         {
             // The example description would fight with what Booth knows. Anything the singer typed stays.
             if (NewVibe == ExampleVibe && (t.Genre is not null || t.Key is not null)) NewVibe = "";
-            if (t.Mode is { } m && StartModes.Any(x => x.Mode.Id == m.Value)) StartMode = m.Value;
+            if (t.Mode is { } m && StartModes.Any(x => x.Mode.Id == m.Value)) StartMode = learnedMode = m.Value;
+            else
+            {
+                // Only takes back a way of starting that came from memory, not one the singer picked.
+                if (learnedMode == StartMode) StartMode = "band";
+                learnedMode = null;
+            }
             var genre = t.Genre is { } g && GenreInfo.Starters.Contains(g.Value) ? g.Value : StartFresh ? Genre.Lofi : NewGenre;
             NewGenre = genre;
             NewKey = t.Key?.Value ?? (StartFresh ? new MusicalKey(9, true) : NewKey);

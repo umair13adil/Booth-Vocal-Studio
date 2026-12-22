@@ -102,6 +102,12 @@ leaves your machine, and Booth checks that on every call. Everything else in Boo
 Ask Booth is careful with cloud spending too: simple asks are handled locally for free, there's a monthly token
 budget, and Booth asks before anything expensive.
 
+## Booth remembers how you work
+
+On Windows, Booth learns your usual genre, tempo, key, mood, drums and vocal sound from your past songs. New songs start
+that way, and its recommendations lean towards what you keep. It's worked out on your computer without AI, and you can
+see it, switch it off or erase it ([details](windows/README.md#what-booth-remembers)).
+
 ## Where Booth runs, and where it's going
 
 | | macOS | Windows |
