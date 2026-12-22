@@ -13,7 +13,7 @@ public sealed partial class Producer
     readonly Dictionary<Guid, VocalAnalysis> analyses = [];
 
     /// Start screen → a quiet booth: just a vocal lane (and a backing lane when singing over a song). No click yet.
-    public Song StartGuided(string title, string vibe, Genre genre, GuideSource source)
+    public Song StartGuided(string title, string vibe, Genre genre, GuideSource source, bool fresh = false)
     {
         Directory.CreateDirectory(LibraryRoot);
         var mode = source switch { GuideSource.File => "file", GuideSource.OverSong => "overSong", _ => "raw" };
@@ -28,6 +28,8 @@ public sealed partial class Producer
             Title = songTitle,
             AutoNamed = auto,
             Vibe = vibe,
+            StartedAs = mode,
+            StartedFresh = fresh,
             Folder = Path.Combine(LibraryRoot, name),
             SessionName = name,
             Engine = Engine.Id,
@@ -114,7 +116,11 @@ public sealed partial class Producer
 
     // ---------- options per step ----------
 
-    public List<GuideOption> GuideOptions(Song song, GuideStep step)
+    public List<GuideOption> GuideOptions(Song song, GuideStep step) =>
+        song.Guide is null ? StockOptions(song, step) : Personal(song, step, StockOptions(song, step));
+
+    /// What Booth offers anyone, before it knows the singer.
+    List<GuideOption> StockOptions(Song song, GuideStep step)
     {
         var a = song.Guide?.Analysis;
         var arr = song.Arrangement;
@@ -188,7 +194,8 @@ public sealed partial class Producer
             {
                 var o = new List<GuideOption> { new("keys", "Just keys", "Piano chords under your voice. Nothing else.") };
                 // A song made from an idea can be in a genre the guide doesn't offer; keep it on the list.
-                foreach (var g in GenreInfo.Starters.Append(arr.Genre).Distinct())
+                var usual = TasteFor(song).Genre?.Value ?? arr.Genre;
+                foreach (var g in GenreInfo.Starters.Append(arr.Genre).Append(usual).Distinct())
                     o.Add(new($"g:{g}", $"{g.Title()} band",
                         $"{g.KeysSound()}, bass and a {g.DefaultKit().Name().ToLowerInvariant()} ({g.DefaultDrums().Title().ToLowerInvariant()}).", g == arr.Genre));
                 o.Add(new("full", "Full band + strings", "Your genre's band with a string pad on the choruses."));
@@ -296,8 +303,8 @@ public sealed partial class Producer
                 break;
             case GuideStep.Sound:
                 if (option == "dry") song.VocalEffects = false;
-                else { song.Vocal = VocalSound.Preset(option); song.VocalEffects = true; }
-                Log.Step("vocal_chain", option == "dry" ? "Vocal effects off (dry)" : option);
+                else { song.Vocal = UsualSound(option) ?? VocalSound.Preset(option); song.VocalEffects = true; }
+                Log.Step("vocal_chain", option == "dry" ? "Vocal effects off (dry)" : song.Vocal.Name);
                 break;
             case GuideStep.Tempo:
                 AlignTake(song, BpmOf(option));

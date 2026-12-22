@@ -9,6 +9,7 @@ using Booth.Core.Ardour;
 using Booth.Core.Audio;
 using Booth.Core.Engine;
 using Booth.Core.FLStudio;
+using Booth.Core.Memory;
 using Booth.Core.Model;
 using Booth.Core.Music;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -17,7 +18,7 @@ using CommunityToolkit.Mvvm.Input;
 namespace Booth.App;
 
 public enum Screen { Start, Record, Studio, Guide, SoundCheck, Jam, Ideas }
-public enum Sheet { None, Sound, Vocal, Settings, Confirm, Lyrics }
+public enum Sheet { None, Sound, Vocal, Settings, Confirm, Lyrics, Memory }
 
 public static class BoothColors
 {
@@ -64,10 +65,12 @@ public sealed partial class StartModeItem(StartMode mode) : ObservableObject
     [ObservableProperty] bool isSelected;
 }
 
-public sealed partial class SongItem(Song song, Action<SongItem>? rename = null, Action<SongItem>? delete = null) : ObservableObject
+public sealed partial class SongItem(Song song, Action<SongItem>? rename = null, Action<SongItem>? delete = null, Action<SongItem>? learn = null, bool learns = true) : ObservableObject
 {
     [RelayCommand] void Rename() => rename?.Invoke(this);
     [RelayCommand] void Delete() => delete?.Invoke(this);
+    [RelayCommand] void ToggleLearning() => learn?.Invoke(this);
+    public string LearnLabel => learns ? "Don't learn from this song" : "Learn from this song";
     public Song Song { get; } = song;
     public string Title => Song.Title;
     public string Subtitle => Song.Subtitle;
@@ -182,6 +185,7 @@ public sealed partial class GuideOptionItem(GuideOption o, bool inSong) : Observ
     public string Title => Option.Title;
     public string Detail => Option.Detail;
     public bool Pick => Option.Pick;
+    public string PickLabel => Option.Usual ? "Your usual" : "Booth's pick";
     public bool InSong { get; } = inSong;
     [ObservableProperty] bool isChosen;
     [ObservableProperty] bool isPreviewing;
@@ -274,7 +278,8 @@ public sealed partial class MainViewModel : ObservableObject
     // start form
     /// Empty means Booth names the song (from the vibe, the vocal file, the key...).
     [ObservableProperty] string newTitle = "";
-    [ObservableProperty] string newVibe = "Mellow lo-fi for a rainy night. Soft piano, lazy drums. Keep my voice close and intimate.";
+    const string ExampleVibe = "Mellow lo-fi for a rainy night. Soft piano, lazy drums. Keep my voice close and intimate.";
+    [ObservableProperty] string newVibe = ExampleVibe;
     [ObservableProperty] Genre newGenre = Genre.Lofi;
     [ObservableProperty] MusicalKey newKey = new(9, true);
     [ObservableProperty] int newBpm = Genre.Lofi.DefaultBpm();
@@ -339,6 +344,7 @@ public sealed partial class MainViewModel : ObservableObject
         InitIdeas();
         ConfigureEngine();
         RefreshSongs();
+        FillStart();
         Audio.Stopped += () => Dispatcher.UIThread.Post(() => { if (PlayingInFl) return; Rolling = false; Previewing = null; foreach (var c in Compare) c.Playing = false; });
         clock = new DispatcherTimer(TimeSpan.FromMilliseconds(60), DispatcherPriority.Background, (_, _) => Tick());
         clock.Start();
@@ -495,7 +501,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
     partial void OnSheetChanged(Sheet value)
     {
-        foreach (var n in new[] { nameof(HasSheet), nameof(IsSoundSheet), nameof(IsVocalSheet), nameof(IsLyricsSheet), nameof(IsSettingsSheet), nameof(IsConfirmSheet) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(HasSheet), nameof(IsMemorySheet), nameof(IsSoundSheet), nameof(IsVocalSheet), nameof(IsLyricsSheet), nameof(IsSettingsSheet), nameof(IsConfirmSheet) }) OnPropertyChanged(n);
     }
     partial void OnSongChanged(Song? value)
     {
@@ -505,10 +511,13 @@ public sealed partial class MainViewModel : ObservableObject
         RefreshSong();
         RaiseTokens();
         UpdateAskHint();
+        // The mastering style this singer keeps, unless the song has its own.
+        var master = value?.MasterStyle ?? (value is null ? null : Memory.TasteFor(value).Master?.Value) ?? "gentle";
+        if (MasterStyles.Any(m => m.Value == master)) foreach (var m in MasterStyles) m.IsSelected = m.Value == master;
     }
     partial void OnBusyChanged(string? value)
     {
-        foreach (var n in new[] { nameof(IsBusy), nameof(BusyNote), nameof(HasBusyNote), nameof(ShowToast), nameof(CanStart), nameof(CanUndo), nameof(CanKeep), nameof(CanUsePlayer), nameof(CanMakeSheet), nameof(CanEnterBooth) })
+        foreach (var n in new[] { nameof(IsBusy), nameof(BusyNote), nameof(HasBusyNote), nameof(ShowToast), nameof(CanStart), nameof(CanUndo), nameof(CanKeep), nameof(CanDoUsual), nameof(CanUsePlayer), nameof(CanMakeSheet), nameof(CanEnterBooth) })
             OnPropertyChanged(n);
         Jam.EngineChanged();
     }
@@ -541,8 +550,8 @@ public sealed partial class MainViewModel : ObservableObject
     }
     partial void OnNewGenreChanged(Genre value)
     {
-        NewBpm = value.DefaultBpm();
         foreach (var c in GenreChips) c.IsSelected = c.Value == value;
+        FillGenre();
     }
     partial void OnNewBpmChanged(int value) => OnPropertyChanged(nameof(BpmText));
     partial void OnNewKeyChanged(MusicalKey value) => OnPropertyChanged(nameof(KeyText));
@@ -566,7 +575,7 @@ public sealed partial class MainViewModel : ObservableObject
         IStudioEngine engine = Settings.Engine == "ardour"
             ? new ArdourEngine(new McpClient(new Uri($"http://127.0.0.1:{Settings.ArdourPort}/mcp")))
             : new FlStudioEngine(FlInstall, FlKit.LoadOrDefault(Settings.KitFile));
-        Producer = new Producer(engine, Settings.LibraryRoot) { RenderPreviews = Settings.RenderPreviews };
+        Producer = new Producer(engine, Settings.LibraryRoot) { RenderPreviews = Settings.RenderPreviews, Memory = Memory };
         Producer.Log.Added += s => Dispatcher.UIThread.Post(() =>
         {
             Steps.Insert(0, s);
@@ -597,9 +606,10 @@ public sealed partial class MainViewModel : ObservableObject
     void RefreshSongs()
     {
         Songs.Clear();
-        foreach (var s in Producer.LoadSongs()) Songs.Add(new SongItem(s, BeginRenameItem, AskDeleteSong) { IsSelected = s.Id == Song?.Id });
+        foreach (var s in Producer.LoadSongs()) Songs.Add(new SongItem(s, BeginRenameItem, AskDeleteSong, ToggleLearning, !Memory.Ignored.Contains(s.Id)) { IsSelected = s.Id == Song?.Id });
         OnPropertyChanged(nameof(HasSongs));
         RefreshBook();
+        LearnFromSongs();
     }
 
     /// The song changed and no version has it yet. Only a new version (or going back to one) clears this, in Run.
@@ -673,6 +683,7 @@ public sealed partial class MainViewModel : ObservableObject
                      nameof(GuideDone), nameof(HasGuide), nameof(GuideRedoing),
                  })
             OnPropertyChanged(n);
+        RefreshUsualSteps();
     }
 
     string? GuideDetail(Song s, GuideStep st)
@@ -734,7 +745,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand] void BpmDown() => NewBpm = Math.Max(50, NewBpm - 1);
     [RelayCommand] void BpmUp() => NewBpm = Math.Min(180, NewBpm + 1);
     [RelayCommand] void ToggleStrings() => NewStrings = !NewStrings;
-    [RelayCommand] void NewSong() { FlushLyrics(); NewTitle = ""; NewVibe = ""; NewLyrics = null; Song = null; GoHome(); ShowSongs(); }
+    [RelayCommand] void NewSong() { FlushLyrics(); NewTitle = ""; NewVibe = ""; NewLyrics = null; Song = null; GoHome(); ShowSongs(); StartFresh = false; FillStart(); }
 
     [RelayCommand]
     async Task Start()
@@ -766,7 +777,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             var vibe = NewStrings && !NewVibe.Contains("string", StringComparison.OrdinalIgnoreCase) ? NewVibe + " Add strings." : NewVibe;
             Song? made = null;
-            await Run("Setting up the studio", async ct => made = await Producer.StartSongAsync(title, vibe, NewGenre, NewKey, NewBpm, ct));
+            await Run("Setting up the studio", async ct => made = await Producer.StartSongAsync(title, vibe, NewGenre, NewKey, NewBpm, ct, fresh: StartFresh));
             RefreshSongs();
             if (made is null) return;
             Steps.Clear();
@@ -781,7 +792,7 @@ public sealed partial class MainViewModel : ObservableObject
             var source = StartMode switch { "file" => GuideSource.File, "overSong" => GuideSource.OverSong, _ => GuideSource.Raw };
             Steps.Clear();
             Transcript.Clear();
-            var guided = Producer.StartGuided(title, NewVibe, NewGenre, source);
+            var guided = Producer.StartGuided(title, NewVibe, NewGenre, source, StartFresh);
             PutNewLyrics(guided, words);
             Song = guided;
             RefreshSongs();
@@ -897,6 +908,7 @@ public sealed partial class MainViewModel : ObservableObject
                     var open = Song?.Id == s.Id;
                     if (open) StopAll();
                     Library.Delete(s, Producer.LibraryRoot);
+                    Memory.Drop(s.Id);
                     if (open) { Song = null; Screen = Screen.Start; }
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
@@ -908,7 +920,13 @@ public sealed partial class MainViewModel : ObservableObject
             }, cancel: "Keep it");
     }
 
-    [RelayCommand] void GoHome() { Renaming = false; LyricsOpen = false; BoothOpen = false; StopAll(); FlushLyrics(); Sheet = Sheet.None; Screen = Screen.Start; RefreshSongs(); }
+    [RelayCommand] void GoHome()
+    {
+        // A fresh start is for one song.
+        var wasFresh = StartFresh && Screen != Screen.Start;
+        Renaming = false; LyricsOpen = false; BoothOpen = false; StopAll(); FlushLyrics(); Sheet = Sheet.None; Screen = Screen.Start; RefreshSongs();
+        if (wasFresh) { StartFresh = false; FillStart(); }
+    }
 
     void StopAll()
     {
@@ -1401,6 +1419,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     VocalSound fxSound = VocalSound.Presets[0];
     VocalSound? fxUndo;
+    VocalSound? usualVocal;
     [ObservableProperty] FxCard? openFx;
     public string FxSoundName => fxSound.Name;
     public bool FxCustom => fxSound.Name.StartsWith("Custom");
@@ -1469,6 +1488,10 @@ public sealed partial class MainViewModel : ObservableObject
         fxSound = s.Vocal;
         fxUndo = s.Vocal;
         OpenTuning(s);
+        // The singer's own sound sits next to the presets, when it isn't one of them.
+        if (VocalPresets.FirstOrDefault(p => p.Value == Taste.UsualVocal) is { } old) VocalPresets.Remove(old);
+        usualVocal = Memory.TasteFor(s).Vocal(s.Arrangement.Genre)?.Value is { Name: Taste.UsualVocal } mine ? mine : null;
+        if (usualVocal is not null) VocalPresets.Insert(0, new TextChoice(Taste.UsualVocal, Taste.UsualVocal));
         foreach (var p in VocalPresets) p.IsSelected = p.Value == fxSound.Name;
         ShowFx(FxChain[3]);
         RefreshFx();
@@ -1478,7 +1501,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     void PickPreset(TextChoice p)
     {
-        fxSound = VocalSound.Preset(p.Value);
+        fxSound = p.Value == Taste.UsualVocal && usualVocal is { } mine ? mine : VocalSound.Preset(p.Value);
         foreach (var x in VocalPresets) x.IsSelected = x == p;
         RefreshFx();
     }

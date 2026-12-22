@@ -83,7 +83,7 @@ public sealed partial class MainViewModel
     {
         if (sheetPlan is not { } plan || ChosenTempo is not { } tempo) return;
         Song? made = null;
-        await Run("Booth is building your band from the sheet", async ct => made = await Producer.StartFromSheetAsync(plan, tempo, NewTitle, SheetText, ct));
+        await Run("Booth is building your band from the sheet", async ct => made = await Producer.StartFromSheetAsync(plan, tempo, NewTitle, SheetText, ct, StartFresh));
         RefreshSongs();
         if (made is null) return;
         Steps.Clear();

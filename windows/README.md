@@ -314,6 +314,27 @@ A vocal sheet pasted under "From a song sheet" starts a song with the same parts
 
 (Sample lyrics, marked by Booth's own rules.)
 
+## What Booth remembers
+
+Booth learns how you work from the songs you've already made, so a new one starts closer to where you usually end up.
+It counts what your songs have in common; no AI is involved. A habit needs at least two songs that agree, and newer
+and finished songs count more.
+
+* **New song:** genre, tempo, key, strings, drums, vocal sound, tuning and way of starting are filled in. Change any of
+  them, or press **Start fresh this time**.
+* **Recommendations:** the guided steps suggest what you kept before, marked **Your usual**, and **Do N steps my usual
+  way** does them in one go and stops before mastering. *Three ideas for my vocal* fills in your usual mood, ambience
+  and style, and ranks the closest idea by your habits as well as your voice. The third idea ignores them, so it can
+  still surprise you. *Fit to my voice* can start from the notes heard in your past takes.
+* **What Booth remembers** (from the start screen) lists every habit and the songs it came from, with a switch for each.
+  To leave out one song, right-click it in your list. **Forget everything** starts over.
+
+**Where it's kept:** the habits are worked out from your songs folder each time. `%APPDATA%\Booth\memory.json` holds only
+your switches, the songs to leave out, and measurements of your voice (range, tone, how steady). No audio, no lyrics.
+
+**Ask Booth:** a local model gets a short line about your habits. A cloud AI gets none of it unless you tick the box on
+that page, and even then only the music habits, never how your voice sounds.
+
 ## Screens
 
 <table>
@@ -335,6 +356,7 @@ A vocal sheet pasted under "From a song sheet" starts a song with the same parts
   </tr>
   <tr>
     <td><img src="../docs/screenshots/windows-ideas.png" alt="Three ideas"><br><b>Three ideas for my vocal.</b> What Booth heard, what you want, and three productions to compare.</td>
+    <td><img src="../docs/screenshots/windows-memory.png" alt="What Booth remembers"><br><b>What Booth remembers.</b> Every habit, where it came from, and its switch.</td>
   </tr>
 </table>
 

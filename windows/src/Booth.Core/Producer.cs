@@ -1,5 +1,6 @@
 using Booth.Core.Audio;
 using Booth.Core.Engine;
+using Booth.Core.Memory;
 using Booth.Core.Model;
 using Booth.Core.Music;
 
@@ -57,25 +58,28 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
     }
 
     /// Start screen → a new song with keys and a click to sing to, synced to the engine and rendered as a guide.
-    public async Task<Song> StartSongAsync(string title, string vibe, Genre genre, MusicalKey key, int bpm, CancellationToken ct = default, List<Section>? form = null)
+    public async Task<Song> StartSongAsync(string title, string vibe, Genre genre, MusicalKey key, int bpm, CancellationToken ct = default, List<Section>? form = null, bool fresh = false)
     {
         Directory.CreateDirectory(LibraryRoot);
         var (songTitle, auto) = NameFor(title, () => SongNamer.Provisional("band", vibe, genre, key));
         var name = Library.Slug(songTitle, LibraryRoot);
         var v = vibe.ToLowerInvariant();
-        var arrangement = Arrangement.For(genre, key, bpm) with { ChorusLift = v.Contains("lift"), Strings = v.Contains("string") };
+        var arrangement = WithUsualDrums(Arrangement.For(genre, key, bpm), fresh ? Taste.None : TasteFor()) with { ChorusLift = v.Contains("lift"), Strings = v.Contains("string") };
         if (form is not null) arrangement = arrangement with { Sections = form };
         var song = new Song
         {
             Title = songTitle,
             AutoNamed = auto,
             Vibe = vibe,
+            StartedAs = "band",
+            StartedFresh = fresh,
             Folder = Path.Combine(LibraryRoot, name),
             SessionName = name,
             Engine = Engine.Id,
             Arrangement = arrangement,
-            Vocal = VocalSound.Preset(genre == Genre.Lofi ? "Lo-fi intimate" : "Clean"),
+            Vocal = SongFacts.StockVocal(genre),
         };
+        StartVocal(song);
         song.Lanes.Add(new Lane { Role = LaneRole.Vocal, Sound = "Mic take" });
         song.Lanes.Add(new Lane { Role = LaneRole.Click, Sound = "Click", LevelDb = -8 });
         song.Lanes.Add(new Lane { Role = LaneRole.Keys, Sound = genre.KeysSound(), LevelDb = -6 });
@@ -88,7 +92,7 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
 
     /// Start screen, song sheet → a song with the whole band already playing the sheet. The guide the singer
     /// hears while recording is the full band (plus the click).
-    public async Task<Song> StartFromSheetAsync(SheetPlan plan, TempoOption tempo, string title, string sheetText, CancellationToken ct = default)
+    public async Task<Song> StartFromSheetAsync(SheetPlan plan, TempoOption tempo, string title, string sheetText, CancellationToken ct = default, bool fresh = false)
     {
         Directory.CreateDirectory(LibraryRoot);
         var (songTitle, auto) = NameFor(title, () => plan.SuggestedTitle);
@@ -100,13 +104,16 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
             AutoNamed = auto,
             Vibe = "From a song sheet" + (tempo.Label.Length > 0 ? $" · {tempo.Label}" : ""),
             Lyrics = plan.LyricsText,
+            StartedAs = "sheet",
+            StartedFresh = fresh,
             Sheet = sheetText,
             Folder = Path.Combine(LibraryRoot, name),
             SessionName = name,
             Engine = Engine.Id,
             Arrangement = a,
-            Vocal = VocalSound.Preset(tempo.Genre == Genre.Lofi ? "Lo-fi intimate" : "Clean"),
+            Vocal = SongFacts.StockVocal(tempo.Genre),
         };
+        StartVocal(song);
         song.Lanes.Add(new Lane { Role = LaneRole.Vocal, Sound = "Mic take" });
         song.Lanes.Add(new Lane { Role = LaneRole.Click, Sound = "Click", LevelDb = -14 });
         song.Lanes.Add(new Lane { Role = LaneRole.Keys, Sound = plan.KeysSound, LevelDb = -6 });

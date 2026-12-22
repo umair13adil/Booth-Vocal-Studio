@@ -15,7 +15,7 @@ public enum GuideStep { Capture, Cleanup, Sound, Tempo, Chords, Band, Mix, Maste
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum GuideMark { Todo, Accepted, Skipped }
 
-public sealed record GuideOption(string Id, string Title, string Detail, bool Pick = false);
+public sealed record GuideOption(string Id, string Title, string Detail, bool Pick = false, bool Usual = false);
 
 public static class GuideStepInfo
 {

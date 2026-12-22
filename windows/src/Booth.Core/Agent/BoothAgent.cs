@@ -167,15 +167,20 @@ public sealed class BoothAgent
     public const int MaxCalls = 8;
 
     /// The first message: the singer's ask plus the song as Booth sees it, so the model needn't spend a call reading it.
-    public static string FirstMessage(Song song, string prompt) =>
-        $"{prompt}\n\n<song_state>\n{StateJson(song, indented: false)}\n</song_state>";
+    public static string FirstMessage(Song song, string prompt, string? habits = null) =>
+        $"{prompt}{Habits(habits)}\n\n<song_state>\n{StateJson(song, indented: false)}\n</song_state>";
+
+    /// What the singer usually likes, to choose between equally good ways of doing what they asked.
+    static string Habits(string? habits) => habits is null ? ""
+        : $"\n\n<singer_habits note=\"from their past songs; use only to choose between options that both do what was asked, the ask always wins\">\n{habits}\n</singer_habits>";
 
     /// Rough token range for an ask, before sending it (see AskGuard.Estimate).
     public static (long Low, long High) Estimate(Producer producer, Song song, string prompt)
     {
         var tools = Tools(producer, song, (_, _) => { });
         var toolChars = tools.Sum(t => t.Name.Length + t.Description.Length + t.Schema.GetRawText().Length);
-        return AskGuard.Estimate(SystemPrompt(producer.Engine.DisplayName).Length, toolChars, StateJson(song, indented: false).Length, prompt.Length, 4);
+        return AskGuard.Estimate(SystemPrompt(producer.Engine.DisplayName).Length, toolChars, StateJson(song, indented: false).Length,
+            prompt.Length + Habits(producer.HabitsFor(song, cloud: true)).Length, 4);
     }
 
     /// Runs the agent loop with the chosen provider and returns Booth's reply and the tokens it used.
@@ -191,7 +196,7 @@ public sealed class BoothAgent
         }
         var tools = Tools(producer, song, Step);
         var system = SystemPrompt(producer.Engine.DisplayName);
-        var first = FirstMessage(song, prompt);
+        var first = FirstMessage(song, prompt, producer.HabitsFor(song, cloud: true));
         var (reply, use, calls) = settings.Provider.Kind == ProviderKind.Anthropic
             ? await AskClaudeAsync(settings, system, first, tools, effort, ct)
             : await OpenAiCompatible.AskAsync(settings, system, first, tools, MaxCalls, ct);
@@ -209,7 +214,7 @@ public sealed class BoothAgent
             onStep(tool, detail);
         }
         var tools = Tools(producer, song, Step);
-        var (reply, use, calls, _) = await LocalPlanner.AskAsync(endpoint, model, tools, StateJson(song, indented: false), prompt, think, ct);
+        var (reply, use, calls, _) = await LocalPlanner.AskAsync(endpoint, model, tools, StateJson(song, indented: false), prompt + Habits(producer.HabitsFor(song, cloud: false)), think, ct);
         return new AgentResult(reply, changes, use, calls);
     }
 

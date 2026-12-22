@@ -160,6 +160,7 @@
           <v:VocalSheet IsVisible="{Binding IsVocalSheet}"/>
           <v:LyricPickSheet IsVisible="{Binding IsLyricsSheet}"/>
           <v:SettingsSheet IsVisible="{Binding IsSettingsSheet}"/>
+          <v:MemorySheet IsVisible="{Binding IsMemorySheet}"/>
         </Panel>
       </Border>
     </Border>

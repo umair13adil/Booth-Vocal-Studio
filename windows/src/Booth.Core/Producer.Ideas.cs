@@ -11,10 +11,12 @@ namespace Booth.Core;
 public sealed partial class Producer
 {
     /// Start screen → a song waiting for a vocal, for the ideas screen.
-    public Song StartIdeas(string title)
+    public Song StartIdeas(string title, bool fresh = false)
     {
-        var song = StartGuided(title, "", Genre.Lofi, GuideSource.File);
-        song.Ideas = new IdeasState();
+        var song = StartGuided(title, "", Genre.Lofi, GuideSource.File, fresh);
+        song.StartedAs = "ideas";
+        var usual = TasteFor(song).UsualChoices();
+        song.Ideas = usual == new IdeaChoices { Locked = usual.Locked } ? new IdeasState() : new IdeasState { Choices = usual, Usual = usual };
         Library.Save(song);
         return song;
     }
@@ -51,7 +53,7 @@ public sealed partial class Producer
             {
                 state.FreeTime = traits.FreeTime;
                 song.VocalCleanup = "rumble";
-                SetIdeaTempo(song, a.Tempos.Count > 0 ? a.Tempos[0].Bpm : 80);
+                SetIdeaTempo(song, a.Tempos.Count > 0 ? TasteFor(song).SettleTempo(TempoChoices(song)) ?? a.Tempos[0].Bpm : 80);
             }
             Log.Step("listen", $"{traits.Phrases.Count} lines · {traits.NotesPerSecond:0.0} notes a second · {(state.PartsFound ? "found the chorus" : "no repeated chorus")}{(state.FreeTime ? " · free time" : "")}");
             Library.Save(song);
@@ -60,6 +62,8 @@ public sealed partial class Producer
 
     /// Tempos to choose from on the check screen, best first, with half or double time when it could be that.
     public List<GuideOption> IdeaTempos(Song song) => song.Ideas is { GridFixed: false } ? GuideOptions(song, GuideStep.Tempo) : [];
+
+    List<double> TempoChoices(Song song) => StockOptions(song, GuideStep.Tempo).Select(o => BpmOf(o.Id)).ToList();
 
     public static List<MusicalKey> IdeaKeys(Song song) =>
         song.Ideas is { GridFixed: false } && song.Guide?.Analysis is { } a ? a.Keys.Select(k => k.Key).ToList() : [song.Arrangement.Key];
@@ -157,7 +161,7 @@ public sealed partial class Producer
         var chords = Enum.GetValues<ChordFinder.Style>().ToDictionary(s => s, s => ChordFinder.Chords(profiles, arr.Key, s));
         var sung = Enumerable.Range(0, profiles.Count).Where(i => profiles[i].Sum() > 0).ToList();
         var fit = chords.ToDictionary(c => c.Key, c => sung.Count == 0 ? 0 : sung.Average(i => ChordFinder.Fit(profiles[i], c.Value[i], arr.Key)));
-        return new IdeaInput(state.Traits!, arr, chords, fit, sounds, state.FreeTime);
+        return new IdeaInput(state.Traits!, arr, chords, fit, sounds, state.FreeTime, TasteFor(song).ForIdeas(state.Usual));
     }
 
     /// What to render for each idea, mixed on copies of the song.
