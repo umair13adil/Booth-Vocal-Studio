@@ -86,7 +86,9 @@ public sealed partial class LaneRow(MainViewModel owner, Lane lane) : Observable
     public bool IsVocal => Lane.Role == LaneRole.Vocal;
     public bool CanPickSound => Lane.Role is LaneRole.Keys or LaneRole.Bass or LaneRole.Pad or LaneRole.Drums;
     public int TotalBars => owner.Song?.Arrangement.TotalBars ?? 40;
-    public string FxLabel => owner.Song is { VocalEffects: false } ? "Dry" : "FX 4";
+    public string FxLabel => owner.Song is { VocalEffects: false } ? "Dry" + (Extras > 0 ? $" + {Extras}" : "") : $"FX {4 + Extras}";
+    /// Tuning and harmonies count as one effect each.
+    int Extras => owner.Song is { Tuning: var t } ? (t.Tunes ? 1 : 0) + (t.Harmonizes ? 1 : 0) : 0;
 
     /// Bars where the lane plays, as (startBar, bars) spans.
     public IReadOnlyList<(int, int)> Spans
@@ -1416,6 +1418,7 @@ public sealed partial class MainViewModel : ObservableObject
         StopAll();
         fxSound = s.Vocal;
         fxUndo = s.Vocal;
+        OpenTuning(s);
         foreach (var p in VocalPresets) p.IsSelected = p.Value == fxSound.Name;
         ShowFx(FxChain[3]);
         RefreshFx();
@@ -1437,7 +1440,8 @@ public sealed partial class MainViewModel : ObservableObject
         if (Rolling) { StopAll(); return; }
         (string File, double Start)? r = null;
         var sound = fxSound;
-        await Run("Shaping your vocal", ct => Task.Run(() => r = Producer.PreviewVocal(s, sound), ct));
+        var tuning = CurrentTuning;
+        await Run("Shaping your vocal", ct => Task.Run(() => r = Producer.PreviewVocal(s, sound, tuning), ct));
         if (r is { } x) { playOffset = 0; Audio.Play(x.File, TimeSpan.FromSeconds(x.Start)); Rolling = true; }
     }
 
@@ -1447,11 +1451,16 @@ public sealed partial class MainViewModel : ObservableObject
         if (Song is not { } s) return;
         StopAll();
         Sheet = Sheet.None;
-        if (fxUndo == fxSound && s.VocalEffects) return;
-        Producer.SetVocal(s, fxSound);
-        var name = fxSound.Name;
-        await Run("Shaping your vocal", ct => Producer.CommitVersionAsync(s, $"vocal: {name.ToLowerInvariant()}", ct));
-        LastSummary = $"Your vocal now has the {name.ToLowerInvariant()} sound.";
+        var tuned = CurrentTuning != s.Tuning;
+        var shaped = fxUndo != fxSound || (!tuned && !s.VocalEffects);
+        if (!shaped && !tuned) return;
+        // Only tuning changed: a dry vocal stays dry.
+        if (shaped) Producer.SetVocal(s, fxSound);
+        Producer.SetTuning(s, CurrentTuning);
+        var name = fxSound.Name.ToLowerInvariant();
+        var label = shaped && tuned ? $"vocal: {name}, {s.Tuning.Summary}" : shaped ? $"vocal: {name}" : s.Tuning.Summary;
+        await Run("Shaping your vocal", ct => Producer.CommitVersionAsync(s, label, ct));
+        LastSummary = (shaped ? $"Your vocal now has the {name} sound" : "Your vocal is updated") + (tuned ? $": {s.Tuning.Summary}." : ".");
         Dirty = false;
     }
 

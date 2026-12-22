@@ -504,16 +504,16 @@ public sealed partial class Producer
         return output;
     }
 
-    /// The chosen take with a vocal sound on it (for the Vocal sound sheet), and where the singing starts.
-    public (string File, double VoiceStart) PreviewVocal(Song song, VocalSound sound)
+    /// The chosen take with a vocal sound on it (for the Vocal sound sheet), and where to start listening: the
+    /// first line, or the first line with harmonies. `tuning` is the song's own when not given.
+    public (string File, double Start) PreviewVocal(Song song, VocalSound sound, VocalTuning? tuning = null)
     {
         var take = song.CurrentTake?.File ?? throw new InvalidOperationException("Record a take first.");
-        var processed = VocalChain.Process(WavFile.Read(take), sound,
-            new VocalChain.Options(song.Arrangement.ExactBpm, 0, song.VocalCleanup == "rumble", song.VocalCleanup != "raw", Effects: true));
+        var (processed, firstHarmony) = ShapeVocal(song, take, sound, tuning ?? song.Tuning, Options(song, 0) with { Effects = true });
         var output = Path.Combine(BoothFolder(song), "Vocal", "preview.wav");
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         WavFile.Write(output, processed, 16);
-        var start = song.Guide?.Analysis?.VoiceStart ?? 0;
+        var start = firstHarmony ?? song.Guide?.Analysis?.VoiceStart ?? 0;
         return (output, Math.Max(0, start - 0.5));
     }
 

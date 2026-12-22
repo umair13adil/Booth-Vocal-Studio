@@ -21,6 +21,8 @@ public static class LocalPlanner
     static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(4) };
 
     static readonly string[] Changes = ["upbeat", "warmer", "stripped", "new_chords", "lift", "strings", "radio"];
+    static readonly string[] Harmonies = ["none", "double", "high", "low", "both"];
+    static readonly string[] Places = ["choruses", "whole"];
     static readonly string[] Lanes = ["vocal", "keys", "bass", "drums", "pad"];
     static readonly string[] Kits = ["dusty", "808", "tight", "brushed", "rock", "funk"];
     static readonly string[] Styles = ["lazy", "straight", "busy", "halftime", "afro", "swing", "funky", "fourfloor"];
@@ -43,10 +45,11 @@ public static class LocalPlanner
                         ["type"] = "object",
                         ["properties"] = new JsonObject
                         {
-                            ["do"] = Enum(["change", "level", "vocal", "drums"]),
+                            ["do"] = Enum(["change", "level", "tuning", "vocal", "drums"]),
                             ["change"] = Enum(Changes),
                             ["lane"] = Enum(Lanes),
                             ["db"] = Num(),
+                            ["tune"] = Num(), ["harmony"] = Enum(Harmonies), ["where"] = Enum(Places), ["harmony_level"] = Num(),
                             ["tone"] = Num(), ["smooth"] = Num(), ["echo"] = Num(), ["space"] = Num(),
                             ["kit"] = Enum(Kits), ["style"] = Enum(Styles),
                             ["swing"] = Num(), ["feel"] = Num(), ["fills"] = Num(),
@@ -66,6 +69,7 @@ public static class LocalPlanner
         Steps:
         - {"do":"change","change":X}: upbeat = busier drums and bass; warmer = darker, roomier vocal; stripped = toggle stripped-back verses; new_chords = next chord progression; lift = toggle the chorus lift; strings = toggle strings on choruses; radio = radio vocal sound.
         - {"do":"level","lane":L,"db":N}: set one lane's level in dB, -40 to +6. Lanes: vocal, keys, bass, drums, pad. "Louder" is about +3 from the current level, "a lot louder" +6, "quieter" -3.
+        - {"do":"tuning","tune":N,"harmony":H,"where":W,"harmony_level":N}: pitch correction (tune 0 as sung..1 hard tuned, 0.6 natural) and backing harmonies in the singer's own voice (none, double, high, low or both; in the choruses or the whole song; harmony_level 0..1). Leave out what you don't change.
         - {"do":"vocal","tone":T,"smooth":S,"echo":E,"space":P}: vocal sound, each 0..1. tone dark..bright, smooth dynamic..even, echo off..dreamy, space dry..cathedral. Leave out the ones you don't change.
         - {"do":"drums","kit":K,"style":S,"swing":N,"feel":N,"fills":N}: kit dusty, 808, tight, brushed, rock or funk; style lazy, straight, busy, halftime, afro, swing, funky or fourfloor; swing, feel (robot..human) and fills 0..1. Leave out what you don't change.
 
@@ -152,6 +156,12 @@ public static class LocalPlanner
                 Put("lane", l);
                 Put("db", Math.Clamp(db, -40, 6));
                 return new PlannedStep("booth_set_level", input);
+            case "tuning":
+                Unit("tune");
+                if (Str("harmony") is { } h && Harmonies.Contains(h)) Put("harmony", h);
+                if (Str("where") is { } w && Places.Contains(w)) Put("where", w);
+                if (Num("harmony_level") is { } hl) Put("level", Math.Clamp(hl, 0, 1));
+                return input.Count == 0 ? null : new PlannedStep("booth_set_tuning", input);
             case "vocal":
                 foreach (var k in new[] { "tone", "smooth", "echo", "space" }) Unit(k);
                 return input.Count == 0 ? null : new PlannedStep("booth_set_vocal_sound", input);
@@ -219,6 +229,7 @@ public static class LocalPlanner
         "booth_change" => s.Input["change"].GetString()!.Replace('_', ' '),
         "booth_set_level" => $"{s.Input["lane"].GetString()} level",
         "booth_set_vocal_sound" => "vocal sound",
+        "booth_set_tuning" => "tuning and harmonies",
         "booth_set_drums" => "drums",
         _ => s.Tool,
     };

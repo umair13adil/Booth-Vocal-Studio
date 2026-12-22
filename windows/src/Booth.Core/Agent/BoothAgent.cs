@@ -90,6 +90,24 @@ public sealed class BoothAgent
                     Math.Clamp(Num(input, "echo", v.Echo), 0, 1), Math.Clamp(Num(input, "space", v.Space), 0, 1)));
                 return "vocal sound set";
             }, onStep),
+        Tool("booth_set_tuning",
+            "Pitch correction and backing harmonies made from the singer's own voice. tune: 0 (as sung)..1 (hard tuned), 0.6 is natural. harmony: none, double, high, low, both. where: choruses or whole. level: harmony level 0..1, 0.5 is normal. Leave out what you don't change.",
+            Schema(new
+            {
+                tune = new { type = "number" },
+                harmony = new { type = "string", @enum = new[] { "none", "double", "high", "low", "both" } },
+                where = new { type = "string", @enum = new[] { "choruses", "whole" } },
+                level = new { type = "number" },
+            }),
+            input =>
+            {
+                var t = song.Tuning;
+                producer.SetTuning(song, new VocalTuning(Math.Clamp(Num(input, "tune", t.Tune), 0, 1),
+                    Enum.TryParse<HarmonyStyle>(Str(input, "harmony"), true, out var h) ? h : t.Harmony,
+                    Enum.TryParse<HarmonyWhere>(Str(input, "where"), true, out var w) ? w : t.Where,
+                    Math.Clamp(Num(input, "level", t.HarmonyLevel), 0, 1)));
+                return song.Tuning.Summary;
+            }, onStep),
         Tool("booth_set_drums",
             "Choose the drum kit and how the drummer plays. kit: dusty, 808, tight, brushed. style: lazy, straight, busy, halftime, afro. swing, feel (robot..human) and fills are 0..1.",
             Schema(new
@@ -126,6 +144,7 @@ public sealed class BoothAgent
             lanes = s.Lanes.Select(l => new { lane = l.Role.ToString().ToLowerInvariant(), sound = l.Sound, levelDb = l.LevelDb, muted = l.Muted }),
             drums = new { kit = a.Kit.Name(), style = a.DrumStyle.Title(), swing = a.Swing, feel = a.Feel, fills = a.Fills },
             vocal = new { name = s.Vocal.Name, tone = s.Vocal.Tone, smooth = s.Vocal.Smooth, echo = s.Vocal.Echo, space = s.Vocal.Space },
+            tuning = new { tune = s.Tuning.Tune, harmony = s.Tuning.Harmony.ToString().ToLowerInvariant(), where = s.Tuning.Where.ToString().ToLowerInvariant(), level = s.Tuning.HarmonyLevel },
             strings = a.Strings, chorusLift = a.ChorusLift, strippedVerses = a.Stripped, lyrics = s.Lyrics,
         }, new JsonSerializerOptions { WriteIndented = indented });
     }

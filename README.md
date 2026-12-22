@@ -68,7 +68,7 @@ previews render only a few bars, and the whole song is rendered once, when you f
 | Step | Role | What it does |
 |---|---|---|
 | Clean up the take | Audio specialist | Keep it raw, even out the level, or filter out rumble. |
-| Your vocal sound | Mix engineer | Six vocal sounds, or shape it yourself: tone, smoothness, echo and space. |
+| Your vocal sound | Mix engineer | Six vocal sounds, or shape it yourself: tone, smoothness, echo and space. On Windows, also gentle tuning and harmonies made from your own voice. |
 | Find the tempo | Music producer | Listens to your phrasing, offers the likely tempos and slides your take onto the beat. Or keep it free-time. |
 | Chords for your melody | Music composer | Detects your key and picks chords bar by bar from the notes you sang: *follows your melody*, *simple and open*, *richer with 7ths*. |
 | Build the band | Music producer | Just keys, a band in one of five genres (lo-fi, acoustic, R&B, pop ballad, Afrobeats), or a full band with strings. |

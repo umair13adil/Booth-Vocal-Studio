@@ -85,6 +85,7 @@ The project writer is a C# port of the format work in
 | One-tap changes, versions, compare and go back | yes (each version is a saved `.flp` + preview) | yes |
 | Your vocal in the song | yes, recorded by Booth, placed as a Sampler clip | yes |
 | Vocal sound (tone, smooth, echo, space) | yes, processed in Booth before FL | ACE plugins in Ardour |
+| Tuning and harmonies in your own voice | yes, made in Booth before FL | not yet |
 | Lane levels and mutes | yes (levels move note velocity relative to the template's mix) | faders |
 | Drum kits | from FL templates' FPC or samplers | Booth Drums |
 | Render and master | yes, FL renders; Booth masters | yes |
@@ -113,6 +114,25 @@ dotnet run --project tools\Booth.FlProbe -- e2e C:\temp\booth-e2e Lofi Rnb Balla
 `e2e` builds an 8-bar song per genre with a test-tone vocal, renders it with `FL64 /R`, then renders
 each part alone and prints the length and RMS level for each bar, so a silent or missing part shows up.
 Last checked with FL Studio 2024 (24.1.1.4285): all five genres render, and every part plays.
+
+## Tuning and harmonies
+
+**Vocal sound** in the studio has a Tuning slider and harmonies made from your own take. Everything runs on this PC;
+no AI and no plugins.
+
+- **Tuning** goes from Off through Natural to Tight. Booth finds each note you sang and moves it towards the note of
+  the song's key (or of the chord playing) that you were nearest to. Natural keeps vibrato and slides; Tight flattens
+  them for the hard-tuned sound. A note held squarely between the scale's notes is taken as meant and left there, and
+  a take sung evenly flat or sharp is allowed for.
+- **Harmonies**: *Double me* (two more of you on the same notes), *Above*, *Below*, or both, in the choruses or the
+  whole song. Held notes land on the song's chord tones and follow the chords, so new chords make new harmonies.
+- They are part of a version: go back to an older one and its tuning comes back too. Your recorded take is never changed.
+- They need one voice at a time. A take with the band bleeding into the microphone, or two people singing, won't tune well.
+- The harmonies are mixed into the vocal clip, not a separate channel in FL Studio.
+
+The code is `PitchTrack` (finds the pitch), `VoiceShifter` (moves it, keeping the vowels) and `VoiceTuner` (picks the
+notes) in `Booth.Core/Audio`.
+
 ## Ask Booth with any AI provider
 
 Pick the provider in **Settings** (gear at the bottom of the song list), paste its API key and choose a model

@@ -148,7 +148,8 @@ public static class VocalChain
     /// Normalize evens out the take; RumbleFilter cuts below 90 Hz; Effects off gives the dry voice.
     public sealed record Options(double Bpm, double LevelDb = 0, bool RumbleFilter = true, bool Normalize = true, bool Effects = true);
 
-    public static AudioBuffer Process(AudioBuffer input, VocalSound v, Options o)
+    /// `harmonies` are backing voices lined up with the input; they're mixed `harmonyDb` under the lead.
+    public static AudioBuffer Process(AudioBuffer input, VocalSound v, Options o, IReadOnlyList<HarmonyVoice>? harmonies = null, double harmonyDb = -11)
     {
         var rate = input.SampleRate;
         var dry = input.Mono();
@@ -163,6 +164,7 @@ public static class VocalChain
         if (!o.Effects)
         {
             var d = new AudioBuffer(rate, [(float[])dry.Clone(), (float[])dry.Clone()]);
+            if (HarmonyBus(dry, harmonies, rate, harmonyDb, compress: false) is { } plain) Add(d.Channels, plain);
             if (d.Peak() > 0.944f) d.Gain(0.944f / d.Peak());
             if (o.LevelDb != 0) d.Gain((float)Math.Pow(10, o.LevelDb / 20));
             return d;
@@ -180,6 +182,8 @@ public static class VocalChain
 
         var left = (float[])dry.Clone();
         var right = (float[])dry.Clone();
+        var bus = HarmonyBus(dry, harmonies, rate, harmonyDb, compress: true);
+        if (bus is not null) Add([left, right], bus);
 
         // Echo: quarter-note delay, darker repeats, ping-pong.
         if (v.Echo > 0.01)
@@ -206,7 +210,14 @@ public static class VocalChain
         // Space: reverb.
         if (v.Space > 0.01)
         {
-            var rev = Reverb.Process(dry, rate, 0.7 + 0.28 * v.Space, 0.3, 0.04 + 0.6 * v.Space);
+            // The backing voices share the lead's room, a little deeper in it.
+            var send = dry;
+            if (bus is not null)
+            {
+                send = (float[])dry.Clone();
+                for (var i = 0; i < send.Length; i++) send[i] += 0.75f * (bus[0][i] + bus[1][i]);
+            }
+            var rev = Reverb.Process(send, rate, 0.7 + 0.28 * v.Space, 0.3, 0.04 + 0.6 * v.Space);
             for (var i = 0; i < dry.Length; i++) { left[i] += rev[0][i]; right[i] += rev[1][i]; }
         }
 
@@ -215,6 +226,47 @@ public static class VocalChain
         if (p > 0.944f) output.Gain(0.944f / p);   // never above -0.5 dBFS
         if (o.LevelDb != 0) output.Gain((float)Math.Pow(10, o.LevelDb / 20));
         return output;
+    }
+
+    static void Add(float[][] to, float[][] from)
+    {
+        for (var c = 0; c < to.Length; c++)
+            for (var i = 0; i < to[c].Length; i++) to[c][i] += from[c][i];
+    }
+
+    /// The backing voices as a stereo pair: thinner, softer on top and evener than the lead so they sit behind it,
+    /// at `db` relative to the lead's loudness where they sing. Null when there are none.
+    static float[][]? HarmonyBus(float[] lead, IReadOnlyList<HarmonyVoice>? voices, int rate, double db, bool compress)
+    {
+        if (voices is not { Count: > 0 }) return null;
+        float[][] bus = [new float[lead.Length], new float[lead.Length]];
+        foreach (var v in voices)
+        {
+            var angle = (v.Pan + 1) * Math.PI / 4;
+            float l = (float)Math.Cos(angle), r = (float)Math.Sin(angle);
+            for (var i = 0; i < Math.Min(lead.Length, v.Samples.Length); i++) { bus[0][i] += v.Samples[i] * l; bus[1][i] += v.Samples[i] * r; }
+        }
+        var peak = bus.Max(c => c.Max(MathF.Abs));
+        if (peak < 1e-5f) return null;
+        foreach (var c in bus)
+        {
+            for (var i = 0; i < c.Length; i++) c[i] *= 0.708f / peak;
+            Biquad.HighPass(rate, 180).Process(c);
+            Biquad.HighShelf(rate, 7000, -3).Process(c);
+        }
+        if (compress) Compressor.Process(bus, rate, -22, 3, 8, 120, 0);
+        double a = 0, b = 0;
+        for (var i = 0; i < lead.Length; i++)
+        {
+            var h = bus[0][i] * bus[0][i] + bus[1][i] * bus[1][i];
+            if (h < 1e-6) continue;
+            a += 2.0 * lead[i] * lead[i];   // the lead plays on both sides
+            b += h;
+        }
+        if (a <= 0 || b <= 0) return null;
+        var gain = (float)(Math.Sqrt(a / b) * Math.Pow(10, db / 20));
+        foreach (var c in bus) for (var i = 0; i < c.Length; i++) c[i] *= gain;
+        return bus;
     }
 }
 
