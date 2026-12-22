@@ -967,6 +967,7 @@ public sealed partial class MainViewModel : ObservableObject
             RefreshSong();
             return;
         }
+        if (Producer.GuideOutOfDate(s)) { _ = RecordWithFreshGuide(s); return; }
         recordingFile = Producer.NextTakeFile(s);
         try
         {
@@ -985,10 +986,26 @@ public sealed partial class MainViewModel : ObservableObject
         catch (Exception e) { Error = e.Message; recordingFile = null; Recording = false; Rolling = false; }
     }
 
+    async Task RecordWithFreshGuide(Song s)
+    {
+        var screen = Screen;
+        if (await GuideReady(s) && Screen == screen && !Recording && !Rolling) ToggleRecord();
+    }
+
+    /// Makes sure the band the singer is about to hear is the song as it is now. False when it couldn't be rendered
+    /// (the error is on screen) or the singer has left the song meanwhile.
+    async Task<bool> GuideReady(Song s)
+    {
+        if (!Producer.GuideOutOfDate(s)) return true;
+        Audio.StopPlayback();   // it may be playing the file that's about to be replaced
+        Rolling = false;
+        return await Run("Updating the band you sing to", ct => Producer.FreshGuideAsync(s, ct)) && Song == s;
+    }
+
     [RelayCommand]
     async Task ListenBack()
     {
-        if (Song is not { } s || TakeKeyClash(s)) return;
+        if (Song is not { } s || TakeKeyClash(s) || !await GuideReady(s)) return;
         string? file = null;
         await Run("Lining up your take", ct => Task.Run(() => file = Producer.ListenBack(s), ct));
         if (file is null) return;

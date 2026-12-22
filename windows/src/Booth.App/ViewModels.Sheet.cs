@@ -171,10 +171,10 @@ public sealed partial class MainViewModel
 
     /// Plays the guide (the whole band and the click) from the first chorus so the singer can set headphone volume.
     [RelayCommand]
-    void PlaySoundCheck()
+    async Task PlaySoundCheck()
     {
         if (Rolling) { Audio.StopPlayback(); Rolling = false; RaiseSoundCheck(); return; }
-        if (Song is not { } s) return;
+        if (Song is not { } s || !await GuideReady(s) || Screen != Screen.SoundCheck) return;
         var guide = Booth.Core.Producer.GuideFile(s);
         if (!File.Exists(guide)) { Error = "Booth hasn't rendered the band yet. Check the studio engine in Settings."; return; }
         var chorus = s.Arrangement.Sections.FirstOrDefault(x => x.Kind == SectionKind.Chorus);

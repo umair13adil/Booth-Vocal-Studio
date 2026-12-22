@@ -88,6 +88,7 @@ public sealed partial class MainViewModel
         if (Rolling) { StopAll(); RaisePlayer(); return; }
         if (Screen == Screen.Studio) { await TogglePlay(); return; }
         if (HasTakes) { await ListenBack(); return; }
+        if (!await GuideReady(s)) return;
         var guide = Producer.GuideFile(s);
         if (File.Exists(guide)) PlayFile(guide, "The guide: click and chords");
         else if (s.BackingFile is { } b && File.Exists(b)) PlayFile(b, "Your backing track");
