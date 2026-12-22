@@ -10,6 +10,8 @@ public sealed partial class MainViewModel
     FlLiveTransport? flLive;
     bool flStarting;
     string? flProblem;
+    /// The song Booth last opened in FL, while nothing in it has changed since: FL has it even if Booth couldn't render it.
+    Guid? openedInFl;
 
     bool PlayingInFl => flLive?.Active == true;
     bool FlLiveSetUp => Settings.FlLivePlay && Producer.Engine is FlStudioEngine && FlMidiLink.Available(Settings.FlMidiPort, Settings.FlMidiReplyPort);

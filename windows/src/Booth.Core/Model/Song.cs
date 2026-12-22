@@ -147,6 +147,17 @@ public sealed class Song
     [JsonIgnore]
     public SongVersion? Current => Versions.FirstOrDefault(v => v.Number == CurrentVersion);
 
+    /// The song has changes that no version holds yet (a slider moved, or a change whose render was refused).
+    public bool Unrendered { get; set; }
+
+    /// Play has to render first: there is no version of the song as it is now.
+    [JsonIgnore]
+    public bool NeedsRender => Versions.Count == 0 || Unrendered || TakeChangedSinceVersion;
+
+    /// Everything but the chosen take that decides how the song sounds, to tell whether some work changed it.
+    public string SoundKey() => JsonSerializer.Serialize(
+        new object?[] { Arrangement, Vocal, VocalEffects, VocalCleanup, VocalOffsetSeconds, BackingFile, Lanes }, Library.Json);
+
     /// True when the current version was made with a different take than the one now chosen (its preview is out of date).
     [JsonIgnore]
     public bool TakeChangedSinceVersion => Current is { } v && CurrentTake is { } t && v.Take is int n && n != t.Number;

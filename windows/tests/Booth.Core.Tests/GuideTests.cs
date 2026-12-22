@@ -369,4 +369,28 @@ public class GuideTests
         Assert.Equal("anthropic", LlmProvider.Find("ollama").Id);
         Assert.False(new AgentSettings(LlmProvider.Find("openai"), null, "gpt").Ready);
     }
+
+    [Fact]
+    public void AChangeNoVersionHoldsNeedsARender()
+    {
+        var song = new Song { Title = "T", Arrangement = Arrangement.For(Genre.Lofi, new MusicalKey(9, true), 85), Vocal = VocalSound.Presets[0] };
+        song.Lanes.Add(new Lane { Role = LaneRole.Drums });
+        Assert.True(song.NeedsRender);   // no version yet
+        song.Versions.Add(new SongVersion { Number = 1, Arrangement = song.Arrangement, Vocal = song.Vocal });
+        song.CurrentVersion = 1;
+        Assert.False(song.NeedsRender);
+        song.Unrendered = true;
+        Assert.True(song.Clone().NeedsRender);   // still known when the song is opened again
+
+        var p = new Producer(new FakeEngine(), Path.GetTempPath());
+        var before = song.SoundKey();
+        song.Title = "Another name";
+        Assert.Equal(before, song.SoundKey());
+        foreach (var change in Enum.GetValues<OneTap>())
+        {
+            before = song.SoundKey();
+            p.ApplyOneTap(song, change);
+            Assert.NotEqual(before, song.SoundKey());
+        }
+    }
 }
