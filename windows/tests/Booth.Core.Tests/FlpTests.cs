@@ -37,6 +37,7 @@ public static class FakeFlp
             ev.Add(new FlpEvent(FlpProject.ChannelName, FlpProject.ToUtf16(name)));
             if (sample.Length > 0) ev.Add(new FlpEvent(FlpProject.SamplePath, FlpProject.ToUtf16(sample)));
             ev.Add(new FlpEvent(FlpProject.RoutedTo, U32(id)));
+            ev.Add(new FlpEvent(FlpProject.MixerInsert, [(byte)id]));
         }
         if (version.StartsWith("25") || version.StartsWith("26")) ev.Add(new FlpEvent(172, [1, 2, 3]));
         ev.Add(new FlpEvent(FlpProject.InsertFlags, new byte[12]));
@@ -240,6 +241,23 @@ public class FlStudioEngineTests : IDisposable
         Assert.Contains(33, Notes(Genre.House, out var house));
         Assert.EndsWith("Sub 1", house.Lanes[LaneRole.Bass]);
         Assert.StartsWith("HipHop-Trap", house.Lanes[LaneRole.Pad]);
+    }
+
+    [Fact]
+    public void AChosenInstrumentPlaysThroughAnEmptyMixerInsert()
+    {
+        // EDM-House's sub sits on insert 8, which is the hi-hats' in Chillout.
+        Template("EDM-House", ("Kick", "BassDrum", ""), ("Sub 1", "3x Osc", ""));
+        var a = Arrangement.For(Genre.Lofi, new MusicalKey(9, true), 85);
+        int Insert(string source)
+        {
+            var mix = Mix(a);
+            var p = Engine().Build(mix with { Lanes = [.. mix.Lanes.Select(l => l.Role == LaneRole.Bass ? l with { Source = source } : l)] }, new StepLog(), out _);
+            var bass = p.Channels().Single(c => c.Name == "Booth Bass").Id;
+            return p.ChannelBlocks().Single(b => b.Id == bass).Block.Single(e => e.Id == FlpProject.MixerInsert).Data[0];
+        }
+        Assert.Equal(42, Insert("EDM-House/Sub 1"));
+        Assert.Equal(42, Insert("Chillout/Sub 1"));   // the same sound at the same level in every genre
     }
 
     [Fact]

@@ -155,7 +155,7 @@ public sealed class IdeaClipsTests : IDisposable
         File.WriteAllText(Path.Combine(dir, FlKit.LevelsFile), $$"""{ "Chillout/Pad 2": {{FlKit.SilentHere}}, "Chillout/Piano": -40 }""");
         var sounds = await Engine(new FakeFl(), FlKit.LoadOrDefault(kitFile)).IdeaSoundsAsync();
         Assert.DoesNotContain(sounds, s => s.Id == "Chillout/Pad 2");
-        Assert.Equal(-24, sounds.First(s => s.Id == "Chillout/Piano").TrimDb);
+        Assert.Equal(FlSounds.LowestTrim, sounds.First(s => s.Id == "Chillout/Piano").TrimDb);
     }
 
     [Fact]
@@ -195,15 +195,36 @@ public sealed class IdeaClipsTests : IDisposable
         }
     }
 
-    [Fact]
-    public void TrimsMakeEverySoundAsLoudAsTheMiddleKeyboard()
+    /// How sounds answered on a real FL Studio (2026-12-22): loudness with no trim, and how many dB louder for each dB of trim.
+    [Theory]
+    [InlineData(-33.9, 2.25, 1)]      // Rock keys: 13.5 dB louder for 6
+    [InlineData(-23.1, 1.8, 1)]       // Chillout piano
+    [InlineData(-31.5, 2.2, 1)]       // Jazz bass
+    [InlineData(-17.5, 0.7, 5)]       // 808 kit, turned down as far as it goes
+    [InlineData(-16.5, 0.13, 10)]     // Dusty kit, which hardly answers at all
+    public void TrimsFollowHowEachSoundAnswers(double plain, double slope, double within)
     {
-        IdeaSound S(string id, LaneRole r, double trim = 0) => new(id, id, r, [], 0.5, trim);
-        var trims = FlSounds.Trims([(S("a", LaneRole.Keys), -20), (S("b", LaneRole.Keys), -24), (S("c", LaneRole.Keys), -28),
-            (S("bass", LaneRole.Bass, -5), -20), (S("quiet", LaneRole.Pad), -45), (S("hardly there", LaneRole.Pad), -72 + 6), (S("silent", LaneRole.Pad), Loudness.Silence)]);
-        Assert.Equal((-4, 0, 4), (trims["a"], trims["b"], trims["c"]));
-        Assert.Equal(-9, trims["bass"]);    // it was already 5 dB down, and is still 4 dB too loud
-        Assert.Equal(6, trims["quiet"]);    // never pushed further than this
-        Assert.Equal((FlKit.SilentHere, FlKit.SilentHere), (trims["silent"], trims["hardly there"]));
+        const double target = -27;
+        var heard = new List<(double Trim, double Lufs)> { (0, plain) };
+        for (var pass = 0; pass < 3; pass++)
+        {
+            var t = FlSounds.NextTrim(heard, target);
+            Assert.InRange(t, FlSounds.LowestTrim, FlSounds.HighestTrim);
+            heard.Add((t, plain + slope * t));
+        }
+        var best = FlSounds.BestTrim(heard, target);
+        Assert.InRange(plain + slope * best, target - within, target + within);
+    }
+
+    [Fact]
+    public void LevelsAreMatchedToTheMiddleKeyboardAndSilentSoundsMarked()
+    {
+        IdeaSound S(string id, LaneRole r) => new(id, id, r, [], 0.5);
+        Assert.Equal(-24, FlSounds.Target([(S("a", LaneRole.Keys), -20), (S("b", LaneRole.Keys), -24), (S("c", LaneRole.Keys), -28), (S("silent", LaneRole.Keys), Loudness.Silence), (S("bass", LaneRole.Bass), -10)]));
+        Assert.Null(FlSounds.Target([(S("silent", LaneRole.Keys), Loudness.Silence)]));
+        Assert.Equal(FlKit.SilentHere, FlSounds.BestTrim([(0, Loudness.Silence)], -24));
+        Assert.Equal(FlKit.SilentHere, FlSounds.BestTrim([(0, -66), (6, -58)], -24));
+        Assert.Equal(6, FlSounds.BestTrim([(0, -45), (6, -33)], -24));   // as close as it gets
+        Assert.Equal(3, FlSounds.BestTrim([(0, -34), (6, -20), (3, -26)], -24));   // the best one measured, not the last guess
     }
 }

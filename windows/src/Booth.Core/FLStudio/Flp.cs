@@ -77,7 +77,7 @@ public sealed class FlpProject
     public const byte Tempo = 156, PatternName = 193, Title = 194, Comment = 195, GenreEv = 206, Artists = 207;
     public const byte SamplePath = 196, Version = 199, PluginInternal = 201, ChannelName = 203;
     public const byte Notes = 224, Unknown226 = 226, Playlist = 233, TrackData = 238, TrackName = 239;
-    public const byte LayerChild = 94, MixerSlot = 98, RoutedTo = 143, InsertFlags = 236;
+    public const byte MixerInsert = 22, LayerChild = 94, MixerSlot = 98, RoutedTo = 143, InsertFlags = 236;
     public const int PatternBase = 20480;
 
     static readonly byte[] Fl24Tail = Convert.FromHexString("00000000000000000000f03f0000000000000000");
@@ -288,7 +288,7 @@ public sealed class FlpProject
     }
 
     /// Appends a copy of a channel's events as a new channel. Returns the new channel id.
-    public int AddChannelBlock(List<FlpEvent> block, string? name = null, string? sample = null, int? route = 0)
+    public int AddChannelBlock(List<FlpEvent> block, string? name = null, string? sample = null, int? route = 0, int? insert = null)
     {
         var ids = ChannelBlocks().Select(c => c.Id).ToList();
         var newId = (ids.Count == 0 ? -1 : ids.Max()) + 1;
@@ -300,6 +300,7 @@ public sealed class FlpProject
             if (name is not null && e.Id == ChannelName && !namedOnce) { e.Data = ToUtf16(name); namedOnce = true; }
             else if (sample is not null && e.Id == SamplePath) e.Data = ToUtf16(sample.Replace('/', '\\'));
             else if (route is int r && e.Id == RoutedTo) e.Data = I32(r);
+            else if (insert is int m && e.Id == MixerInsert) e.Data = [(byte)m];
         }
         if (name is not null && !namedOnce) blk.Insert(1, new FlpEvent(ChannelName, ToUtf16(name)));
         Events.InsertRange(ChannelSectionEnd(), blk);
@@ -327,11 +328,12 @@ public sealed class FlpProject
         return AddChannelBlock(blk, name, Path.GetFullPath(sample), route);
     }
 
-    /// Copies an instrument channel (plugin + its settings) from another project.
-    public int CopyChannelFrom(FlpProject other, FlpChannel channel, string? name = null, int route = 0)
+    /// Copies an instrument channel (plugin + its settings) from another project. It keeps the number of the mixer insert
+    /// it played through, which may be another instrument's insert here, unless `insert` says where it goes.
+    public int CopyChannelFrom(FlpProject other, FlpChannel channel, string? name = null, int route = 0, int? insert = null)
     {
         var blk = other.ChannelBlocks().First(c => c.Id == channel.Id).Block;
-        return AddChannelBlock(blk, name ?? channel.Label, route: route);
+        return AddChannelBlock(blk, name ?? channel.Label, route: route, insert: insert);
     }
 
     public FlpChannel? FindChannel(string name)

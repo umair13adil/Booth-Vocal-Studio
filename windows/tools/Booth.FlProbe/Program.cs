@@ -244,7 +244,8 @@ async Task Sounds(string root, bool save)
     var arr = Arrangement.For(Genre.Lofi, new MusicalKey(9, true), 90) with { Sections = [new Section("Chorus", 1, 8, SectionKind.Chorus)], Strings = true };
     async Task<List<(IdeaSound Sound, double Lufs)>> Measure(string name, Func<IdeaSound, double> trim)
     {
-        var song = new Song { Title = "Sounds", Folder = Path.Combine(root, name), Arrangement = arr, Vocal = VocalSound.Preset("Clean") };
+        // One song for every pass, so a sound whose trim didn't change isn't rendered again.
+        var song = new Song { Title = "Sounds", Folder = Path.Combine(root, "clips"), Arrangement = arr, Vocal = VocalSound.Preset("Clean") };
         Directory.CreateDirectory(song.Folder);
         var jobs = sounds.Select(s =>
         {
@@ -261,13 +262,32 @@ async Task Sounds(string root, bool save)
         return sounds.Select((s, i) => (s with { TrimDb = trim(s) }, Loudness.Integrated(WavFile.Read(jobs[i].OutputWav)))).ToList();
     }
 
+    var heard = sounds.ToDictionary(s => s.Id, _ => new List<(double Trim, double Lufs)>());
+    void Note(List<(IdeaSound Sound, double Lufs)> measured) { foreach (var (s, lufs) in measured) heard[s.Id].Add((s.TrimDb, lufs)); }
     var first = await Measure("as-is", _ => 0);
-    var trims = FlSounds.Trims(first);
-    // Levels are note velocities, so a trim doesn't always change the loudness by exactly as much: measure again.
-    var second = await Measure("trimmed", s => trims.GetValueOrDefault(s.Id));
-    trims = FlSounds.Trims(second);
-    foreach (var (a, b) in first.Zip(second))
-        Console.WriteLine($"  {a.Sound.Role,-6} {a.Sound.Id,-24} {a.Lufs,6:0.0} LUFS as it is, {b.Lufs,6:0.0} with {b.Sound.TrimDb,5:0.0} dB{(a.Lufs <= Loudness.Silence ? "   SILENT" : "")}");
+    Note(first);
+    if (FlSounds.Target(first) is not { } target) { Console.WriteLine("No keyboard could be heard, so there is nothing to match the sounds to. No levels saved."); return; }
+    Console.WriteLine($"Every sound should be at {target:0.0} LUFS, like the middle keyboard");
+    const int passes = 4;
+    for (var pass = 2; pass <= passes; pass++)
+    {
+        double Trim(IdeaSound s)
+        {
+            var h = heard[s.Id];
+            var best = h.MinBy(x => Math.Abs(x.Lufs - target));
+            return Math.Abs(best.Lufs - target) <= 1 || FlSounds.Silent(h.Max(x => x.Lufs), target) ? best.Trim : FlSounds.NextTrim(h, target);
+        }
+        var next = sounds.ToDictionary(s => s.Id, Trim);
+        if (sounds.All(s => heard[s.Id].Any(h => h.Trim == next[s.Id]))) break;   // nothing left to try
+        Note(await Measure($"pass-{pass}", s => next[s.Id]));
+    }
+    var trims = sounds.ToDictionary(s => s.Id, s => FlSounds.BestTrim(heard[s.Id], target));
+    foreach (var s in sounds)
+    {
+        var h = heard[s.Id];
+        var end = trims[s.Id] <= FlKit.SilentHere ? "SILENT, left out of the ideas" : $"saved {trims[s.Id],5:0.0} dB, {h.First(x => x.Trim == trims[s.Id]).Lufs - target,5:+0.0;-0.0;0.0} dB from the target";
+        Console.WriteLine($"  {s.Role,-6} {s.Id,-24} {end}   [{string.Join(", ", h.Distinct().Select(x => $"{x.Trim:0.0} dB: {x.Lufs:0.0}"))}]");
+    }
     var file = Path.Combine(root, FlKit.LevelsFile);
     File.WriteAllText(file, JsonSerializer.Serialize(trims, new JsonSerializerOptions { WriteIndented = true }));
     var booth = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Booth", FlKit.LevelsFile);

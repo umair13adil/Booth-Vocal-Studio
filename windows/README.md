@@ -129,10 +129,10 @@ dotnet run --project tools\Booth.FlProbe -- ideas C:\temp\booth-ideas "C:\path\t
 
 `sounds` measures every sound and writes `%APPDATA%\Booth\fl-levels.json`, which Booth uses from then on. `ideas` makes
 three ideas for each vocal you give it (or for a made-up one), says what it heard, and times one launch against three.
-Close FL Studio first; `sounds` takes about ten minutes. Sounds that turn out silent are left out of the ideas.
+Close FL Studio first; `sounds` takes up to ten minutes, because it measures again until every sound is about as loud as the keys. Sounds that turn out silent are left out of the ideas.
 `-- e2e C:\temp\booth-e2e Jazz Funk Rock House` renders a short song in each new genre and measures every part alone.
-First run on a real FL Studio on 2026-12-22: the ideas render, and took 66 and 75 seconds for three. What that run found
-(a bass with missing notes, a silent pad, mixes over full scale) is fixed, but the fixes haven't been heard yet.
+First run on a real FL Studio on 2026-12-22: the ideas render, and after the fixes that run
+led to, three take about 30 seconds. Nobody has judged the ideas by ear yet.
 
 ## Fit to my voice
 

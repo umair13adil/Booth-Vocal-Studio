@@ -106,7 +106,7 @@ public sealed class FlKit
     {
         var f = kitFile is null ? null : Path.Combine(Path.GetDirectoryName(Path.GetFullPath(kitFile))!, LevelsFile);
         if (f is null || !File.Exists(f)) return [];
-        try { return (JsonSerializer.Deserialize<Dictionary<string, double>>(File.ReadAllText(f)) ?? []).ToDictionary(x => x.Key, x => x.Value <= SilentHere ? SilentHere : Math.Clamp(x.Value, -24, 6)); }
+        try { return (JsonSerializer.Deserialize<Dictionary<string, double>>(File.ReadAllText(f)) ?? []).ToDictionary(x => x.Key, x => x.Value <= SilentHere ? SilentHere : Math.Clamp(x.Value, FlSounds.LowestTrim, FlSounds.HighestTrim)); }
         catch (JsonException) { return []; }
     }
 
@@ -523,6 +523,11 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
     FlSource? Pin(LaneRole role) =>
         kit.Pins.TryGetValue(role.ToString(), out var s) && s.Split('/', 2) is [var t, var c] ? new FlSource(t, c) : null;
 
+    /// A mixer insert FL's templates leave empty (no effects, full volume, on to the master bus like the rest). A bass from
+    /// EDM-House would otherwise play through Chillout's hi-hat insert, 20 dB quieter, and each sound's loudness would
+    /// depend on the song's genre.
+    static int FreeInsert(LaneRole role) => role switch { LaneRole.Keys => 41, LaneRole.Bass => 42, _ => 43 };
+
     int? WireInstrument(FlpProject proj, Genre genre, LaneRole role, string? source, IStepLog log, Dictionary<LaneRole, string> wired)
     {
         var names = kit.ChannelNames.GetValueOrDefault(role) ?? [role.TrackName()];
@@ -530,7 +535,7 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
         var usual = kit.GenreSounds.GetValueOrDefault((genre, role))?.Split('/', 2) is [var gt, var gc] ? new FlSource(gt, gc) : null;
         if ((chosen ?? Pin(role) ?? usual) is { } pin && LoadTemplate(pin.Template) is { } pinT && FindByNames(pinT, [pin.Channel]) is { } pinC)
         {
-            var id = proj.CopyChannelFrom(pinT, pinC, "Booth " + role.TrackName());
+            var id = proj.CopyChannelFrom(pinT, pinC, "Booth " + role.TrackName(), insert: FreeInsert(role));
             wired[role] = $"{pin.Template} / {pinC.Label}";
             log.Step("flp_channel", $"{role.TrackName()} · {pin.Template} / {pinC}");
             return id;
