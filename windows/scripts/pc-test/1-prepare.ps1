@@ -34,8 +34,9 @@ else {
 
 # 2. The test version, in its own folder.
 Run "Fetch" { git -C $repo fetch origin $Branch }
-if (Test-Path $test) { Run "Update the test copy" { git -C $test checkout --detach FETCH_HEAD } }
-else { Run "Make the test copy" { git -C $repo worktree add --detach $test FETCH_HEAD } }
+$commit = git -C $repo rev-parse FETCH_HEAD   # each worktree has its own FETCH_HEAD, so pass the commit itself
+if (Test-Path $test) { Run "Update the test copy" { git -C $test checkout --detach $commit } }
+else { Run "Make the test copy" { git -C $repo worktree add --detach $test $commit } }
 Run "Version" { git -C $test log -1 --format="%h %s" }
 
 # 3. Tests, then Booth.exe. (build.ps1 goes on after a failed test, so the two are run here one by one.)
