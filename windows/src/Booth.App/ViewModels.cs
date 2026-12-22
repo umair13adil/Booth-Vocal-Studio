@@ -1447,7 +1447,15 @@ public sealed partial class MainViewModel : ObservableObject
         Producer.SetTuning(s, CurrentTuning);
         var name = fxSound.Name.ToLowerInvariant();
         var label = shaped && tuned ? $"vocal: {name}, {s.Tuning.Summary}" : shaped ? $"vocal: {name}" : s.Tuning.Summary;
+        var before = s.Versions.Count;
         await Run("Shaping your vocal", ct => Producer.CommitVersionAsync(s, label, ct));
+        if (s.Versions.Count == before)
+        {
+            // Not rendered (FL Studio was open, say): the last preview still has the old vocal, so Play must make a new one.
+            Dirty = true;
+            LastSummary = "Your vocal change is kept, but it isn't in the song yet. Press play to try again.";
+            return;
+        }
         LastSummary = (shaped ? $"Your vocal now has the {name} sound" : "Your vocal is updated") + (tuned ? $": {s.Tuning.Summary}." : ".");
         Dirty = false;
     }
