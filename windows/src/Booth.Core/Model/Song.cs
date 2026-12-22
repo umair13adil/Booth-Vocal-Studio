@@ -109,6 +109,10 @@ public sealed class Song
     public string Vibe { get; set; } = "";
     public string Lyrics { get; set; } = "";
     public DateTime Created { get; set; } = DateTime.Now;
+    /// Which card on the start screen it came from ("band", "raw", "ideas"...). Missing in songs made before Booth noted it.
+    public string? StartedAs { get; set; }
+    /// The singer asked for a fresh start: Booth keeps its memory of other songs out of this one.
+    public bool StartedFresh { get; set; }
     /// Absolute path of the song folder.
     public string Folder { get; set; } = "";
     public string SessionName { get; set; } = "";

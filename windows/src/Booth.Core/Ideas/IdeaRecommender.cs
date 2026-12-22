@@ -6,7 +6,8 @@ namespace Booth.Core.Ideas;
 
 /// Everything about the vocal the recommender needs. `Song` holds the key, tempo and parts every idea shares.
 public sealed record IdeaInput(VocalTraits Traits, Arrangement Song, IReadOnlyDictionary<ChordFinder.Style, List<Chord>> Chords,
-    IReadOnlyDictionary<ChordFinder.Style, double> ChordFit, IReadOnlyList<IdeaSound> Sounds, bool FreeTime);
+    IReadOnlyDictionary<ChordFinder.Style, double> ChordFit, IReadOnlyList<IdeaSound> Sounds, bool FreeTime,
+    Memory.IdeaTaste? Taste = null);
 
 /// Chooses three productions for a vocal. Plain rules: no AI, no tokens, nothing leaves the computer, and the same
 /// vocal with the same choices always gives the same ideas.
@@ -36,6 +37,8 @@ public static class IdeaRecommender
         if (different is not null) picked.Add((different, IdeaRole.DifferentFeel));
 
         // Another genre if it may, and a third way of playing.
+        // Habits don't get a say in the surprise, or it would never be one.
+        if (input.Taste is not null) fresh = Sorted(fresh.Select(x => (x.Spec, Score(x.Spec, input, brief, choices) - Habit(x.Spec, input.Taste, choices))));
         var elsewhere = choices.IsLocked(IdeaField.Genre) ? [] : fresh.Where(x => x.Spec.Genre != closest.Genre).ToList();
         bool NewFeel(IdeaSpec x) => picked.All(p => IdeaRules.FeelOf(p.Spec.Groove) != IdeaRules.FeelOf(x.Groove));
         var surprise = Pick(elsewhere.Where(x => NewFeel(x.Spec)), picked, input) ?? Pick(elsewhere, picked, input)
@@ -163,6 +166,20 @@ public static class IdeaRecommender
         // Leave room for the words, and fill the space under held notes.
         if (t.NotesPerSecond > 3.5 && energyOf > 0.7) score -= 0.35;
         if (t.LongNotes > 0.5 && s.Groove is not null) score += 0.1;
+        return score + Habit(s, input.Taste, c);
+    }
+
+    /// How much an idea is like the songs this singer keeps. Below what they ask for and about level with what the voice suggests,
+    /// and silent about anything they answered themselves.
+    static double Habit(IdeaSpec s, Memory.IdeaTaste? taste, IdeaChoices c)
+    {
+        if (taste is null) return 0;
+        double score = 0;
+        if (c.Genre is null) score += 0.6 * taste.Genres.GetValueOrDefault(s.Genre);
+        if (c.Type is null) score += 0.4 * taste.Types.GetValueOrDefault(s.Type);
+        if (c.Style is null && IdeaRules.FeelOf(s.Groove) is { } feel) score += 0.4 * taste.Feels.GetValueOrDefault(feel);
+        score += 0.2 * taste.Chords.GetValueOrDefault(s.Chords.ToString().ToLowerInvariant());
+        if (s.Keys is not null) score += 0.2 * taste.Keys.GetValueOrDefault(s.Keys);
         return score;
     }
 
@@ -254,12 +271,16 @@ public static class IdeaRecommender
         var parts = new List<string>();
         if (role == IdeaRole.Closest)
         {
-            var asked = new List<string>();
-            if (c.Mood is { } m) asked.Add(m.ToString().ToLowerInvariant());
-            if (c.Type is { } ty) asked.Add(ty.Title().ToLowerInvariant());
-            if (c.Style is { } f && KeepsFeel(s, f, false)) asked.Add(f.Title().ToLowerInvariant());
-            if (c.Genre is { } g) asked.Add(InSentence(g));
+            List<string> asked = [], usual = [];
+            var past = input.Taste?.Usual;
+            if (c.Mood is { } m) (past?.Mood == m ? usual : asked).Add(m.ToString().ToLowerInvariant());
+            if (c.Type is { } ty) (past?.Type == ty ? usual : asked).Add(ty.Title().ToLowerInvariant());
+            if (c.Style is { } f && KeepsFeel(s, f, false)) (past?.Style == f ? usual : asked).Add(f.Title().ToLowerInvariant());
+            if (c.Genre is { } g) (past?.Genre == g ? usual : asked).Add(InSentence(g));
             if (asked.Count > 0) parts.Add($"What you asked for: {string.Join(", ", asked)}.");
+            // Not filled in, but the reason it won: a genre the singer keeps coming back to.
+            if (c.Genre is null && input.Taste?.Genres.GetValueOrDefault(s.Genre) >= 0.3) usual.Add(InSentence(s.Genre));
+            if (usual.Count > 0) parts.Add($"Like your past songs: {string.Join(", ", usual)}.");
         }
         else if (role == IdeaRole.Surprise && c.Genre is { } g && g != s.Genre)
             parts.Add($"A step away from {InSentence(g)}.");

@@ -47,6 +47,10 @@ public sealed partial class IdeaRow : ObservableObject
     public string LockTip => Locked ? $"All three ideas keep this {Title.ToLowerInvariant()}. Click to let two of them try something else."
                                     : $"Lock it to keep this {Title.ToLowerInvariant()} in all three ideas";
 
+    /// The answer Booth filled in from past songs.
+    public object? Usual { get; set; }
+    public bool IsUsual => Usual is not null && Equals(Usual, Value);
+
     public void Pick(IdeaChip chip)
     {
         foreach (var c in Chips) c.IsSelected = c == chip;
@@ -63,7 +67,7 @@ public sealed partial class IdeaRow : ObservableObject
     [RelayCommand] void ToggleLock() => Locked = CanLock && !Locked;
     partial void OnLockedChanged(bool value) => Raise();
     partial void OnHearsChanged(string value) => Raise();
-    void Raise() { foreach (var n in new[] { nameof(CanLock), nameof(ShowsHears), nameof(LockLabel), nameof(LockTip) }) OnPropertyChanged(n); }
+    void Raise() { foreach (var n in new[] { nameof(CanLock), nameof(ShowsHears), nameof(LockLabel), nameof(LockTip), nameof(IsUsual) }) OnPropertyChanged(n); }
 }
 
 /// One of the three ideas, with its own play button.
@@ -221,8 +225,12 @@ public sealed partial class MainViewModel
             ideaRowsFor = Song?.Id;
             ideaPosition = 0;
             var c = state?.Choices ?? new IdeaChoices();
+            static object? Of(IdeaChoices? c, IdeaField f) => f switch { IdeaField.Mood => c?.Mood, IdeaField.Type => c?.Type, IdeaField.Ambience => c?.Ambience, IdeaField.Style => c?.Style, _ => c?.Genre };
             foreach (var r in IdeaRows)
-                r.Set(r.Field switch { IdeaField.Mood => c.Mood, IdeaField.Type => c.Type, IdeaField.Ambience => c.Ambience, IdeaField.Style => c.Style, _ => (object?)c.Genre }, c.Locked.Contains(r.Field));
+            {
+                r.Usual = Of(state?.Usual, r.Field);
+                r.Set(Of(c, r.Field), c.Locked.Contains(r.Field));
+            }
         }
         foreach (var r in IdeaRows)
             r.Hears = !IdeasHeard || state?.Heard is not { } h ? "" : r.Field switch
@@ -287,7 +295,7 @@ public sealed partial class MainViewModel
         Steps.Clear();
         Transcript.Clear();
         LastSummary = null;
-        Song = Producer.StartIdeas(NewTitle);
+        Song = Producer.StartIdeas(NewTitle, StartFresh);
         RefreshSongs();
         Screen = Screen.Ideas;
         PickIdeaVocal();

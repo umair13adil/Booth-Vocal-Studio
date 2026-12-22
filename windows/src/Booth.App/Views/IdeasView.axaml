@@ -129,6 +129,7 @@
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
                       <TextBlock Classes="lilac" FontSize="13" Text="{Binding Hears, StringFormat='Booth would pick: {0}'}" IsVisible="{Binding ShowsHears}" Margin="0,-6,0,0"/>
+                      <TextBlock Classes="lilac" FontSize="13" Text="Filled in from your past songs" IsVisible="{Binding IsUsual}" Margin="0,-6,0,0"/>
                     </StackPanel>
                   </DataTemplate>
                 </ItemsControl.ItemTemplate>

@@ -34,6 +34,8 @@
                   <Button Classes="md" Width="34" Padding="0" HorizontalContentAlignment="Center" Content="+" Command="{Binding NudgeRangeCommand}" CommandParameter="high+" ToolTip.Tip="Highest note a semitone higher"/>
                 </StackPanel>
                 <TextBlock Classes="mist" FontSize="14" LineHeight="20" TextWrapping="Wrap" Text="{Binding RangeHint}"/>
+                <Button Classes="md lilacline" Padding="14,0" HorizontalAlignment="Left" FontSize="13" Content="{Binding HeardRangeLabel}" Command="{Binding UseHeardRangeCommand}" IsVisible="{Binding CanUseHeardRange}"
+                        ToolTip.Tip="The lowest and highest notes Booth has heard you sing. You may reach further: check your range to be sure."/>
               </StackPanel>
             </DockPanel>
           </Border>

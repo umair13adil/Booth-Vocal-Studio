@@ -1,4 +1,5 @@
 using Booth.Core.Jam;
+using Booth.Core.Memory;
 using Booth.Core.Model;
 using Booth.Core.Music;
 
@@ -31,9 +32,11 @@ public sealed partial class Producer
             SessionName = name,
             Engine = Engine.Id,
             Arrangement = a,
-            Vocal = VocalSound.Preset(setup.Genre == Genre.Lofi ? "Lo-fi intimate" : "Clean"),
+            StartedAs = "jam",
+            Vocal = SongFacts.StockVocal(setup.Genre),
             BandBuilt = true,
         };
+        StartVocal(song);
         song.Lanes.Add(new Lane { Role = LaneRole.Vocal, Sound = "Jam take" });
         song.Lanes.Add(new Lane { Role = LaneRole.Keys, Sound = setup.Genre.KeysSound(), LevelDb = -6 });
         song.Lanes.Add(new Lane { Role = LaneRole.Bass, Sound = "Warm sub", LevelDb = -7 });

@@ -134,6 +134,7 @@
           <v:SoundSheet IsVisible="{Binding IsSoundSheet}"/>
           <v:VocalSheet IsVisible="{Binding IsVocalSheet}"/>
           <v:SettingsSheet IsVisible="{Binding IsSettingsSheet}"/>
+          <v:MemorySheet IsVisible="{Binding IsMemorySheet}"/>
         </Panel>
       </Border>
     </Border>

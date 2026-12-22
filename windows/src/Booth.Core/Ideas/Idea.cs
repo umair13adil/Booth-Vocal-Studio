@@ -52,6 +52,8 @@ public sealed class Idea
 public sealed class IdeasState
 {
     public IdeaChoices Choices { get; set; } = new();
+    /// The answers Booth filled in from the singer's past songs.
+    public IdeaChoices? Usual { get; set; }
     public VocalTraits? Traits { get; set; }
     public IdeaBrief? Heard { get; set; }
     /// The take these were measured from.
