@@ -45,6 +45,8 @@ public sealed partial class Producer
         catch
         {
             song.Arrangement = before;   // the guide on disk is still the old key's
+            // The DAW project may already hold the new key: write the song back.
+            try { await SyncSongAsync(song, CancellationToken.None); } catch (Exception e) when (e is IOException or InvalidOperationException) { }
             throw;
         }
         MarkTakes(song, before.Key);
@@ -52,8 +54,14 @@ public sealed partial class Producer
         if (song.AutoNamed && song.Title.Contains(before.Key.LongName)) ImproveName(song, song.Title.Replace(before.Key.LongName, key.LongName));
         Log.Step("song_key", $"{before.Key.LongName} → {key.LongName}");
         Library.Save(song);
+        if (song.Versions.Count > 0) await SyncSongAsync(song, ct);
         LastSummary = $"Your song is in {key.LongName} now. Same band, same chord changes.";
     }
+
+    /// Rendering the guide leaves the guide in the DAW project: the click, and no vocal. This puts back what Open in FL Studio
+    /// and live play should have: the song once it has a version (without a take that's in another key), or else the guide.
+    Task SyncSongAsync(Song song, CancellationToken ct) =>
+        Engine.SyncAsync(song, song.Versions.Count > 0 ? Mix(song, vocal: !TakeOutOfKey(song)) : Mix(song, vocal: false, forGuide: true), Log, ct);
 
     static void MarkTakes(Song song, MusicalKey key)
     {
