@@ -309,6 +309,44 @@ public class IdeaRecommenderTests
     }
 
     [Fact]
+    public void EveryGenreHasAGrooveForEveryFeel()
+    {
+        foreach (var g in GenreInfo.All)
+        {
+            var grooves = IdeaRules.Grooves(g);
+            Assert.Contains(g.DefaultDrums(), grooves);
+            Assert.Equal(Enum.GetValues<Feel>().Order(), grooves.Select(d => IdeaRules.FeelOf(d)!.Value).Distinct().Order());
+            Assert.NotEqual(g.DefaultKit(), IdeaRules.OtherKit(g));
+            Assert.DoesNotContain(g, GenreFit.Neighbours(g));
+            // Its own keyboard, bass and strings, not only borrowed ones.
+            foreach (var role in new[] { LaneRole.Keys, LaneRole.Bass, LaneRole.Pad })
+                Assert.Contains(FlSounds.All, s => s.Role == role && s.Suits.Contains(g));
+        }
+    }
+
+    [Fact]
+    public void AskingOnlyForAGenreGivesItsOwnDrums()
+    {
+        foreach (var g in GenreInfo.All)
+            foreach (var bpm in new[] { 92, 122 })
+            {
+                var input = Shared.Value with { Song = Shared.Value.Song with { Bpm = bpm, Tempo = bpm } };
+                Assert.Equal(g.DefaultDrums(), IdeaRecommender.Three(input, new IdeaChoices { Genre = g })[0].Spec.Groove);
+            }
+    }
+
+    [Fact]
+    public void TheNewGenresReachTheThirdIdea()
+    {
+        var thirds = EveryChoice().Select(c => IdeaRecommender.Three(Shared.Value, c)[2].Spec.Genre).ToHashSet();
+        foreach (var g in new[] { Genre.Jazz, Genre.Funk, Genre.Rock, Genre.House }) Assert.Contains(g, thirds);
+
+        // House needs a dance tempo: at 122 BPM it is an ordinary third idea for an Afrobeats singer.
+        var fast = Shared.Value with { Song = Shared.Value.Song with { Bpm = 122, Tempo = 122 } };
+        Assert.Contains(EveryChoice().Where(c => c.Genre == Genre.Afrobeats), c => IdeaRecommender.Three(fast, c)[2].Spec.Genre == Genre.House);
+    }
+
+    [Fact]
     public void KeysStayOutOfTheSingersRange()
     {
         foreach (var mid in Enumerable.Range(48, 28)) Assert.True(Math.Abs(IdeaRules.KeysLow(mid) + 7 - mid) >= 6);

@@ -28,6 +28,10 @@ public sealed class FlKit
         [Genre.Rnb] = ["HipHop-Trap", "Chillout", "Basic"],
         [Genre.Ballad] = ["Chillout", "Chillout-Ambient", "Basic"],
         [Genre.Afrobeats] = ["HipHop-Trap", "EDM-House", "Basic"],
+        [Genre.Jazz] = ["Jazz", "Chillout", "Basic"],
+        [Genre.Funk] = ["Funk", "Chillout", "Basic"],
+        [Genre.Rock] = ["Rock", "Chillout", "Basic"],
+        [Genre.House] = ["EDM-House", "Chillout", "Basic"],
     };
 
     public Dictionary<LaneRole, string[]> ChannelNames { get; init; } = new()
@@ -49,6 +53,8 @@ public sealed class FlKit
         // EDM-House has no full-kit FPC (its drums are BassDrum/Drumpad synths), so the tight kit is Basic's one-shots.
         [DrumKit.Tight] = ["Basic", "Club Basic", "Funk"],
         [DrumKit.Brushed] = ["Jazz", "Funk", "Chillout", "Basic"],
+        [DrumKit.Rock] = ["Rock", "Funk", "Basic"],
+        [DrumKit.Funk] = ["Funk", "Rock", "Basic"],
     };
 
     /// Single-hit sampler names per General MIDI drum note, used when a kit has no FPC.
@@ -61,6 +67,7 @@ public sealed class FlKit
         [Arranger.ClosedHat] = ["Hi-Hats", "HiHat", "Hihat", "Hat", "808 HiHat", "Closed"],
         [Arranger.OpenHat] = ["Open Hat", "OpenHat", "Open"],
         [Arranger.Crash] = ["Crash", "Cymbal", "Ride"],
+        [Arranger.Ride] = ["Ride"],
         [50] = ["Tom", "Hi Tom"], [47] = ["Tom", "Mid Tom"], [45] = ["Tom", "Low Tom"], [43] = ["Tom", "Floor Tom"],
     };
 
@@ -72,6 +79,7 @@ public sealed class FlKit
         [Arranger.Snare] = [Arranger.Clap],
         [Arranger.OpenHat] = [Arranger.ClosedHat],
         [Arranger.Crash] = [Arranger.OpenHat, Arranger.ClosedHat],
+        [Arranger.Ride] = [Arranger.ClosedHat, Arranger.OpenHat],
         [50] = [Arranger.Snare], [47] = [Arranger.Snare], [45] = [Arranger.Snare], [43] = [Arranger.Kick],
     };
 
@@ -252,11 +260,11 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
     }
 
     /// The sounds in FlSounds that this FL Studio really has. Two entries that turn out to be the same instrument with
-    /// the same settings count once, so ideas never "differ" only in name.
+    /// the same settings count once, for the genres of both, so ideas never "differ" only in name.
     public Task<IReadOnlyList<IdeaSound>> IdeaSoundsAsync(CancellationToken ct = default) => Task.Run<IReadOnlyList<IdeaSound>>(() =>
     {
         var trims = kit.LevelTrims;
-        var seen = new HashSet<string>();
+        var seen = new Dictionary<string, int>();   // what it sounds like -> its place in the list
         var o = new List<IdeaSound>();
         foreach (var s in FlSounds.All)
         {
@@ -267,7 +275,9 @@ public sealed class FlStudioEngine(FlStudioInstall install, FlKit kit, IFlRender
             var block = p.ChannelBlocks().First(b => b.Id == ch.Id).Block;
             // Everything that shapes the sound: plugin and its settings, sample, envelopes. Not its name or number.
             var bytes = block.Where(e => e.Id is not (FlpProject.ChannelNew or FlpProject.ChannelName or FlpProject.RoutedTo) && e.Id >= 192).SelectMany(e => e.Data).ToArray();
-            if (seen.Add($"{s.Role}|{MixWindow.Hash(bytes)}")) o.Add(sound);
+            if (seen.TryAdd($"{s.Role}|{MixWindow.Hash(bytes)}", o.Count)) { o.Add(sound); continue; }
+            var same = seen[$"{s.Role}|{MixWindow.Hash(bytes)}"];
+            o[same] = o[same] with { Suits = [.. o[same].Suits.Union(s.Suits)] };
         }
         return o;
     }, ct);

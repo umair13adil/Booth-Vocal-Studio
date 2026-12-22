@@ -176,6 +176,40 @@ public class FlStudioEngineTests : IDisposable
         Assert.Equal(1, back.Events.First(e => e.Id == FlpProject.SongMode).Data[0]);
     }
 
+    /// The new genres on templates laid out like FL Studio 2024's, and on a machine that has none of them.
+    [Theory]
+    [InlineData(Genre.Jazz, "Jazz", true)]
+    [InlineData(Genre.Funk, "Funk", true)]
+    [InlineData(Genre.Rock, "Rock", true)]
+    [InlineData(Genre.House, "EDM-House", false)]
+    public void NewGenresUseTheirOwnTemplates(Genre genre, string template, bool fullKit)
+    {
+        var a = Arrangement.For(genre, new MusicalKey(9, true), genre.DefaultBpm());
+        Engine().Build(Mix(a), new StepLog(), out var bare);
+        Assert.Equal("Chillout", bare.BaseTemplate);
+        Assert.Superset(new HashSet<LaneRole> { LaneRole.Keys, LaneRole.Bass, LaneRole.Drums }, bare.Lanes.Keys.ToHashSet());
+
+        foreach (var name in new[] { "Jazz", "Funk", "Rock" }) Template(name, ("Drums", "FPC", ""), ("Bass", "DirectWave", ""), ("Keyboard 1", "DirectWave", ""), ("Strings", "DirectWave", ""));
+        Template("EDM-House", ("Kick", "BassDrum", ""), ("Snare", "Drumpad", ""), ("Hi-Hats", "Drumpad", ""), ("Cymbals", "FPC", ""), ("Sub 1", "3x Osc", ""), ("Pad", "Flex", ""));
+        var p = Engine().Build(Mix(a), new StepLog(), out var wiring);
+        Assert.Equal(template, wiring.BaseTemplate);
+        Assert.Contains(genre == Genre.House ? "Sub 1" : "Bass", wiring.Lanes[LaneRole.Bass]);
+        Assert.Equal(fullKit, wiring.DrumFpc is not null);
+        // House's own drums are synths Booth can't address by note, so it plays one-shots from Basic.
+        Assert.StartsWith(fullKit ? template : "Basic", wiring.Lanes[LaneRole.Drums]);
+        var back = FlpProject.Parse(p.ToBytes());
+        Assert.Equal(genre.DefaultBpm(), back.TempoBpm);
+        var drums = back.Patterns()[back.PatternNames().First(kv => kv.Value == "Drums").Key];
+        Assert.Equal(Arranger.Drums(a).Count, drums.Count);   // every hit has a sound to play on
+    }
+
+    void Template(string name, params (string, string, string)[] channels)
+    {
+        var d = Path.Combine(dir, "Templates", "Genres", name);
+        Directory.CreateDirectory(d);
+        FakeFlp.Make("25.2.3.5124", channels).Save(Path.Combine(d, name + ".flp"));
+    }
+
     [Fact]
     public void KitWithoutFpcMapsPiecesToSamplers()
     {

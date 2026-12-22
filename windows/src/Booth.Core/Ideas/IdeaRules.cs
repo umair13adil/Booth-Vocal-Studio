@@ -26,23 +26,36 @@ public static class IdeaRules
 
     public static double GrooveEnergy(DrumStyle? d) => d switch
     {
-        null => 0.05, DrumStyle.Halftime => 0.35, DrumStyle.Lazy => 0.42, DrumStyle.Straight => 0.58, DrumStyle.Afro => 0.75, _ => 0.92,
+        null => 0.05, DrumStyle.Halftime => 0.35, DrumStyle.Lazy => 0.42, DrumStyle.Swing => 0.48, DrumStyle.Straight => 0.58, DrumStyle.Afro => 0.75,
+        DrumStyle.FourFloor => 0.82, DrumStyle.Funky => 0.85, _ => 0.92,
     };
 
     public static Feel? FeelOf(DrumStyle? d) => d switch
     {
-        null => null, DrumStyle.Lazy => Feel.LaidBack, DrumStyle.Straight => Feel.Straight, DrumStyle.Halftime => Feel.HalfTime, _ => Feel.Groovy,
+        null => null, DrumStyle.Lazy or DrumStyle.Swing => Feel.LaidBack, DrumStyle.Straight or DrumStyle.FourFloor => Feel.Straight, DrumStyle.Halftime => Feel.HalfTime, _ => Feel.Groovy,
     };
 
     public static (double Swing, double Human) Timing(DrumStyle? d) => d switch
     {
-        DrumStyle.Lazy => (0.75, 0.85), DrumStyle.Straight => (0.1, 0.5), DrumStyle.Halftime => (0.45, 0.6), DrumStyle.Afro => (0.3, 0.6), DrumStyle.Busy => (0.35, 0.5), _ => (0.3, 0.7),
+        DrumStyle.Lazy => (0.75, 0.85), DrumStyle.Straight => (0.1, 0.5), DrumStyle.Halftime => (0.45, 0.6), DrumStyle.Afro => (0.3, 0.6), DrumStyle.Busy => (0.35, 0.5),
+        DrumStyle.Swing => (1, 0.7), DrumStyle.Funky => (0.2, 0.45), DrumStyle.FourFloor => (0, 0.2), _ => (0.3, 0.7),
+    };
+
+    /// The drum styles that suit a genre. Every genre has one for each feel, so any style the singer asks for can be kept.
+    public static DrumStyle[] Grooves(Genre g) => g switch
+    {
+        Genre.Jazz => [DrumStyle.Swing, DrumStyle.Straight, DrumStyle.Halftime, DrumStyle.Funky],
+        Genre.Funk => [DrumStyle.Funky, DrumStyle.Straight, DrumStyle.Halftime, DrumStyle.Lazy],
+        Genre.Rock => [DrumStyle.Straight, DrumStyle.Busy, DrumStyle.Halftime, DrumStyle.Lazy],
+        Genre.House => [DrumStyle.FourFloor, DrumStyle.Afro, DrumStyle.Halftime, DrumStyle.Lazy],
+        _ => [DrumStyle.Lazy, DrumStyle.Straight, DrumStyle.Busy, DrumStyle.Halftime, DrumStyle.Afro],
     };
 
     /// A second kit that also works for the genre.
     public static DrumKit OtherKit(Genre g) => g switch
     {
-        Genre.Lofi or Genre.Ballad => DrumKit.Brushed, Genre.Afrobeats => DrumKit.Tight, _ => DrumKit.Dusty,
+        Genre.Lofi or Genre.Ballad => DrumKit.Brushed, Genre.Afrobeats or Genre.Funk or Genre.Rock => DrumKit.Tight,
+        Genre.House => DrumKit.EightOhEight, _ => DrumKit.Dusty,
     };
 
     /// The vocal's own sound for an idea: the room comes from the ambience, the tone from the mood and from how

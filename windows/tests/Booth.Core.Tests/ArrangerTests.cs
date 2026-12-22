@@ -49,6 +49,39 @@ public class ArrangerTests
     }
 
     [Fact]
+    public void EveryGenreAndDrumStylePlaysItsOwnPattern()
+    {
+        static string Bar(List<NoteEvent> ev) => string.Join(" ", ev.Where(e => e.Bar == 14).Select(e => $"{Math.Round(e.Beat, 1)}:{e.Note}").Order());
+        var straight = GenreInfo.All.Select(g => Make(g) with { Feel = 0 }).ToList();
+        Assert.Equal(GenreInfo.All.Length, straight.Select(a => Bar(Arranger.Bass(a)) + "|" + Bar(Arranger.Keys(a))).Distinct().Count());
+        var styles = Enum.GetValues<DrumStyle>();
+        Assert.Equal(styles.Length, styles.Select(d => Bar(Arranger.Drums(Make() with { DrumStyle = d, Feel = 0 }))).Distinct().Count());
+        // No drum is struck twice at once.
+        foreach (var d in new[] { DrumStyle.Swing, DrumStyle.Funky, DrumStyle.FourFloor })
+            Assert.All(Arranger.Drums(Make() with { DrumStyle = d, Fills = 0 }).GroupBy(e => (e.Bar, e.Beat, e.Note)), g => Assert.Single(g));
+    }
+
+    [Fact]
+    public void JazzBassWalksIntoTheNextChord()
+    {
+        var a = Make(Genre.Jazz);
+        var bass = Arranger.Bass(a).ToLookup(e => e.Bar);
+        for (var bar = 5; bar < a.TotalBars; bar++)
+        {
+            Assert.Equal(4, bass[bar].Count());
+            Assert.Equal(bass[bar + 1].First().Note - 1, bass[bar].Last().Note);
+        }
+    }
+
+    [Fact]
+    public void HouseKicksOnEveryBeat()
+    {
+        var a = Make(Genre.House);
+        foreach (var bar in Enumerable.Range(5, 32))
+            Assert.Equal([1, 2, 3, 4], Arranger.Drums(a).Where(e => e.Bar == bar && e.Note == Arranger.Kick).Select(e => e.Beat));
+    }
+
+    [Fact]
     public void BassFollowsChordRoots()
     {
         var a = Make();

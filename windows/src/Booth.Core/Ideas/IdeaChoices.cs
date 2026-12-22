@@ -88,7 +88,8 @@ public static class GenreFit
     /// The tempos each genre is usually felt at.
     public static (double Low, double High) Tempo(Genre g) => g switch
     {
-        Genre.Lofi => (68, 96), Genre.Acoustic => (72, 128), Genre.Rnb => (60, 100), Genre.Ballad => (54, 88), _ => (94, 122),
+        Genre.Lofi => (68, 96), Genre.Acoustic => (72, 128), Genre.Rnb => (60, 100), Genre.Ballad => (54, 88),
+        Genre.Jazz => (70, 160), Genre.Funk => (88, 120), Genre.Rock => (92, 160), Genre.House => (114, 130), _ => (94, 122),
     };
 
     /// Octaves outside the genre's tempo range (0 = inside).
@@ -100,16 +101,21 @@ public static class GenreFit
 
     public static double Energy(Genre g) => g switch
     {
-        Genre.Lofi => 0.35, Genre.Acoustic => 0.5, Genre.Rnb => 0.5, Genre.Ballad => 0.3, _ => 0.8,
+        Genre.Lofi => 0.35, Genre.Acoustic => 0.5, Genre.Rnb => 0.5, Genre.Ballad => 0.3,
+        Genre.Jazz => 0.45, Genre.Funk => 0.75, Genre.Rock => 0.8, Genre.House => 0.85, _ => 0.8,
     };
 
-    /// Genres a singer of `g` would find a small step away, nearest first.
+    /// Genres a singer of `g` would find a small step away. Which one wins is up to the mood, the feel and the tempo.
     public static Genre[] Neighbours(Genre g) => g switch
     {
-        Genre.Lofi => [Genre.Rnb, Genre.Acoustic],
-        Genre.Acoustic => [Genre.Ballad, Genre.Lofi],
-        Genre.Rnb => [Genre.Lofi, Genre.Afrobeats],
-        Genre.Ballad => [Genre.Acoustic, Genre.Rnb],
-        _ => [Genre.Rnb, Genre.Lofi],
+        Genre.Lofi => [Genre.Rnb, Genre.Acoustic, Genre.Jazz],
+        Genre.Acoustic => [Genre.Ballad, Genre.Lofi, Genre.Rock],
+        Genre.Rnb => [Genre.Lofi, Genre.Afrobeats, Genre.Funk],
+        Genre.Ballad => [Genre.Acoustic, Genre.Rnb, Genre.Jazz],
+        Genre.Jazz => [Genre.Lofi, Genre.Rnb, Genre.Funk],
+        Genre.Funk => [Genre.Rnb, Genre.House, Genre.Jazz],
+        Genre.Rock => [Genre.Acoustic, Genre.Funk, Genre.Ballad],
+        Genre.House => [Genre.Afrobeats, Genre.Funk, Genre.Rnb],
+        _ => [Genre.Rnb, Genre.House, Genre.Lofi],
     };
 }

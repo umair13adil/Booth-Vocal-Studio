@@ -123,13 +123,15 @@ public sealed class IdeaClipsTests : IDisposable
     [Fact]
     public async Task OnlySoundsThisFlHasAreOffered()
     {
-        var ids = (await Engine(new FakeFl()).IdeaSoundsAsync()).Select(s => s.Id).ToList();
+        var sounds = await Engine(new FakeFl()).IdeaSoundsAsync();
+        var ids = sounds.Select(s => s.Id).ToList();
         Assert.Contains("Chillout/Piano", ids);
         Assert.Contains("HipHop-Trap/Synth 1", ids);
         Assert.DoesNotContain("Jazz/Keyboard 1", ids);   // "Jazz Trio" is another template
         Assert.DoesNotContain("Rock/Keyboard 1", ids);
-        // The two subs are the same plugin with the same settings here, so they count once.
-        Assert.Single(ids, i => i.EndsWith("Sub 1"));
+        // The two subs are the same plugin with the same settings here, so they count once,
+        // for the genres of both.
+        Assert.Superset(new HashSet<Genre> { Genre.Lofi, Genre.Rnb }, Assert.Single(sounds, s => s.Id.EndsWith("Sub 1")).Suits.ToHashSet());
         Assert.Contains(IdeaSound.KitId(DrumKit.EightOhEight), ids);
     }
 

@@ -314,7 +314,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     public MainViewModel()
     {
-        foreach (var g in GenreInfo.All) GenreChips.Add(new GenreChoice(g, g.Title()) { IsSelected = g == NewGenre });
+        foreach (var g in GenreInfo.Starters) GenreChips.Add(new GenreChoice(g, g.Title()) { IsSelected = g == NewGenre });
         StartModes.Add(new StartModeItem(new("band", "IconMic", "Record my voice", "Sing to a click and guide chords in the key and tempo above. Booth builds the band around your take.")));
         StartModes.Add(new StartModeItem(new("raw", "IconWaveMic", "Sing it raw", "No click, no chords. Sing your version first; Booth finds the tempo and chords from your voice, step by step.")));
         StartModes.Add(new StartModeItem(new("overSong", "IconMusicList", "Sing over a song", "Drop in a backing track and record on top. Booth takes the tempo from the song.")));
@@ -539,7 +539,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnNewVibeChanged(string value)
     {
         var l = value.ToLowerInvariant();
-        foreach (var g in GenreInfo.All)
+        foreach (var g in GenreInfo.Starters)
             if (l.Contains(g.Title().ToLowerInvariant()) || (g == Genre.Lofi && l.Contains("lofi"))) { NewGenre = g; break; }
         if (Regex.Match(l, @"(\d{2,3})\s*bpm") is { Success: true } m && int.TryParse(m.Groups[1].Value, out var n)) NewBpm = Math.Clamp(n, 50, 180);
     }

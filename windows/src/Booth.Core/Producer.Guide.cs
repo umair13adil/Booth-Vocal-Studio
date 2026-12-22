@@ -134,7 +134,7 @@ public sealed partial class Producer
             {
                 var pick = arr.Genre switch
                 {
-                    Genre.Lofi => "Lo-fi intimate", Genre.Ballad => "Big Room", Genre.Rnb or Genre.Afrobeats => "Pop shine", _ => "Warm",
+                    Genre.Lofi => "Lo-fi intimate", Genre.Ballad => "Big Room", Genre.Rnb or Genre.Afrobeats or Genre.Funk or Genre.Rock or Genre.House => "Pop shine", _ => "Warm",
                 };
                 return VocalSound.Presets.Select(p => new GuideOption(p.Name, p.Name, VocalSoundInfo.Blurb(p.Name), p.Name == pick))
                     .Append(new GuideOption("dry", "No effects", "Your dry voice, nothing added.")).ToList();
@@ -187,7 +187,8 @@ public sealed partial class Producer
             case GuideStep.Band:
             {
                 var o = new List<GuideOption> { new("keys", "Just keys", "Piano chords under your voice. Nothing else.") };
-                foreach (var g in GenreInfo.All)
+                // A song made from an idea can be in a genre the guide doesn't offer; keep it on the list.
+                foreach (var g in GenreInfo.Starters.Append(arr.Genre).Distinct())
                     o.Add(new($"g:{g}", $"{g.Title()} band",
                         $"{g.KeysSound()}, bass and a {g.DefaultKit().Name().ToLowerInvariant()} ({g.DefaultDrums().Title().ToLowerInvariant()}).", g == arr.Genre));
                 o.Add(new("full", "Full band + strings", "Your genre's band with a string pad on the choruses."));

@@ -20,7 +20,7 @@ public static class IdeaRecommender
         var heard = IdeaBrief.Heard(input.Traits, input.Song.Key, input.Song.ExactBpm);
         var brief = IdeaBrief.From(choices, heard);
         var all = Candidates(input, brief, choices).Select(s => (Spec: s, Score: Score(s, input, brief, choices))).ToList();
-        var fresh = all.Where(x => shown?.Contains(x.Spec.Signature) != true).ToList();
+        var fresh = shown is { Count: > 0 } ? all.Where(x => !shown.Contains(x.Spec.Signature)).ToList() : all;
         if (fresh.Count < 3) fresh = all;
         fresh = Sorted(fresh);
 
@@ -60,19 +60,23 @@ public static class IdeaRecommender
     }
 
     static List<(IdeaSpec Spec, double Score)> Sorted(IEnumerable<(IdeaSpec Spec, double Score)> x) =>
-        x.OrderByDescending(c => c.Score).ThenBy(c => c.Spec.Signature, StringComparer.Ordinal).ToList();
+        x.Order(Comparer<(IdeaSpec Spec, double Score)>.Create((a, b) => BestFirst(a.Spec, a.Score, b.Spec, b.Score))).ToList();
+
+    /// Highest score first. The name only settles ties, so it isn't built for every candidate.
+    static int BestFirst(IdeaSpec a, double scoreA, IdeaSpec b, double scoreB) =>
+        scoreB.CompareTo(scoreA) is var c and not 0 ? c : string.CompareOrdinal(a.Signature, b.Signature);
 
     /// The best candidate that differs enough from the ones picked so far, preferring bigger differences. Asks for two
     /// kinds of difference; settles for less only when the singer's locks leave nothing else.
     static IdeaSpec? Pick(IEnumerable<(IdeaSpec Spec, double Score)> from, List<(IdeaSpec Spec, IdeaRole)> picked, IdeaInput input, int atLeast = 2)
     {
-        var pool = from.Where(x => picked.All(p => p.Spec.Signature != x.Spec.Signature))
+        var pool = from.Where(x => picked.All(p => p.Spec != x.Spec))
             .Select(x => (x.Spec, x.Score, Apart: picked.Count == 0 ? 4 : picked.Min(p => Differences(x.Spec, p.Spec, input).Count))).ToList();
         for (var need = atLeast; need >= 1; need--)
         {
             var ok = pool.Where(x => x.Apart >= need).ToList();
             if (ok.Count > 0)
-                return ok.OrderByDescending(x => x.Score + 0.15 * x.Apart).ThenBy(x => x.Spec.Signature, StringComparer.Ordinal).First().Spec;
+                return ok.Aggregate((a, b) => BestFirst(a.Spec, a.Score + 0.15 * a.Apart, b.Spec, b.Score + 0.15 * b.Apart) <= 0 ? a : b).Spec;
         }
         return null;
     }
@@ -104,10 +108,10 @@ public static class IdeaRecommender
         var bestFit = input.ChordFit.Values.DefaultIfEmpty(0).Max();
         var chordStyles = Enum.GetValues<ChordFinder.Style>().Where(s => input.Chords.ContainsKey(s) && input.ChordFit[s] >= bestFit - ChordClash).ToList();
         var keys = input.Sounds.Where(s => s.Role == LaneRole.Keys).Select(s => (string?)s.Id).DefaultIfEmpty(null).ToList();
-        DrumStyle?[] grooves = input.FreeTime ? [null] : [null, .. Enum.GetValues<DrumStyle>().Select(d => (DrumStyle?)d)];
         foreach (var genre in GenreInfo.All)
         {
             if (c.IsLocked(IdeaField.Genre) && genre != c.Genre) continue;
+            DrumStyle?[] grooves = input.FreeTime ? [null] : [null, .. IdeaRules.Grooves(genre).Select(d => (DrumStyle?)d)];
             foreach (var type in Enum.GetValues<Production>())
             {
                 if (c.IsLocked(IdeaField.Type) && type != c.Type) continue;
@@ -136,7 +140,7 @@ public static class IdeaRecommender
 
         // What the singer asked for counts more than what Booth guessed.
         double Weight(object? asked) => asked is null ? 0.5 : 1;
-        score += Weight(c.Genre) * (s.Genre == brief.Genre ? 1 : Array.IndexOf(GenreFit.Neighbours(brief.Genre), s.Genre) switch { 0 => 0.55, 1 => 0.45, _ => 0.15 });
+        score += Weight(c.Genre) * (s.Genre == brief.Genre ? 1 : GenreFit.Neighbours(brief.Genre).Contains(s.Genre) ? 0.5 : 0.15);
         score += Weight(c.Type) * (s.Type == brief.Type ? 0.7 : 0);
         score += Weight(c.Style) * (IdeaRules.FeelOf(s.Groove) == brief.Style ? 0.6 : 0);
 
@@ -146,7 +150,8 @@ public static class IdeaRecommender
         // Half-time drums make a fast vocal feel slow.
         var felt = s.Groove == DrumStyle.Halftime && bpm > 110 ? bpm / 2 : bpm;
         score -= 1.2 * GenreFit.TempoGap(s.Genre, felt);
-        if (s.Groove == s.Genre.DefaultDrums()) score += 0.2;
+        // Someone who asks for house and says nothing about the style expects house drums, whatever the voice suggests.
+        if (s.Groove == s.Genre.DefaultDrums()) score += c.Genre == s.Genre && c.Style is null ? 0.8 : 0.2;
         if (s.Kit != s.Genre.DefaultKit()) score -= 0.12;
 
         score += 0.8 * (input.ChordFit[s.Chords] - input.ChordFit.Values.Max());

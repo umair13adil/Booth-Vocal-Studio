@@ -121,6 +121,10 @@ tempo and key, check them against a click, or say you sang without a beat (held 
 mood, type, ambience, style and genre. Anything left on **Let Booth decide** follows your voice, and a locked choice
 holds for all three.
 
+The genres are lo-fi, acoustic, R&B, pop ballad, Afrobeats, jazz (swung hats, walking bass), funk (sixteenths, ghost
+notes), rock (driving eighths) and house (four on the floor). Jazz, funk, rock and house are only offered here, not on
+the start screen, the guided steps or the jam. Ardour has no rock or funk kit, so it plays those on the tight kit.
+
 The same 20 or so seconds of each idea are rendered and matched in loudness, and switching between them (or pressing
 1, 2, 3) keeps your place. **Use this one** makes it your song as a new version, rendered in full. Until then nothing in
 the song changes. **More like this** gives three close variations, and **Three new ideas** never repeats one you heard
@@ -140,6 +144,7 @@ dotnet run --project tools\Booth.FlProbe -- ideas C:\temp\booth-ideas "C:\path\t
 
 `sounds` measures every sound and writes `%APPDATA%\Booth\fl-levels.json`, which Booth uses from then on. `ideas` makes
 three ideas for each vocal you give it (or for a made-up one), says what it heard, and times one launch against three.
+`-- e2e C:\temp\booth-e2e Jazz Funk Rock House` renders a short song in each new genre and measures every part alone.
 This mode has not been run on a real FL Studio yet.
 
 ## Song names
