@@ -227,8 +227,14 @@ public sealed partial class InstrumentCard(InstrumentChoice choice, bool now) : 
     [ObservableProperty] bool isSelected;
 }
 
-/// One heading in the sound picker and the instruments under it.
-public sealed record InstrumentGroup(string Title, IReadOnlyList<InstrumentCard> Cards);
+/// One kind of instrument in the sound picker. One is open at a time: FL Studio's templates have well over a hundred sounds.
+public sealed partial class InstrumentGroup(string title, IReadOnlyList<InstrumentCard> cards) : ObservableObject
+{
+    public string Title { get; } = title;
+    public IReadOnlyList<InstrumentCard> Cards { get; } = cards;
+    public string Label => $"{Title} · {Cards.Count}";
+    [ObservableProperty] bool isOpen;
+}
 
 public sealed partial class FxCard(MainViewModel owner, string id, string name, string plugin, string lo, string hi, string about) : ObservableObject
 {
@@ -1382,6 +1388,7 @@ public sealed partial class MainViewModel : ObservableObject
         Swing = a.Swing * 100; Feel = a.Feel * 100; Fills = a.Fills * 100;
         Instruments.Clear();
         InstrumentGroups.Clear();
+        OpenGroup = null;
         soundNeedsFlClosed = Producer.Engine is FlStudioEngine && FlStudioInstall.IsRunning();
         foreach (var n in new[] { nameof(SoundIsDrums), nameof(SoundTitle), nameof(SoundIntro), nameof(SoundFooter), nameof(SoundWait), nameof(SoundWaits), nameof(UseLabel), nameof(CanUseSound) }) OnPropertyChanged(n);
         Sheet = Sheet.Sound;
@@ -1397,6 +1404,7 @@ public sealed partial class MainViewModel : ObservableObject
                     foreach (var c in cards) Instruments.Add(c);
                     InstrumentGroups.Add(new InstrumentGroup(kind.Title(), cards));
                 }
+                if ((InstrumentGroups.FirstOrDefault(g => g.Cards.Any(c => c.Now)) ?? InstrumentGroups.FirstOrDefault()) is { } open) PickInstrumentGroup(open);
                 OnPropertyChanged(nameof(UseLabel));
                 OnPropertyChanged(nameof(CanUseSound));
             }
@@ -1406,6 +1414,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     [RelayCommand] void PickKit(KitCard k) { foreach (var x in Kits) x.IsSelected = x == k; OnPropertyChanged(nameof(UseLabel)); }
     [RelayCommand] void PickStyle(StyleChoice d) { foreach (var x in DrumStyles) x.IsSelected = x == d; }
+    [ObservableProperty] InstrumentGroup? openGroup;
+    [RelayCommand] void PickInstrumentGroup(InstrumentGroup g) { foreach (var x in InstrumentGroups) x.IsOpen = x == g; OpenGroup = g; }
     [RelayCommand] void PickInstrument(InstrumentCard c) { foreach (var x in Instruments) x.IsSelected = x == c; OnPropertyChanged(nameof(UseLabel)); OnPropertyChanged(nameof(CanUseSound)); }
 
     void ApplyDrumChoice(Song s)
@@ -1453,7 +1463,7 @@ public sealed partial class MainViewModel : ObservableObject
             Producer.SetInstrument(s, SoundRole, pick.Choice);
             MarkDirty();
             RefreshSong();
-            await Run($"Swapping the {SoundRole.Title().ToLowerInvariant()} sound", ct => Producer.CommitVersionAsync(s, $"{SoundRole.Title().ToLowerInvariant()} on {pick.Name}", ct));
+            await Run($"Putting {pick.Name} in your song. You hear it when this is done", ct => Producer.CommitVersionAsync(s, $"{SoundRole.Title().ToLowerInvariant()} on {pick.Name}", ct));
         }
     }
 

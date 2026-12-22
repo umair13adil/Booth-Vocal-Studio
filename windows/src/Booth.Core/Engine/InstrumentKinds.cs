@@ -21,6 +21,9 @@ public static partial class InstrumentKinds
         _ => "Synths",
     };
 
+    /// Plugins that play back a recording (a sliced drum loop, a sung or spoken phrase), so Booth's notes would not come out as notes.
+    public static bool PlaysNotes(string plugin) => !RecordingPlugins().IsMatch(plugin);
+
     public static InstrumentKind Of(string name, string plugin = "") => ByWord(name) ?? ByWord(plugin) ?? InstrumentKind.Synth;
 
     static InstrumentKind? ByWord(string s) =>
@@ -48,10 +51,11 @@ public static partial class InstrumentKinds
     }
 
     [GeneratedRegex(@"bass|\bsub\b|808", RegexOptions.IgnoreCase)] private static partial Regex BassWords();
-    [GeneratedRegex(@"\b(kick|snare|clap|hat|hihat|perc|percussion|crash|ride|tom|shaker|cymbal|fx|sfx|riser|sweep|impact|noise)s?\b", RegexOptions.IgnoreCase)] private static partial Regex EffectWords();
+    [GeneratedRegex(@"\b(drum|kick|snare|clap|hat|hihat|perc|percussion|crash|ride|tom|shaker|cymbal|fx|sfx|riser|sweep|impact|noise)s?\b", RegexOptions.IgnoreCase)] private static partial Regex EffectWords();
     [GeneratedRegex(@"\b(string|pad|choir|violin|viola|cello|orchestra|atmosphere|ambience|vox)s?\b", RegexOptions.IgnoreCase)] private static partial Regex StringWords();
     [GeneratedRegex(@"guitar|\b(pluck|harp|bell|mallet|marimba|vibraphone|vibes|sitar)s?\b", RegexOptions.IgnoreCase)] private static partial Regex GuitarWords();
-    [GeneratedRegex(@"\b(brass|trumpet|trombone|sax|saxophone|flute|clarinet|horn)(e?s)?\b", RegexOptions.IgnoreCase)] private static partial Regex BrassWords();
+    [GeneratedRegex(@"wind\b|\b(brass|trumpet|trombone|sax|saxophone|flute|clarinet|horn)(e?s)?\b", RegexOptions.IgnoreCase)] private static partial Regex BrassWords();
+    [GeneratedRegex(@"slice|granulizer|vocoder|audio clip", RegexOptions.IgnoreCase)] private static partial Regex RecordingPlugins();
     [GeneratedRegex(@"synth|\b(lead|arp|saw)s?\b", RegexOptions.IgnoreCase)] private static partial Regex SynthWords();
     [GeneratedRegex(@"piano|keyboard|\b(key|chord|organ|rhodes|wurli|wurlitzer|clav|clavinet)s?\b", RegexOptions.IgnoreCase)] private static partial Regex KeyWords();
 }
