@@ -21,6 +21,9 @@
     <!-- Jam: its own screen -->
     <Panel IsVisible="{Binding IsJam}"><v:JamView DataContext="{Binding Jam}"/></Panel>
 
+    <!-- Quick Vocal: its own screen, no music program behind it -->
+    <Panel IsVisible="{Binding IsQuick}"><v:QuickVocalView DataContext="{Binding Quick}"/></Panel>
+
     <DockPanel IsVisible="{Binding IsSongScreen}">
       <Border DockPanel.Dock="Top" Height="76" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="20,0,28,0">
         <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">

@@ -13,8 +13,25 @@ public partial class MainWindow : Window
         SizeChanged += (_, e) => Classes.Set("narrow", e.NewSize.Width < 1400);
         // Tunnel so the player keys work wherever focus is, except while typing.
         AddHandler(KeyDownEvent, OnKey, RoutingStrategies.Tunnel);
+        DragDrop.SetAllowDrop(this, true);
+        AddHandler(DragDrop.DragOverEvent, (_, e) =>
+        {
+            var take = DataContext is MainViewModel { TakesDrops: true } && BeatIn(e) is not null;
+            e.DragEffects = take ? DragDropEffects.Copy : DragDropEffects.None;
+            if (DataContext is MainViewModel vm) vm.Quick.Dragging = take;
+        });
+        AddHandler(DragDrop.DragLeaveEvent, (_, _) => { if (DataContext is MainViewModel vm) vm.Quick.Dragging = false; });
+        AddHandler(DragDrop.DropEvent, (_, e) =>
+        {
+            if (DataContext is not MainViewModel vm) return;
+            vm.Quick.Dragging = false;
+            if (vm.TakesDrops && BeatIn(e) is { } path) _ = vm.DropBeat(path);
+        });
         _ = new TourHost(this);   // after the keys above: the newest handler runs first, so an open walkthrough takes the keys
     }
+
+    /// The file being dragged over Booth. Quick Vocal says so when it isn't sound.
+    static string? BeatIn(DragEventArgs e) => e.Data.GetFiles()?.FirstOrDefault()?.TryGetLocalPath();
 
     /// Player shortcuts: Space play/pause, ←/→ 10 s, Shift+←/→ part, Home top, L loop, M mute, ↑/↓ volume, Esc close.
     void OnKey(object? sender, KeyEventArgs e)
@@ -50,6 +67,14 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
+        // Quick Vocal: R records and stops, Space plays the mix. Space never stops a recording.
+        if (vm.IsQuick && !vm.HasSheet && !vm.IsConfirmSheet && !vm.Setup.IsOpen && e.KeyModifiers == KeyModifiers.None && e.Key is Key.R or Key.Space)
+        {
+            if (e.Key == Key.R) vm.Quick.RecordCommand.Execute(null);
+            else if (!vm.Quick.Recording) vm.Quick.PlayCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
         if (!vm.ShowPlayer || vm.HasSheet || vm.IsConfirmSheet || e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Alt)) return;
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         if (vm.Setup.IsOpen) return;   // the player is behind the assistant
@@ -82,6 +107,7 @@ public partial class MainWindow : Window
         base.OnDataContextChanged(e);
         if (DataContext is not MainViewModel vm) return;
         vm.PickFileRequested += backing => _ = PickAsync(vm, backing);
+        vm.Quick.PickBeatRequested += () => _ = PickBeatAsync(vm);
         vm.PickLyricsFileRequested += () => _ = PickLyricsAsync(vm);
         vm.PropertyChanged += (_, a) =>
         {
@@ -101,6 +127,17 @@ public partial class MainWindow : Window
             FileTypeFilter = [new FilePickerFileType("Text") { Patterns = ["*.txt", "*.md"] }],
         });
         if (files.Count > 0 && files[0].TryGetLocalPath() is { } path) vm.OpenLyricsText(path);
+    }
+
+    async Task PickBeatAsync(MainViewModel vm)
+    {
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Choose your beat",
+            AllowMultiple = false,
+            FileTypeFilter = [new FilePickerFileType("Audio") { Patterns = QuickVocalViewModel.AudioFiles.Select(x => "*" + x).ToList() }],
+        });
+        if (files.Count > 0 && files[0].TryGetLocalPath() is { } path) await vm.DropBeat(path);
     }
 
     async Task PickAsync(MainViewModel vm, bool backing)

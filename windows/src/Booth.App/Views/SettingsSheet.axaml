@@ -21,6 +21,15 @@
     </Grid>
     <ScrollViewer MaxHeight="620">
       <StackPanel Spacing="10" Margin="0,0,12,0">
+        <!-- Quick Vocal or the studio -->
+        <TextBlock Classes="eyebrow" Text="HOW YOU WORK"/>
+        <StackPanel Orientation="Horizontal" Spacing="10" Margin="0,0,0,8">
+          <Button Classes="lg" Classes.on="{Binding SettingsQuick}" Content="Quick Vocal" FontSize="15" Command="{Binding PickSettingsModeCommand}" CommandParameter="quick"
+                  ToolTip.Tip="Sing over a beat. No music program or AI needed."/>
+          <Button Classes="lg" Classes.on="{Binding SettingsStudio}" Content="Studio" FontSize="15" Command="{Binding PickSettingsModeCommand}" CommandParameter="studio"
+                  ToolTip.Tip="Booth builds the band in FL Studio or Ardour."/>
+        </StackPanel>
+
         <!-- Studio engine -->
         <TextBlock Classes="eyebrow" Text="STUDIO ENGINE"/>
         <StackPanel Orientation="Horizontal" Spacing="10">

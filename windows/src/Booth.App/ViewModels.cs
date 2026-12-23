@@ -17,7 +17,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Booth.App;
 
-public enum Screen { Start, Record, Studio, Guide, SoundCheck, Jam, Ideas }
+public enum Screen { Start, Record, Studio, Guide, SoundCheck, Jam, Ideas, Quick }
 public enum Sheet { None, Sound, Vocal, Settings, Confirm, Lyrics, Memory }
 
 public static class BoothColors
@@ -365,6 +365,7 @@ public sealed partial class MainViewModel : ObservableObject
         _ = CheckEngineAsync();
         AudioIO.PreferredMic = Settings.Mic;
         MicPicker = new MicPickerViewModel(this);
+        Quick = new QuickVocalViewModel(this);
         Setup = new SetupViewModel(this);
     }
 
@@ -394,7 +395,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool IsGuide => Screen == Screen.Guide;
     public bool IsJam => Screen == Screen.Jam;
     /// Record, Guide, Studio and Sound check share the song header.
-    public bool IsSongScreen => !IsStart && !IsJam;
+    public bool IsSongScreen => !IsStart && !IsJam && !IsQuick;
     /// Live jamming (its own screen and audio).
     public JamViewModel Jam { get; }
     public bool HasSheet => Sheet is not (Sheet.None or Sheet.Confirm);
@@ -501,12 +502,13 @@ public sealed partial class MainViewModel : ObservableObject
     };
     public Geometry RoleIcon => (Geometry)Avalonia.Application.Current!.FindResource(RoleIconKey)!;
 
+    partial void OnScreenChanging(Screen value) { if (IsQuick) Quick.Stop(); }
     partial void OnScreenChanged(Screen value)
     {
-        foreach (var n in new[] { nameof(IsStart), nameof(IsRecord), nameof(IsStudio), nameof(IsGuide), nameof(IsSoundCheck), nameof(IsJam), nameof(IsSongScreen), nameof(ShowToast) }) OnPropertyChanged(n);
+        foreach (var n in new[] { nameof(IsStart), nameof(IsRecord), nameof(IsStudio), nameof(IsGuide), nameof(IsSoundCheck), nameof(IsJam), nameof(IsQuick), nameof(IsSongScreen), nameof(ShowToast) }) OnPropertyChanged(n);
         if (value != Screen.Jam) Jam.Stop();
         if (value == Screen.SoundCheck) ResetSoundCheck();
-        if (value is Screen.Record or Screen.Guide or Screen.SoundCheck) { Pitch.Key = Song?.Arrangement.Key ?? Pitch.Key; Audio.StartListening(); }
+        if (value is Screen.Record or Screen.Guide or Screen.SoundCheck or Screen.Quick) { Pitch.Key = Song?.Arrangement.Key ?? Pitch.Key; Audio.StartListening(); }
         else Audio.StopListening();
         RaisePlayer();
     }
@@ -533,7 +535,7 @@ public sealed partial class MainViewModel : ObservableObject
         Jam.EngineChanged();
     }
     partial void OnErrorChanged(string? value) { OnPropertyChanged(nameof(HasError)); OnPropertyChanged(nameof(ShowToast)); }
-    partial void OnEngineReadyChanged(bool value) { OnPropertyChanged(nameof(EngineDot)); OnPropertyChanged(nameof(CanStart)); Jam.EngineChanged(); }
+    partial void OnEngineReadyChanged(bool value) { OnPropertyChanged(nameof(EngineDot)); RaiseMode(); OnPropertyChanged(nameof(CanStart)); Jam.EngineChanged(); }
     partial void OnEngineOfflineChanged(bool value) => OnPropertyChanged(nameof(EngineDot));
     partial void OnRollingChanged(bool value) { if (!value) StopFlLive(); RaisePlayer(); OnPropertyChanged(nameof(PlayBandLabel)); OnPropertyChanged(nameof(RecordEyebrow)); OnPropertyChanged(nameof(RecordHint)); OnPropertyChanged(nameof(GuideRecordHint)); BoothMoved(); }
     partial void OnRecordingChanged(bool value)
@@ -614,6 +616,7 @@ public sealed partial class MainViewModel : ObservableObject
             EngineOffline = true;
             EngineStatus = Producer.Engine is ArdourEngine ? "Studio engine offline" : e.Message;
         }
+        EngineChecked = true;
     }
 
     void RefreshSongs()
@@ -842,6 +845,7 @@ public sealed partial class MainViewModel : ObservableObject
         Transcript.Clear();
         LastSummary = null;
         var s = item.Song;
+        if (s.IsQuick) { ShowQuick(s); return; }
         Song = s;
         // A song with its band and a take opens in the studio, as you left it: no rebuilding, no AI.
         Screen = ChoosingIdeas(s) ? Screen.Ideas : s.Guide is { Finished: false } ? Screen.Guide : s.BandReady && s.Takes.Count > 0 ? Screen.Studio : Screen.Record;
@@ -913,7 +917,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var daw = s.Engine == "ardour" ? "Ardour session" : "FL Studio project";
         Confirm($"Delete “{s.Title}”?",
-            $"This deletes the song's folder for good: your takes, previews, exported WAVs and its {daw}. It doesn't go to the Recycle Bin, so it can't be undone.\n\n{s.Folder}",
+            $"This deletes the song's folder for good: your takes, {(s.IsQuick ? "the copy of your beat and exported WAVs" : $"previews, exported WAVs and its {daw}")}. It doesn't go to the Recycle Bin, so it can't be undone.\n\n{s.Folder}",
             "Delete song", () =>
             {
                 try
@@ -922,6 +926,7 @@ public sealed partial class MainViewModel : ObservableObject
                     if (open) StopAll();
                     Library.Delete(s, Producer.LibraryRoot);
                     Memory.Drop(s.Id);
+                    Quick.Forget(s.Id);
                     if (open) { Song = null; Screen = Screen.Start; }
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
@@ -1686,6 +1691,7 @@ public sealed partial class MainViewModel : ObservableObject
     void LoadSettingsForm()
     {
         SettingsEngine = Settings.Engine;
+        SettingsMode = Settings.AppMode ?? "studio";
         SettingsFlExe = Settings.FlExe ?? "";
         SettingsTemplates = Settings.ExtraTemplates ?? "";
         SettingsArdourPort = Settings.ArdourPort;
@@ -1748,6 +1754,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         FlushLyrics();
         Settings.Engine = SettingsEngine;
+        if (SettingsMode != (Settings.AppMode ?? "studio")) Settings.AppMode = SettingsMode;
         Settings.FlExe = string.IsNullOrWhiteSpace(SettingsFlExe) ? null : SettingsFlExe.Trim();
         Settings.ExtraTemplates = string.IsNullOrWhiteSpace(SettingsTemplates) ? null : SettingsTemplates.Trim();
         Settings.ArdourPort = SettingsArdourPort;
@@ -1760,6 +1767,7 @@ public sealed partial class MainViewModel : ObservableObject
         Settings.AskEffort = SettingsEffort;
         Settings.Save();
         RaiseTokens();
+        RaiseMode();
         SettingsApiKey = "";
         ConfigureEngine();
         RefreshSongs();

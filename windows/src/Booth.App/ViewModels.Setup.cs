@@ -114,6 +114,8 @@ public sealed partial class SetupViewModel : ObservableObject
     }
 
     [RelayCommand] void Back() { if (CanGoBack) Go(Step - 1); }
+    /// Quick Vocal needs none of the pages: it checks the mic on its own screen.
+    [RelayCommand] void UseQuick() { Close(); Main.StartInQuick(); }
     [RelayCommand] void Visit(SetupResult r) => Go(r.Step);
 
     /// Finished or skipped: either way Booth doesn't open it by itself again.

@@ -1,0 +1,188 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:app="using:Booth.App"
+             xmlns:v="using:Booth.App.Views"
+             x:Class="Booth.App.Views.QuickVocalView"
+             x:DataType="app:QuickVocalViewModel"
+             Background="{StaticResource Ground}">
+  <UserControl.Styles>
+    <!-- A step waits, dimmed, until the one before it is done -->
+    <Style Selector="Border.step:disabled"><Setter Property="Opacity" Value="0.45"/></Style>
+    <Style Selector="TextBlock.num">
+      <Setter Property="FontFamily" Value="{StaticResource Mono}"/>
+      <Setter Property="FontSize" Value="14"/>
+      <Setter Property="Foreground" Value="{StaticResource Haze}"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+  </UserControl.Styles>
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Height="76" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="20,0,28,0">
+      <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+        <Button Classes="plain" Width="40" Height="40" Command="{Binding HomeCommand}" ToolTip.Tip="Your songs">
+          <PathIcon Data="{StaticResource IconChevronLeft}" Width="18" Height="18" Foreground="{StaticResource Paper}"/>
+        </Button>
+        <TextBlock Grid.Column="1" Classes="display" FontSize="26" Margin="16,0" Text="{Binding Title}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="20">
+          <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding IsBusy}">
+            <ProgressBar IsIndeterminate="True" Width="28" MinWidth="28" Height="4" Foreground="{StaticResource Lilac}" Background="{StaticResource Line}" VerticalAlignment="Center"/>
+            <TextBlock Text="{Binding Busy}" FontSize="14" VerticalAlignment="Center"/>
+          </StackPanel>
+          <v:MicButton DataContext="{Binding MicPicker}"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <ScrollViewer>
+      <StackPanel MaxWidth="1160" Margin="40,28,40,96" Spacing="16">
+
+        <!-- No beat yet: the whole screen is the place to drop it -->
+        <Button Classes="plain" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Command="{Binding PickBeatCommand}" IsVisible="{Binding NoBeat}" IsEnabled="{Binding CanUse}">
+          <Border Classes="card" Classes.sel="{Binding Dragging}" Padding="32,96">
+            <StackPanel Spacing="12" HorizontalAlignment="Center">
+              <PathIcon Data="{StaticResource IconMusicList}" Width="40" Height="40" Foreground="{StaticResource Coral}"/>
+              <TextBlock Classes="semi" FontSize="28" Text="Drop your beat here" HorizontalAlignment="Center"/>
+              <TextBlock Classes="mist" FontSize="16" Text="or click to choose an MP3, WAV or M4A" HorizontalAlignment="Center"/>
+            </StackPanel>
+          </Border>
+        </Button>
+
+        <!-- 1 beat, 2 record -->
+        <Grid ColumnDefinitions="2*,3*" IsVisible="{Binding HasBeat}">
+          <Border Classes="card" Classes.sel="{Binding Dragging}" Padding="24" Margin="0,0,16,0">
+            <StackPanel Spacing="14">
+              <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="num" Text="1"/><TextBlock Classes="semi" FontSize="20" Text="Your beat"/></StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock FontSize="16" Text="{Binding BeatName}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding BeatName}"/>
+                <TextBlock Classes="mono haze" FontSize="13" Text="{Binding BeatLength}"/>
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <NumericUpDown Value="{Binding Bpm}" Minimum="50" Maximum="200" Increment="1" FormatString="0.#" Width="140" IsEnabled="{Binding CanUse}" AutomationProperties.Name="Beat tempo"/>
+                <TextBlock Classes="mist" FontSize="14" Text="BPM" VerticalAlignment="Center"/>
+              </StackPanel>
+              <TextBlock Classes="haze" FontSize="13" Text="Echoes follow this tempo. Correct it if Booth heard it wrong." TextWrapping="Wrap"/>
+              <Button Classes="md" Content="{Binding OtherBeatLabel}" Command="{Binding PickBeatCommand}" IsEnabled="{Binding CanUse}"/>
+            </StackPanel>
+          </Border>
+
+          <Border Grid.Column="1" Classes="card" Padding="24">
+            <DockPanel>
+              <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10"><TextBlock Classes="num" Text="2"/><TextBlock Classes="semi" FontSize="20" Text="Sing"/></StackPanel>
+              <StackPanel Spacing="14" Margin="0,14,0,0">
+                <StackPanel Orientation="Horizontal" Spacing="16">
+                  <Button Classes="primary" Height="52" Padding="26,0" Command="{Binding RecordCommand}" IsEnabled="{Binding CanRecord}" ToolTip.Tip="R">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                      <PathIcon Data="{StaticResource IconMic}" Foreground="{StaticResource Ground}" Width="16" Height="16" IsVisible="{Binding !Recording}"/>
+                      <PathIcon Data="{StaticResource IconStop}" Foreground="{StaticResource Ground}" Width="16" Height="16" IsVisible="{Binding Recording}"/>
+                      <TextBlock Text="{Binding RecordLabel}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Ground}"/>
+                    </StackPanel>
+                  </Button>
+                  <TextBlock Classes="mono" FontSize="16" Text="{Binding TimeText}" VerticalAlignment="Center" IsVisible="{Binding Recording}"/>
+                </StackPanel>
+                <!-- The mic is open on this screen, so the bar is the mic check -->
+                <ProgressBar Minimum="0" Maximum="1" Value="{Binding MicLevel}" Height="8" MinWidth="0" CornerRadius="4" Foreground="{Binding MicBrush}"
+                             Background="{StaticResource Line}" AutomationProperties.Name="Microphone level"/>
+                <TextBlock Classes="mist" FontSize="14" Text="{Binding RecordHint}" TextWrapping="Wrap" LineHeight="20"/>
+                <ItemsControl ItemsSource="{Binding Takes}" IsVisible="{Binding HasTakes}">
+                  <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="app:QuickTake">
+                      <Button Classes="md" Classes.on="{Binding Chosen}" Margin="0,0,8,8" ToolTip.Tip="Use this take in the song"
+                              Command="{Binding $parent[UserControl].((app:QuickVocalViewModel)DataContext).ChooseTakeCommand}" CommandParameter="{Binding}">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <TextBlock Text="{Binding Label}" FontSize="14" VerticalAlignment="Center" Foreground="{Binding $parent[Button].Foreground}"/>
+                          <TextBlock Classes="mono haze" Text="{Binding Length}" FontSize="12" VerticalAlignment="Center"/>
+                        </StackPanel>
+                      </Button>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </StackPanel>
+            </DockPanel>
+          </Border>
+        </Grid>
+
+        <!-- 3 sound -->
+        <Border Classes="card step" Padding="24" IsVisible="{Binding HasBeat}" IsEnabled="{Binding CanShape}">
+          <StackPanel Spacing="14">
+            <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="num" Text="3"/><TextBlock Classes="semi" FontSize="20" Text="Your vocal sound"/></StackPanel>
+            <ItemsControl ItemsSource="{Binding Presets}">
+              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="app:TextChoice">
+                  <Button Classes="lg" Classes.on="{Binding IsSelected}" FontSize="15" Margin="0,0,10,8" Content="{Binding Title}"
+                          Command="{Binding $parent[UserControl].((app:QuickVocalViewModel)DataContext).PickPresetCommand}" CommandParameter="{Binding}"/>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <UniformGrid Columns="4">
+              <StackPanel Margin="0,0,20,0">
+                <TextBlock FontSize="15" Text="Tone"/>
+                <Slider Classes="lilac" Minimum="0" Maximum="100" Value="{Binding Tone}" AutomationProperties.Name="Tone"/>
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="haze" FontSize="12" Text="Dark"/><TextBlock Grid.Column="1" Classes="haze" FontSize="12" Text="Bright"/></Grid>
+              </StackPanel>
+              <StackPanel Margin="0,0,20,0">
+                <TextBlock FontSize="15" Text="Smoothness"/>
+                <Slider Classes="lilac" Minimum="0" Maximum="100" Value="{Binding Smooth}" AutomationProperties.Name="Smoothness"/>
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="haze" FontSize="12" Text="Dynamic"/><TextBlock Grid.Column="1" Classes="haze" FontSize="12" Text="Even"/></Grid>
+              </StackPanel>
+              <StackPanel Margin="0,0,20,0">
+                <TextBlock FontSize="15" Text="Echo"/>
+                <Slider Classes="lilac" Minimum="0" Maximum="100" Value="{Binding Echo}" AutomationProperties.Name="Echo"/>
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="haze" FontSize="12" Text="Off"/><TextBlock Grid.Column="1" Classes="haze" FontSize="12" Text="Dreamy"/></Grid>
+              </StackPanel>
+              <StackPanel>
+                <TextBlock FontSize="15" Text="Space"/>
+                <Slider Classes="lilac" Minimum="0" Maximum="100" Value="{Binding Space}" AutomationProperties.Name="Space"/>
+                <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="haze" FontSize="12" Text="Dry"/><TextBlock Grid.Column="1" Classes="haze" FontSize="12" Text="Cathedral"/></Grid>
+              </StackPanel>
+            </UniformGrid>
+          </StackPanel>
+        </Border>
+
+        <!-- 4 mix check, 5 save -->
+        <Grid ColumnDefinitions="3*,2*" IsVisible="{Binding HasBeat}">
+          <Border Classes="card step" Padding="24" Margin="0,0,16,0" IsEnabled="{Binding CanShape}">
+            <StackPanel Spacing="14">
+              <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="num" Text="4"/><TextBlock Classes="semi" FontSize="20" Text="Mix check"/></StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="16">
+                <Button Classes="lg" Command="{Binding PlayCommand}" IsEnabled="{Binding CanMix}" ToolTip.Tip="Space">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <PathIcon Data="{StaticResource IconPlay}" Foreground="{StaticResource Paper}" IsVisible="{Binding !Playing}"/>
+                    <PathIcon Data="{StaticResource IconStop}" Foreground="{StaticResource Paper}" IsVisible="{Binding Playing}"/>
+                    <TextBlock Text="{Binding PlayLabel}" FontSize="15"/>
+                  </StackPanel>
+                </Button>
+                <TextBlock Classes="mono" FontSize="14" Text="{Binding TimeText}" VerticalAlignment="Center" IsVisible="{Binding Playing}"/>
+              </StackPanel>
+              <UniformGrid Columns="2">
+                <StackPanel Margin="0,0,20,0">
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock FontSize="15" Text="Voice against the beat"/><TextBlock Grid.Column="1" Classes="mono haze" FontSize="12" Text="{Binding BalanceText}" VerticalAlignment="Center"/></Grid>
+                  <Slider Classes="lilac" Minimum="-12" Maximum="12" Value="{Binding Balance}" AutomationProperties.Name="Voice against the beat"/>
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="haze" FontSize="12" Text="More beat"/><TextBlock Grid.Column="1" Classes="haze" FontSize="12" Text="More voice"/></Grid>
+                </StackPanel>
+                <StackPanel>
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock FontSize="15" Text="Timing"/><TextBlock Grid.Column="1" Classes="mono haze" FontSize="12" Text="{Binding TimingText}" VerticalAlignment="Center"/></Grid>
+                  <Slider Classes="lilac" Minimum="-300" Maximum="300" TickFrequency="5" IsSnapToTickEnabled="True" Value="{Binding Timing}" AutomationProperties.Name="Timing"
+                          ToolTip.Tip="Voice behind the beat? Move it earlier. Bluetooth headphones often need this."/>
+                  <Grid ColumnDefinitions="*,Auto"><TextBlock Classes="haze" FontSize="12" Text="Voice earlier"/><TextBlock Grid.Column="1" Classes="haze" FontSize="12" Text="Voice later"/></Grid>
+                </StackPanel>
+              </UniformGrid>
+            </StackPanel>
+          </Border>
+
+          <Border Grid.Column="1" Classes="card step" Padding="24" IsEnabled="{Binding CanShape}">
+            <StackPanel Spacing="14">
+              <StackPanel Orientation="Horizontal" Spacing="10"><TextBlock Classes="num" Text="5"/><TextBlock Classes="semi" FontSize="20" Text="Save your song"/></StackPanel>
+              <TextBlock Classes="mist" FontSize="14" LineHeight="20" TextWrapping="Wrap" Text="A mastered WAV, exactly as you hear it in the mix check."/>
+              <Button Classes="primary" Height="48" Content="Save the song" Command="{Binding ExportCommand}" IsEnabled="{Binding CanMix}"/>
+              <StackPanel Spacing="8" IsVisible="{Binding HasExported}">
+                <TextBlock Classes="mint" FontSize="14" Text="{Binding ExportedText}" TextWrapping="Wrap"/>
+                <Button Classes="md" Content="Show it in its folder" Command="{Binding ShowExportCommand}"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </StackPanel>
+    </ScrollViewer>
+  </DockPanel>
+</UserControl>
