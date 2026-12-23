@@ -1524,7 +1524,7 @@ public sealed partial class MainViewModel : ObservableObject
         switch (OpenFx?.Id)
         {
             case "tone":
-                FxDetails.Add(new("Low shelf", $"{-4 - 4 * (1 - t):+0.0;-0.0} dB")); FxDetails.Add(new("Presence", $"{(t - 0.35) * 8:+0.0;-0.0} dB")); FxDetails.Add(new("Air", $"{(t - 0.45) * 12:+0.0;-0.0} dB"));
+                FxDetails.Add(new("Low shelf", $"{fxSound.BodyDb:+0.0;-0.0} dB")); FxDetails.Add(new("Presence", $"{(t - 0.35) * 8:+0.0;-0.0} dB")); FxDetails.Add(new("Air", $"{(t - 0.45) * 12:+0.0;-0.0} dB"));
                 break;
             case "smooth":
                 FxDetails.Add(new("Threshold", $"{-10 - 20 * c2:0} dB")); FxDetails.Add(new("Ratio", $"{1.5 + 4.5 * c2:0.0}:1")); FxDetails.Add(new("Makeup", $"+{1 + 7 * c2:0.0} dB"));

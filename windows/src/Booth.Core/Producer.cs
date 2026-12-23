@@ -223,13 +223,13 @@ public sealed partial class Producer(IStudioEngine engine, string libraryRoot)
         if (take?.File is not { } raw || !File.Exists(raw)) return null;
         var lane = song.LaneFor(LaneRole.Vocal);
         var v = song.Vocal;
-        var fx = song.VocalEffects ? $"{v.Tone:0.00}-{v.Smooth:0.00}-{v.Echo:0.00}-{v.Space:0.00}" : "dry";
+        var fx = song.VocalEffects ? $"{v.Tone:0.00}-{v.Smooth:0.00}-{v.Echo:0.00}-{v.Space:0.00}{(v.Warmth is { } w ? $"-{w:0.00}" : "")}" : "dry";
         var key = $"{take.Number}-{song.VocalCleanup}-{fx}-{lane?.LevelDb ?? 0:0.0}-{song.Arrangement.ExactBpm:0.0}{TuningKey(song)}";
         return Path.Combine(BoothFolder(song), "Vocal", $"vocal {key}.wav");
     }
 
     public static VocalChain.Options Options(Song song, double levelDb) => new(song.Arrangement.ExactBpm, levelDb,
-        RumbleFilter: song.VocalCleanup == "rumble", Normalize: song.VocalCleanup != "raw", Effects: song.VocalEffects);
+        RumbleFilter: song.VocalCleanup is "rumble" or "clean", Normalize: song.VocalCleanup != "raw", Effects: song.VocalEffects, Denoise: song.VocalCleanup == "clean");
 
     // ---------- the mix the engine plays ----------
 

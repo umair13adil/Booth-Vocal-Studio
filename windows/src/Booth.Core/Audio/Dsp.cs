@@ -145,8 +145,8 @@ public sealed class Reverb
 /// tone (EQ), smooth (compressor), echo (tempo-synced delay), space (reverb).
 public static class VocalChain
 {
-    /// Normalize evens out the take; RumbleFilter cuts below 90 Hz; Effects off gives the dry voice.
-    public sealed record Options(double Bpm, double LevelDb = 0, bool RumbleFilter = true, bool Normalize = true, bool Effects = true);
+    /// Normalize evens out the take; RumbleFilter cuts below 90 Hz; Effects off gives the dry voice; Denoise turns down room noise.
+    public sealed record Options(double Bpm, double LevelDb = 0, bool RumbleFilter = true, bool Normalize = true, bool Effects = true, bool Denoise = false);
 
     /// `harmonies` are backing voices lined up with the input; they're mixed `harmonyDb` under the lead.
     public static AudioBuffer Process(AudioBuffer input, VocalSound v, Options o, IReadOnlyList<HarmonyVoice>? harmonies = null, double harmonyDb = -11)
@@ -155,6 +155,8 @@ public static class VocalChain
         var dry = input.Mono();
         var tail = (int)(rate * (0.4 + 2.5 * v.Space + 60.0 / o.Bpm * 4 * v.Echo));
         Array.Resize(ref dry, dry.Length + tail);
+
+        if (o.Denoise) dry = NoiseCleanup.Process(dry);
 
         // Even out the take first, the way the Mac guide normalises the region to -3 dB.
         var peak = dry.Length == 0 ? 0 : dry.Max(MathF.Abs);
@@ -172,7 +174,7 @@ public static class VocalChain
 
         // Tone: low shelf, presence and air (same mapping as Studio.parameters(for:) on the Mac).
         var t = v.Tone;
-        Biquad.LowShelf(rate, 160, -4 - 4 * (1 - t)).Process(dry);
+        Biquad.LowShelf(rate, v.BodyHz, v.BodyDb).Process(dry);
         Biquad.Peak(rate, 3200, (t - 0.35) * 8, 1.2).Process(dry);
         Biquad.HighShelf(rate, 9000, (t - 0.45) * 12).Process(dry);
 

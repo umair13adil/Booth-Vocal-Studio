@@ -50,9 +50,28 @@ public sealed class Lane
     public Lane Copy() => (Lane)MemberwiseClone();
 }
 
-/// The singer-facing sound of the vocal chain. Each macro is 0...1.
-public sealed record VocalSound(string Name, double Tone, double Smooth, double Echo, double Space)
+/// The singer-facing sound of the vocal chain. Each macro is 0...1. Warmth is Quick Vocal's own slider for the low end; without
+/// it, Tone moves the low end together with the top, as everywhere else in Booth.
+public sealed record VocalSound(string Name, double Tone, double Smooth, double Echo, double Space, double? Warmth = null)
 {
+    /// How far the chain moves the voice's low end, in dB.
+    [JsonIgnore] public double BodyDb => Warmth is { } w ? -8 + 10 * w : -4 - 4 * (1 - Tone);
+    /// Where that happens. Warmth reaches further up, to be heard on high voices too.
+    [JsonIgnore] public double BodyHz => Warmth is null ? 160 : 260;
+    /// The Warmth closest to what this sound already has.
+    [JsonIgnore] public double WarmthNow => Warmth ?? 0.4 * Tone;
+
+    /// Quick Vocal's sounds, by the kind of song.
+    public static readonly VocalSound[] QuickPresets =
+    [
+        new("Clean Pop", 0.7, 0.62, 0.08, 0.16, 0.45),
+        new("Melodic Trap", 0.82, 0.85, 0.3, 0.2, 0.4),
+        new("Smooth R&B", 0.55, 0.7, 0.16, 0.32, 0.6),
+        new("Lo-fi Bedroom", 0.3, 0.6, 0.05, 0.26, 0.7),
+        new("Intimate Acoustic", 0.5, 0.4, 0, 0.12, 0.6),
+        new("Big Ballad", 0.6, 0.55, 0.14, 0.65, 0.45),
+    ];
+
     public static readonly VocalSound[] Presets =
     [
         new("Clean", 0.5, 0.4, 0, 0.12),
@@ -164,7 +183,8 @@ public sealed class Song
     public string? GuideMade { get; set; }
     /// The song sheet the band was built from (pasted from Gemini, ChatGPT, Claude...).
     public string? Sheet { get; set; }
-    /// How Booth tidies the raw take: "raw", "level" (even out the level) or "rumble" (level + 90 Hz high-pass).
+    /// How Booth tidies the raw take: "raw", "level" (even out the level), "rumble" (level + 90 Hz high-pass) or "clean"
+    /// (all that, and room noise turned down).
     public string VocalCleanup { get; set; } = "rumble";
     /// False when the singer chose "No effects" (dry voice).
     public bool VocalEffects { get; set; } = true;
@@ -172,6 +192,8 @@ public sealed class Song
     public double VocalOffsetSeconds { get; set; }
     /// The song the singer sings over (Sing over a song), as a WAV.
     public string? BackingFile { get; set; }
+    /// Quick Vocal: the key Booth heard in the beat, when it was clear.
+    public MusicalKey? BeatKey { get; set; }
 
     [JsonIgnore]
     public string Subtitle => IsQuick ? $"{Arrangement.Bpm} BPM · Quick · {Takes.Count} take{(Takes.Count == 1 ? "" : "s")}"

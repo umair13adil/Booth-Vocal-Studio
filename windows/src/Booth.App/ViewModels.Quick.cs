@@ -56,6 +56,21 @@ public sealed partial class MainViewModel
         OpenQuick();
     }
 
+    internal void ShowNewSongs() => RefreshSongs();
+
+    /// A quick song goes on in the studio, as a song of its own.
+    internal void ShowFromQuick(Song made)
+    {
+        StopAll();
+        Steps.Clear();
+        Transcript.Clear();
+        RefreshSongs();
+        Song = made;
+        Screen = Screen.Studio;
+        Dirty = made.NeedsRender;
+        LastSummary = "Your beat and your voice are in the studio. Press play to hear them. To add chords or a band, use “Redo a step” at the top.";
+    }
+
     /// A beat dropped on the window, or picked on the start screen.
     public async Task DropBeat(string path)
     {

@@ -5,11 +5,14 @@ using Avalonia.Threading;
 using Booth.Core;
 using Booth.Core.Audio;
 using Booth.Core.Engine;
+using Booth.Core.FLStudio;
 using Booth.Core.Model;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Booth.App;
+
+public sealed class SpeakerChoice(Speakers v, string t) : Choice<Speakers>(v, t);
 
 public sealed class QuickTake(Take take, bool chosen)
 {
@@ -27,6 +30,7 @@ public sealed partial class QuickVocalViewModel : ObservableObject
     readonly DispatcherTimer mixTimer;
     string? recordingFile;
     bool filling, wantsMix;
+    CancellationTokenSource? preparing;
 
     Producer Producer => producer is { } p && p.LibraryRoot == main.Settings.LibraryRoot ? p : producer = new Producer(new StandaloneEngine(), main.Settings.LibraryRoot);
     Producer? producer;
@@ -40,14 +44,21 @@ public sealed partial class QuickVocalViewModel : ObservableObject
     [ObservableProperty] double position;
     [ObservableProperty] string? exported;
     [ObservableProperty] bool dragging;
+    /// Listening to the voice as it was sung, to compare. What is saved always has the sound on it.
+    [ObservableProperty] bool plain;
+    /// FL Studio's templates are on this computer, so Booth can make a project for it.
+    [ObservableProperty] bool hasFl;
 
     public ObservableCollection<QuickTake> Takes { get; } = [];
     public ObservableCollection<TextChoice> Presets { get; } = [];
+    /// What to hear the mix on.
+    public ObservableCollection<SpeakerChoice> Places { get; } =
+        [new(Speakers.Full, "Full sound") { IsSelected = true }, new(Speakers.Phone, "Phone"), new(Speakers.Earbuds, "Earbuds"), new(Speakers.Car, "Car")];
 
     public QuickVocalViewModel(MainViewModel main)
     {
         this.main = main;
-        foreach (var p in VocalSound.Presets) Presets.Add(new TextChoice(p.Name, p.Name));
+        foreach (var p in VocalSound.QuickPresets) Presets.Add(new TextChoice(p.Name, p.Name));
         // Moving a slider while listening: the mix is made again once the slider rests.
         mixTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(500), DispatcherPriority.Background, (_, _) => { mixTimer!.Stop(); _ = RemixWhilePlaying(); });
         mixTimer.Stop();
@@ -55,6 +66,7 @@ public sealed partial class QuickVocalViewModel : ObservableObject
         main.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(MainViewModel.PositionSeconds) && (Playing || Recording)) Position = Audio.Position.TotalSeconds;
+            if (e.PropertyName == nameof(MainViewModel.EngineReady)) RaiseOn();
             if (e.PropertyName == nameof(MainViewModel.MicLevel)) { OnPropertyChanged(nameof(MicLevel)); OnPropertyChanged(nameof(MicBrush)); }
         };
     }
@@ -72,7 +84,7 @@ public sealed partial class QuickVocalViewModel : ObservableObject
     public bool CanShape => HasTakes && !Recording;
     public bool CanMix => HasTakes && CanUse;
     public string BeatName => Song?.BackingFile is { } b ? Path.GetFileNameWithoutExtension(b) : "";
-    public string BeatLength => BoothColors.Time(BeatSeconds);
+    public string BeatLength => BoothColors.Time(BeatSeconds) + (Song?.BeatKey is { } k ? $" · sounds like {k.LongName}" : "");
     double BeatSeconds { get; set; }
     public string OtherBeatLabel => HasTakes ? "New song with another beat" : "Use another beat";
     public double MicLevel => main.MicLevel;
@@ -86,6 +98,28 @@ public sealed partial class QuickVocalViewModel : ObservableObject
     public bool HasExported => Exported is not null;
     public string ExportedText => Exported is { } f ? $"Saved {Path.GetFileName(f)}" : "";
     public string TimingText => Timing == 0 ? "As recorded" : $"{Math.Abs(Timing):0} ms {(Timing > 0 ? "later" : "earlier")}";
+    public bool WithSound => !Plain;
+    public bool CleanRoom
+    {
+        get => Song?.VocalCleanup == "clean";
+        set
+        {
+            if (filling || Song is not { } s || value == CleanRoom) return;
+            s.VocalCleanup = value ? "clean" : "rumble";
+            Changed();
+        }
+    }
+    public bool CanOpenFl => CanMix && HasFl;
+    public bool CanOpenStudio => CanMix && main.EngineReady;
+    /// Why the way on to a music program is closed, if it is.
+    public string OnwardHint => (HasFl, main.EngineReady) switch
+    {
+        (true, true) => "Your quick song stays here as it is.",
+        (true, false) => $"The studio isn't ready: {main.EngineStatus}.",
+        (false, true) => "Booth can't find FL Studio here. The stems open in any music program.",
+        _ => "These need FL Studio on this PC. The stems open in any music program.",
+    };
+    void RaiseOn() { foreach (var n in new[] { nameof(CanOpenFl), nameof(CanOpenStudio), nameof(OnwardHint) }) OnPropertyChanged(n); }
     public string BalanceText => Math.Abs(Balance) < 0.5 ? "Even" : Balance > 0 ? "Voice up" : "Beat up";
 
     void Raise()
@@ -94,12 +128,15 @@ public sealed partial class QuickVocalViewModel : ObservableObject
                  {
                      nameof(Title), nameof(HasBeat), nameof(NoBeat), nameof(HasTakes), nameof(IsBusy), nameof(CanUse), nameof(CanRecord), nameof(CanShape),
                      nameof(CanMix), nameof(BeatName), nameof(BeatLength), nameof(OtherBeatLabel), nameof(RecordLabel), nameof(RecordHint), nameof(PlayLabel),
-                     nameof(TimeText), nameof(Fraction), nameof(Bpm), nameof(Tone), nameof(Smooth), nameof(Echo), nameof(Space), nameof(Balance),
+                     nameof(TimeText), nameof(Fraction), nameof(Bpm), nameof(Tone), nameof(Warmth), nameof(CleanRoom), nameof(Smooth), nameof(Echo), nameof(Space), nameof(Balance),
                      nameof(BalanceText), nameof(Timing), nameof(TimingText),
                  })
             OnPropertyChanged(n);
+        RaiseOn();
     }
 
+    partial void OnPlainChanged(bool value) => OnPropertyChanged(nameof(WithSound));
+    partial void OnHasFlChanged(bool value) => RaiseOn();
     partial void OnBusyChanged(string? value) => Raise();
     partial void OnPlayingChanged(bool value) { main.Rolling = value || Recording; Raise(); }
     partial void OnRecordingChanged(bool value) { main.Recording = value; main.Rolling = value || Playing; Raise(); }
@@ -111,6 +148,7 @@ public sealed partial class QuickVocalViewModel : ObservableObject
         BeatSeconds = value?.BackingFile is { } b && File.Exists(b) ? WavFile.DurationSeconds(b) : 0;
         Position = 0;
         Exported = null;
+        Plain = false;
         Refresh();
     }
 
@@ -131,7 +169,14 @@ public sealed partial class QuickVocalViewModel : ObservableObject
         Stop();
         Song = s;
         Refresh();
+        _ = LookForFl();
     }
+
+    async Task LookForFl() => HasFl = await Task.Run(() =>
+    {
+        try { return main.FlInstall.Templates().Count > 0; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException) { return false; }
+    });
 
     /// The song was deleted.
     public void Forget(Guid id) { if (Song?.Id == id) Song = null; }
@@ -142,7 +187,9 @@ public sealed partial class QuickVocalViewModel : ObservableObject
         if (Recording) FinishTake();
         wantsMix = false;
         mixTimer.Stop();
+        preparing?.Cancel();
         Audio.StopPlayback();
+        Audio.Speakers = Speakers.Full;   // everything else in Booth is heard as it is
         Playing = false;
     }
 
@@ -166,8 +213,10 @@ public sealed partial class QuickVocalViewModel : ObservableObject
             try
             {
                 made = p.StartQuick(AudioIO.ToWav(path, tmp), path);
-                if (Producer.HearTempo(made) is { } bpm) p.SetQuickTempo(made, bpm);
-                if (old is not null) made.Vocal = old.Vocal;
+                var (bpm, key) = Producer.HearBeat(made);
+                if (bpm is { } b) p.SetQuickTempo(made, b);
+                if (key is not null) (made.BeatKey, made.Arrangement) = (key, made.Arrangement with { Key = key });
+                if (old is not null) (made.Vocal, made.VocalCleanup) = (old.Vocal, old.VocalCleanup);
                 Library.Save(made);
             }
             finally { if (Directory.Exists(tmp)) Directory.Delete(tmp, true); }
@@ -274,26 +323,32 @@ public sealed partial class QuickVocalViewModel : ObservableObject
     void PickPreset(TextChoice p)
     {
         if (!CanShape || Song is not { } s) return;
-        Producer.SetVocal(s, VocalSound.Preset(p.Value));
+        Producer.SetVocal(s, VocalSound.QuickPresets.First(q => q.Name == p.Value));
+        Plain = false;
         Refresh();
         Changed();
     }
 
-    public double Tone { get => Vocal.Tone * 100; set => Shape(v => v with { Tone = value / 100 }); }
+    /// Clarity on screen. The first slider moved on a song from before there was Warmth sets that close to what it had.
+    public double Tone { get => Vocal.Tone * 100; set => Shape(v => v with { Tone = value / 100, Warmth = v.WarmthNow }); }
+    public double Warmth { get => Vocal.WarmthNow * 100; set => Shape(v => v with { Warmth = value / 100 }); }
     public double Smooth { get => Vocal.Smooth * 100; set => Shape(v => v with { Smooth = value / 100 }); }
     public double Echo { get => Vocal.Echo * 100; set => Shape(v => v with { Echo = value / 100 }); }
     public double Space { get => Vocal.Space * 100; set => Shape(v => v with { Space = value / 100 }); }
-    VocalSound Vocal => Song?.Vocal ?? VocalSound.Presets[0];
+    VocalSound Vocal => Song?.Vocal ?? VocalSound.QuickPresets[0];
 
     void Shape(Func<VocalSound, VocalSound> change)
     {
         if (filling || Song is not { } s) return;
         var v = change(s.Vocal);
-        if (v == s.Vocal) return;
+        if (Same(v, s.Vocal)) return;
         Producer.SetVocal(s, v with { Name = "Custom" });
         foreach (var p in Presets) p.IsSelected = false;
+        Plain = false;   // or the change couldn't be heard
         Changed();
     }
+    static bool Same(VocalSound a, VocalSound b) => Math.Abs(a.Tone - b.Tone) < 1e-6 && Math.Abs(a.WarmthNow - b.WarmthNow) < 1e-6 &&
+        Math.Abs(a.Smooth - b.Smooth) < 1e-6 && Math.Abs(a.Echo - b.Echo) < 1e-6 && Math.Abs(a.Space - b.Space) < 1e-6;
 
     public double Balance
     {
@@ -311,6 +366,7 @@ public sealed partial class QuickVocalViewModel : ObservableObject
     void Changed()
     {
         Exported = null;
+        preparing?.Cancel();
         mixTimer.Stop();
         mixTimer.Start();
     }
@@ -335,27 +391,90 @@ public sealed partial class QuickVocalViewModel : ObservableObject
         if (CanMix) await PlayMix(carryOn: false);
     }
 
+    [RelayCommand] Task HearSound() => Compare(false);
+    [RelayCommand] Task HearPlain() => Compare(true);
+
+    /// Switches between the voice with its sound and as sung, at the same spot in the song.
+    async Task Compare(bool toPlain)
+    {
+        if (!CanMix) return;
+        var was = Plain;
+        Plain = toPlain;
+        if (!Playing || was != toPlain) await PlayMix(carryOn: Playing);
+    }
+
+    [RelayCommand]
+    async Task PickPlace(SpeakerChoice place)
+    {
+        foreach (var p in Places) p.IsSelected = p == place;
+        if (Playing) Audio.Speakers = place.Value;
+        else if (CanMix) await PlayMix(carryOn: false);
+    }
+
     async Task PlayMix(bool carryOn)
     {
         if (Song is not { } s) return;
         wantsMix = true;   // until something else stops it
         string? file = null;
-        await Work("Mixing your song", async () => file = await Producer.QuickMixAsync(s));
+        await Work("Mixing your song", async () => file = await Producer.QuickMixAsync(s, plain: Plain));
         if (!wantsMix || Song != s) return;
         if (file is null) { Stop(); return; }
         // Listening goes on while the new mix is made, so carry on from where it is by now.
-        Audio.Play(file, carryOn ? Audio.Position : TimeSpan.Zero);
+        Audio.Play(file, carryOn ? TimeSpan.FromSeconds(Audio.Heard) : TimeSpan.Zero);
+        Audio.Speakers = Places.First(p => p.IsSelected).Value;
         Playing = Audio.Playing;
+        if (Playing) _ = PrepareOther(s, !Plain);
     }
 
-    [RelayCommand]
-    async Task Export()
+    /// Makes the mix to compare with while the singer listens, so switching to it doesn't take a wait.
+    async Task PrepareOther(Song s, bool other)
+    {
+        preparing?.Cancel();
+        var stop = preparing = new CancellationTokenSource();
+        try { await Producer.QuickMixAsync(s, stop.Token, other); }
+        catch (OperationCanceledException) { }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException or InvalidDataException) { }   // said when they ask for it
+    }
+
+    [RelayCommand] Task Export() => SaveAs("Saving your song", s => Producer.QuickExportAsync(s));
+    [RelayCommand] Task ExportMp3() => SaveAs("Saving your MP3", s => Producer.QuickExportAsync(s, ext: ".mp3", convert: AudioIO.ToMp3));
+    [RelayCommand] Task ExportStems() => SaveAs("Saving your stems", s => Producer.QuickStemsAsync(s));
+
+    async Task SaveAs(string label, Func<Song, Task<string>> save)
     {
         if (!CanMix || Song is not { } s) return;
         Stop();
         string? file = null;
-        await Work("Saving your song", async () => file = await Producer.QuickExportAsync(s));
+        await Work(label, async () => file = await save(s));
         if (Song == s) Exported = file;
+    }
+
+    // ---------- on to a music program ----------
+
+    [RelayCommand]
+    async Task OpenInFl()
+    {
+        if (!CanOpenFl || Song is not { } s) return;
+        Stop();
+        var fl = new FlStudioEngine(main.FlInstall, FlKit.LoadOrDefault(Settings.KitFile));
+        Song? project = null;
+        await Work("Making an FL Studio project", async () => project = await Producer.QuickToFlAsync(s, fl));
+        if (project is null) return;
+        if (Song == s) Exported = FlStudioEngine.ProjectFile(project);
+        try { await fl.OpenInDawAsync(project); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException or IOException)
+        { main.Error = $"The project is saved, but Booth couldn't open FL Studio. It is here: {FlStudioEngine.ProjectFile(project)}"; }
+    }
+
+    [RelayCommand]
+    async Task OpenInStudio()
+    {
+        if (!CanOpenStudio || Song is not { } s) return;
+        Stop();
+        Song? made = null;
+        await Work("Moving your song to the studio", async () => made = await main.Producer.FromQuickAsync(s));
+        if (made is null) return;
+        if (main.IsQuick && Song == s) main.ShowFromQuick(made); else main.ShowNewSongs();
     }
 
     [RelayCommand]

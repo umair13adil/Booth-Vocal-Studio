@@ -191,7 +191,7 @@ public static class VocalTraitsAnalyzer
                 re[i] = mono[p + i] * (0.5 - 0.5 * Math.Cos(2 * Math.PI * i / size));
                 im[i] = 0;
             }
-            Fft(re, im);
+            Fourier.Transform(re, im);
             double num = 0, den = 0;
             for (var k = 1; k < size / 2; k++)
             {
@@ -212,35 +212,5 @@ public static class VocalTraitsAnalyzer
         // Air above 5 kHz: about -45 dB for a clear tone, -20 dB for a breathy one.
         var breath = Math.Clamp((10 * Math.Log10(Math.Max(high / all, 1e-9)) + 45) / 25, 0, 1);
         return (bright, breath);
-    }
-
-    /// In-place radix-2 FFT (length a power of two).
-    static void Fft(double[] re, double[] im)
-    {
-        var n = re.Length;
-        for (int i = 1, j = 0; i < n; i++)
-        {
-            var bit = n >> 1;
-            for (; (j & bit) != 0; bit >>= 1) j ^= bit;
-            j ^= bit;
-            if (i < j) { (re[i], re[j]) = (re[j], re[i]); (im[i], im[j]) = (im[j], im[i]); }
-        }
-        for (var len = 2; len <= n; len <<= 1)
-        {
-            var ang = -2 * Math.PI / len;
-            double wr = Math.Cos(ang), wi = Math.Sin(ang);
-            for (var i = 0; i < n; i += len)
-            {
-                double cr = 1, ci = 0;
-                for (var k = 0; k < len / 2; k++)
-                {
-                    int p = i + k, q = p + len / 2;
-                    double tr = re[q] * cr - im[q] * ci, ti = re[q] * ci + im[q] * cr;
-                    re[q] = re[p] - tr; im[q] = im[p] - ti;
-                    re[p] += tr; im[p] += ti;
-                    (cr, ci) = (cr * wr - ci * wi, cr * wi + ci * wr);
-                }
-            }
-        }
     }
 }
