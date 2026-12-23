@@ -81,6 +81,6 @@ public sealed class BoothMemory
 
     /// The take whose singing Booth hasn't measured yet, or null when there's nothing to do.
     public string? Unheard(Song s) =>
-        On && !Off.Contains(TasteField.Voice) && !Ignored.Contains(s.Id) && s.CurrentTake?.File is { } f && System.IO.File.Exists(f)
+        On && !Off.Contains(TasteField.Voice) && !Ignored.Contains(s.Id) && !s.IsQuick && s.CurrentTake?.File is { } f && System.IO.File.Exists(f)
         && Voices.GetValueOrDefault(s.Id)?.Take != Path.GetFileName(f) ? f : null;
 }

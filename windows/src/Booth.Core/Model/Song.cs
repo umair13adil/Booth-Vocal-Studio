@@ -79,6 +79,12 @@ public sealed class Take
     public Dictionary<int, LineMark>? Marks { get; set; }
     /// The raw WAV Booth recorded (Booth records the vocal itself for engines that can't, like FL Studio).
     public string? File { get; set; }
+    /// Quick Vocal: the recording as the mic heard it. File is the same take lined up with the beat: `Lag` seconds earlier
+    /// (measured while recording), then moved later by `Nudge` (the singer's own correction). `LinedUp` is the nudge File has.
+    public string? Recording { get; set; }
+    public double? Lag { get; set; }
+    public double? Nudge { get; set; }
+    public double? LinedUp { get; set; }
     public int? InKey { get; set; }
     public string Note { get; set; } = "";
     /// The key it was sung in, kept once the song has moved to another key. Null = the key the song is in.
@@ -127,6 +133,9 @@ public sealed class Song
     public DateTime Created { get; set; } = DateTime.Now;
     /// Which card on the start screen it came from ("band", "raw", "ideas"...). Missing in songs made before Booth noted it.
     public string? StartedAs { get; set; }
+    public const string QuickStart = "quick";
+    /// Made in Quick Vocal: a beat and a voice, with no music program behind it.
+    [JsonIgnore] public bool IsQuick => StartedAs == QuickStart;
     /// The singer asked for a fresh start: Booth keeps its memory of other songs out of this one.
     public bool StartedFresh { get; set; }
     /// Absolute path of the song folder.
@@ -165,7 +174,8 @@ public sealed class Song
     public string? BackingFile { get; set; }
 
     [JsonIgnore]
-    public string Subtitle => $"{Arrangement.Bpm} BPM · {Arrangement.Key.Name} · {(Versions.Count == 0 ? "sketch" : $"v{CurrentVersion}")}";
+    public string Subtitle => IsQuick ? $"{Arrangement.Bpm} BPM · Quick · {Takes.Count} take{(Takes.Count == 1 ? "" : "s")}"
+        : $"{Arrangement.Bpm} BPM · {Arrangement.Key.Name} · {(Versions.Count == 0 ? "sketch" : $"v{CurrentVersion}")}";
 
     /// Seconds the song lasts.
     [JsonIgnore]
@@ -273,14 +283,20 @@ public static class Library
     /// File-system safe folder name made from the title, unique in root.
     public static string Slug(string title, string root)
     {
-        var sb = new StringBuilder();
-        foreach (var ch in title)
-            if (char.IsLetterOrDigit(ch) || ch == ' ' || ch == '-') sb.Append(ch);
-        var cleaned = sb.ToString().Trim();
-        var b = cleaned.Length == 0 ? "Untitled song" : cleaned;
+        var b = FileName(title);
         var name = b;
         var n = 2;
         while (Directory.Exists(Path.Combine(root, name))) name = $"{b} {n++}";
         return name;
+    }
+
+    /// The title with only what every file system takes in a name.
+    public static string FileName(string title)
+    {
+        var sb = new StringBuilder();
+        foreach (var ch in title)
+            if (char.IsLetterOrDigit(ch) || ch == ' ' || ch == '-') sb.Append(ch);
+        var cleaned = sb.ToString().Trim();
+        return cleaned.Length == 0 ? "Untitled song" : cleaned;
     }
 }

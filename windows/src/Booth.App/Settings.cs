@@ -13,6 +13,10 @@ namespace Booth.App;
 public sealed class Settings
 {
     public string Engine { get; set; } = "flstudio";
+    /// "quick" (Quick Vocal, no music program needed) or "studio". Null until the singer picks one: Booth works as the studio.
+    public string? AppMode { get; set; }
+    /// Quick Vocal: how far the singer last moved a take against the beat, in milliseconds.
+    public double QuickNudgeMs { get; set; }
     public string? FlExe { get; set; }
     public string? ExtraTemplates { get; set; }
     public int ArdourPort { get; set; } = 4820;

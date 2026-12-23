@@ -51,6 +51,8 @@ public sealed partial record SongFacts
     public static SongFacts? Of(Song s, VoiceFacts? voice = null)
     {
         if (s.Takes.Count == 0 && s.Versions.Count == 0) return null;
+        // A quick song has no band, key or steps of its own, so it says nothing about how the singer makes songs.
+        if (s.IsQuick) return null;
         var a = s.Arrangement;
         var g = s.Guide;
         var over = s.BackingFile is not null || g?.Source == GuideSource.OverSong;

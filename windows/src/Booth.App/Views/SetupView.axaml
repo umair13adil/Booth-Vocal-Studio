@@ -46,6 +46,16 @@
             <TextBlock Classes="display" FontSize="52" Text="Sing it. Booth builds the band." TextWrapping="Wrap"/>
             <TextBlock Classes="mist" FontSize="18" LineHeight="28" TextWrapping="Wrap"
                        Text="First, let's make sure Booth can play, hear you and be heard. You can skip anything and come back to it in Settings."/>
+            <Border Classes="card" Padding="22" Margin="0,8,0,0">
+              <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Spacing="6" Margin="0,0,20,0">
+                  <TextBlock Classes="semi" FontSize="20" Text="Just want to sing over a beat?"/>
+                  <TextBlock Classes="mist" FontSize="15" LineHeight="22" TextWrapping="Wrap"
+                             Text="Quick Vocal needs no setup, no music program and no AI. Drop in a beat, record, pick a sound and save your song. You can switch to the studio any time."/>
+                </StackPanel>
+                <Button Grid.Column="1" Classes="lg on" VerticalAlignment="Center" Content="Start with Quick Vocal" FontSize="15" Command="{Binding UseQuickCommand}"/>
+              </Grid>
+            </Border>
           </StackPanel>
 
           <!-- FL Studio (or Ardour) -->

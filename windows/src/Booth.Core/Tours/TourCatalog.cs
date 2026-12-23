@@ -19,6 +19,12 @@ public static class TourCatalog
             new(Lanes, "Then build your band", "Press “Build my band” and Booth puts keys, bass and drums around your take.", Band))
         { Clicks = ["PickMode/band"], Views = ["RecordView"] },
 
+        new("quick", "Quick Vocal",
+            new(TourArt.File, "Drop in a beat", "Any MP3, WAV or M4A. Booth finds its tempo, so echoes land in time.", "type beat.mp3", "Tempo found"),
+            new(Sing, "Sing on top", "Put headphones on and press Record. Booth lines your take up with the beat.", "Your voice"),
+            new(Sliders, "Pick a sound and save", "Choose a preset, listen to the mix, then save a finished song. No other program needed.", "Tone", "Smoothness", "Echo", "Space"))
+        { Views = ["QuickVocalView"] },
+
         new("raw", "Sing it raw",
             new(Sing, "Just sing", "No click and no chords. Any tempo, any key, the way you hear it in your head.", "Your voice"),
             new(Chords, "Booth finds the song in it", "It works out your tempo and key, then picks chords that fit the notes you sang.", "Am", "F", "C", "G"),

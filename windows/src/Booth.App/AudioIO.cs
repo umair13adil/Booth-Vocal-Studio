@@ -30,6 +30,9 @@ public sealed class AudioIO : IDisposable
     public event Action<float>? Level;
     /// Live sung pitches land here while the mic is open.
     public PitchBuffer Pitch { get; } = new();
+    readonly TakeLag lag = new();
+    /// How late the take being recorded is against what plays, in seconds. Null until enough of it was heard.
+    public double? TakeLag => lag.Seconds;
 
     float volume = 1f;
     /// Playback volume 0..1 (Booth's own output, not the Windows mixer).
@@ -143,7 +146,14 @@ public sealed class AudioIO : IDisposable
         input = new WaveInEvent { DeviceNumber = MicDevice, WaveFormat = new WaveFormat(rate, 16, 1), BufferMilliseconds = LevelMs };
         input.DataAvailable += (_, e) =>
         {
-            lock (gate) writer?.Write(e.Buffer, 0, e.BytesRecorded);
+            lock (gate)
+                if (writer is { } w)
+                {
+                    w.Write(e.Buffer, 0, e.BytesRecorded);
+                    // The player can be stopped from the screen meanwhile. That only costs a reading, never the take.
+                    try { if (Playing) lag.Read(w.TotalTime.TotalSeconds, Heard); }
+                    catch (Exception x) when (x is ObjectDisposedException or NullReferenceException or InvalidOperationException) { }
+                }
             var peak = 0f;
             for (var i = 0; i + 1 < e.BytesRecorded; i += 2)
             {
@@ -181,6 +191,7 @@ public sealed class AudioIO : IDisposable
         StartListening();
         if (input is null) throw new InvalidOperationException("Booth can't find a microphone. Check Windows Settings › Privacy › Microphone.");
         Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        lag.Reset();
         lock (gate) writer = new WaveFileWriter(file, input.WaveFormat);
         Pitch.Clear();
     }
