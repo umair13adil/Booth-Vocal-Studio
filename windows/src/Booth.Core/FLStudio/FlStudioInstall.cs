@@ -253,7 +253,13 @@ public sealed class FlStudioInstall : IFlRenderer
     /// Opens the project in FL Studio for the singer (or a producer) to keep working.
     public void Open(string flp)
     {
-        if (FindExe() is { } exe)
+        // A program the Store version starts can share its private registry and AppData, so settings changed in that
+        // FL Studio would be missing the next time it is opened from the Start menu. Windows Explorer starts it apart.
+        if (AppFolder.Package is not null)
+        {
+            Process.Start("explorer.exe", $"\"{Path.GetFullPath(flp)}\"");
+        }
+        else if (FindExe() is { } exe)
         {
             var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
             psi.ArgumentList.Add(Path.GetFullPath(flp));

@@ -11,11 +11,12 @@
 
 <p align="center">
   <b>macOS</b> · <b>Windows</b> · drives <b>Ardour</b> and <b>FL Studio</b> · private AI that can run entirely on your computer<br>
-  <b>Coming soon to the Mac App Store.</b> An <b>iPhone and iPad app</b> is planned.
+  <b>New on Windows: Quick Vocal</b>, from a beat to a finished song with nothing else to install.<br>
+  <b>Coming soon to the Microsoft Store and the Mac App Store.</b> An <b>iPhone and iPad app</b> is planned.
 </p>
 
 <p align="center">
-  <a href="#seven-ways-to-start">Ways to start</a> · <a href="#before-you-sing">Before you sing</a> ·
+  <a href="#two-ways-to-work">Quick Vocal or Studio</a> · <a href="#seven-ways-to-start">Ways to start</a> · <a href="#before-you-sing">Before you sing</a> ·
   <a href="#your-production-team">Production team</a> · <a href="#the-studio">Studio</a> ·
   <a href="#ask-booth-on-your-computer-or-in-the-cloud">Ask Booth</a> · <a href="#where-booth-runs-and-where-its-going">Mac and Windows</a> ·
   <a href="#screens">Screens</a> · <a href="#build-from-source">Build</a>
@@ -53,6 +54,27 @@ way a good session band does: they listen to you first, then play around you.
 | 🕰️ **Fearless experimenting** | Every change is a new version with real audio. Compare v3 with v1, undo anything, and never lose the take you loved. |
 
 🪟 marks what is on Windows only for now. Everything else is on both Mac and Windows.
+
+## Two ways to work
+
+On Windows, Booth asks which one you want the first time, and you can switch on the start screen any time.
+
+| | **Quick Vocal** 🪟 | **Studio** |
+|---|---|---|
+| **For** | Singing over a beat you have | A song built around your voice |
+| **You need** | A microphone and headphones | FL Studio or Ardour as well |
+| **Steps** | Beat, record, pick a sound, check the mix, save | Record or bring a vocal, guided steps with a production team, versions, Ask Booth |
+| **Internet and AI** | None. Works offline. | None needed. Ask Booth can use an AI on your computer or in the cloud. |
+| **You get** | A mastered WAV or MP3, or stems | A mastered song and an editable FL Studio or Ardour project |
+
+<p align="center"><img src="docs/screenshots/windows-quick.png" alt="Quick Vocal: beat, take, vocal sound, mix check and saving on one screen" width="820"></p>
+
+**Quick Vocal** is one screen. Drop in an MP3, WAV or M4A, and Booth hears its tempo and key. Sing, pick one of six sounds (Clean Pop,
+Melodic Trap, Smooth R&B, Lo-fi Bedroom, Intimate Acoustic, Big Ballad) and move its sliders, clean up room noise, and hear the mix as it
+would sound on a phone, in earbuds or in a car. Want more later? Open the same song in FL Studio or in Booth's studio
+([details](windows/README.md#quick-vocal)).
+
+The rest of this page is about the Studio.
 
 ## Seven ways to start
 
@@ -151,6 +173,7 @@ budget, and Booth asks before anything expensive.
 
 | Feature | macOS | Windows |
 |---|---|---|
+| Quick Vocal: beat to finished song without a music program | not yet | ✅ |
 | Record, sing raw, sing over a song, use a vocal, song sheet, jam live | ✅ | ✅ |
 | Guided steps, Studio, versions, Ask Booth, mastering | ✅ | ✅ |
 | Three ideas, with jazz, funk, rock and house | not yet | ✅ |
@@ -161,6 +184,7 @@ budget, and Booth asks before anything expensive.
 
 **Coming up**
 
+* 🪟 **Microsoft Store**: Booth Vocal Studio, for a one-click install and updates on Windows.
 * 🍎 **Mac App Store**: Booth is coming to the Mac App Store soon, for a one-click install.
 * 📱 **iPhone and iPad**: a Booth app for iOS is planned, so you can catch an idea the moment you hear it.
 * 🎚️ **More DAWs**: Reaper first, then Ableton Live and Bitwig. Booth talks to each DAW through one engine
@@ -252,11 +276,11 @@ Songs live in `~/Music/Booth/<song>/`: a normal Ardour session plus a `booth.jso
 | `-showArdour YES` | Don't hide the engine's window. |
 
 **Windows** (.NET 8): see [windows/README.md](windows/README.md). `.\build.ps1` runs the tests and publishes a
-self-contained `Booth.exe`.
+self-contained `Booth.exe`. There are scripts for the [Store package and the installer](windows/README.md#packages) too.
 
 ## Current limits
 
-* The newest Windows features (three ideas, fit to my voice, tuning and harmonies, lyrics tools, setup, walkthroughs, Booth
+* The newest Windows features (Quick Vocal, three ideas, fit to my voice, tuning and harmonies, lyrics tools, setup, walkthroughs, Booth
   remembers, live playback from FL Studio) pass automated tests but are still being tried out with real singers, microphones
   and FL Studio. Expect rough edges.
 * On the Mac, Booth shows your pitch but doesn't correct it yet; pitch correction there will need the free x42 Autotune plugin.
@@ -264,6 +288,10 @@ self-contained `Booth.exe`.
 * The tempo finder assumes a steady tempo in 4/4. Rubato takes get the closest steady tempo, or stay free-time.
 * Chords stay in the detected key (no borrowed or secondary chords yet).
 * On FL Studio, Booth sets levels through note velocity; mixer and effect control are on the way.
+
+## Privacy
+
+Your recordings stay on your computer, and Booth has no account and no analytics. [What Booth uses and what a cloud AI gets](docs/PRIVACY.md).
 
 ## License
 

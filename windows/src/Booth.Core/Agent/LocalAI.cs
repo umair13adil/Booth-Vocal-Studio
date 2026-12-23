@@ -149,6 +149,8 @@ public static class LocalAI
         list.Add(("LM Studio", System.IO.Path.Combine(home, ".cache", "lm-studio", "models"), 4));
         list.Add(("Jan", System.IO.Path.Combine(home, "jan", "models"), 4));
         list.Add(("Booth", LocalCatalog.ModelsDir, 1));
+        // The Store version also finds what a Booth installed another way downloaded.
+        if (AppFolder.Package is not null) list.Add(("Booth", System.IO.Path.Combine(AppFolder.Usual, "models"), 1));
         return list;
     }
 

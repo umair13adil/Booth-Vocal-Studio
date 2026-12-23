@@ -338,6 +338,16 @@ public sealed partial class SetupViewModel : ObservableObject
 // What the assistant needs from the rest of the app.
 public sealed partial class MainViewModel
 {
+    /// A way to report what an AI wrote, which the Microsoft Store asks of apps with AI. Booth sends nothing itself.
+    [RelayCommand] void ReportAi() => OpenPage("https://github.com/umair13adil/booth/issues/new?title=AI%20answer");
+    [RelayCommand] void OpenPrivacy() => OpenPage("https://github.com/umair13adil/booth/blob/main/docs/PRIVACY.md");
+
+    void OpenPage(string link)
+    {
+        try { Process.Start(new ProcessStartInfo(link) { UseShellExecute = true }); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException) { Error = $"Booth couldn't open {link}"; }
+    }
+
     public SetupViewModel Setup { get; }
 
     [RelayCommand]

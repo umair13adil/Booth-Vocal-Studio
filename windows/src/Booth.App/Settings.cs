@@ -9,7 +9,7 @@ using Booth.Core.Music;
 
 namespace Booth.App;
 
-/// Booth's settings, in %APPDATA%\Booth\settings.json. API keys are encrypted with Windows DPAPI (per user).
+/// Booth's settings, in %APPDATA%\Booth\settings.json (AppFolder says where the Store version keeps them). API keys are encrypted with Windows DPAPI (per user).
 public sealed class Settings
 {
     public string Engine { get; set; } = "flstudio";
@@ -70,8 +70,7 @@ public sealed class Settings
     /// Older settings files kept one Anthropic key here.
     public string? ApiKeyProtected { get; set; }
 
-    public static string Folder =>
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Booth");
+    public static string Folder => Booth.Core.AppFolder.Current;
     static string File_ => Path.Combine(Folder, "settings.json");
     public static string KitFile => Path.Combine(Folder, "fl-kit.json");
 
@@ -79,6 +78,7 @@ public sealed class Settings
 
     public static Settings Load()
     {
+        Booth.Core.AppFolder.TakeOver();
         try
         {
             if (File.Exists(File_))
