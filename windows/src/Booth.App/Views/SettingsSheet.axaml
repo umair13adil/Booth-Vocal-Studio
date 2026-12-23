@@ -162,6 +162,15 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <Button Classes="md" Content="Show them all again as I go" Command="{Binding Tours.ShowAllAgainCommand}" HorizontalAlignment="Left"/>
+
+        <!-- Privacy, and reporting what an AI wrote -->
+        <TextBlock Classes="eyebrow" Text="PRIVACY AND HELP" Margin="0,14,0,0"/>
+        <TextBlock Classes="haze" FontSize="12" TextWrapping="Wrap"
+                   Text="Your recordings stay on this computer. If an AI in Booth wrote something offensive or harmful, report it on Booth's GitHub page (needs a free GitHub account). Booth sends nothing by itself, and reports there are public."/>
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Button Classes="md" Content="Report an AI answer" Command="{Binding ReportAiCommand}"/>
+          <Button Classes="md" Content="Privacy" Command="{Binding OpenPrivacyCommand}"/>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

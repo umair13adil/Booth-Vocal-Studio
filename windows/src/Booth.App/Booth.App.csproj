@@ -9,6 +9,12 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <AssemblyName>Booth</AssemblyName>
     <RootNamespace>Booth.App</RootNamespace>
+    <!-- The one place for the version: the Store package, the installer and the WinGet drafts read it from here. -->
+    <Version>1.0.0</Version>
+    <Product>Booth Vocal Studio</Product>
+    <AssemblyTitle>Booth Vocal Studio</AssemblyTitle>
+    <Company>Umair Adil</Company>
+    <Copyright>MIT License</Copyright>
     <ApplicationIcon>Assets\booth.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>

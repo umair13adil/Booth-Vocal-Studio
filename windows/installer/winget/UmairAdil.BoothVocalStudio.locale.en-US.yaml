@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
+PackageIdentifier: UmairAdil.BoothVocalStudio
+PackageVersion: {VERSION}
+PackageLocale: en-US
+Publisher: Umair Adil
+PublisherUrl: https://github.com/umair13adil
+PublisherSupportUrl: https://github.com/umair13adil/booth/issues
+PrivacyUrl: https://github.com/umair13adil/booth/blob/main/docs/PRIVACY.md
+PackageName: Booth Vocal Studio
+PackageUrl: https://github.com/umair13adil/booth
+License: MIT
+LicenseUrl: https://github.com/umair13adil/booth/blob/main/LICENSE
+ShortDescription: Sing over a beat and save a finished song, or let Booth build the band around your voice.
+Description: |-
+  Quick Vocal: drop in a beat, record, pick a sound, check the mix and save a mastered WAV, an MP3 or stems. It works offline and needs no music program and no AI.
+  Studio: Booth finds your key and tempo, writes chords and a band around your voice, and drives FL Studio or Ardour. Those are separate programs that you install yourself.
+Moniker: booth-vocal-studio
+Tags:
+- audio
+- fl-studio
+- mastering
+- music
+- recording
+- singing
+- vocals
+ReleaseNotesUrl: https://github.com/umair13adil/booth/releases/tag/v{VERSION}
+ManifestType: defaultLocale
+ManifestVersion: 1.12.0

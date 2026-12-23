@@ -71,7 +71,7 @@ public static class LocalCatalog
     public static string BoothFolder =>
         OperatingSystem.IsMacOS()
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Library", "Application Support", "Booth")
-            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Booth");
+            : AppFolder.Current;
     public static string ModelsDir => Path.Combine(BoothFolder, "models");
     public static string RuntimeDir => Path.Combine(BoothFolder, "llama.cpp");
 
