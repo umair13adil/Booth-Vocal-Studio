@@ -45,7 +45,7 @@ try {
     foreach ($part in "winget", "manifests", "u", "UmairAdil", "BoothVocalStudio", $version) { $folder = Join-Path $folder $part }
     New-Item -ItemType Directory -Force $folder | Out-Null
     foreach ($file in Get-ChildItem (Join-Path "installer" "winget") -Filter "*.yaml") {
-        $text = (Get-Content $file.FullName -Raw -Encoding UTF8).Replace("{VERSION}", $version).Replace("{SHA256}", $hash).Replace("{DATE}", (Get-Date -Format "yyyy-MM-dd"))
+        $text = (Get-Content $file.FullName -Raw -Encoding UTF8).Replace("`r`n", "`n").Replace("{VERSION}", $version).Replace("{SHA256}", $hash).Replace("{DATE}", (Get-Date -Format "yyyy-MM-dd"))
         [IO.File]::WriteAllText((Join-Path $folder $file.Name), $text)
     }
     Write-Host "Built $setup"

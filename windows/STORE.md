@@ -1,0 +1,87 @@
+# Putting Booth in the Microsoft Store
+
+The Store name **Booth Vocal Studio** is reserved ([Store link](https://apps.microsoft.com/detail/9NDKR1RHMDLW), works once it's
+published). Store rules below were read on 23 December 2026 (Store Policies 7.20).
+
+## 1. Build and try the package
+
+```powershell
+cd windows
+.\package-msix.ps1 -Install      # tests, package, and a test install. Needs Developer Mode.
+```
+
+- [ ] Booth Vocal Studio opens from the Start menu, with the right icon there and in the taskbar.
+- [ ] Your settings from the other Booth are there, and your songs are in the list.
+- [ ] Record, listen, and save a WAV and an MP3 in Quick Vocal. Windows may ask about the microphone.
+- [ ] In the Studio, FL Studio renders a song, and **Open in FL Studio** opens it.
+- [ ] If you use a local AI: download a small model and ask something.
+- [ ] `.\package-msix.ps1 -Uninstall`: your songs are still in `Music\Booth`.
+
+The version is `<Version>` in `src/Booth.App/Booth.App.csproj`. Raise it for every upload; the Store refuses the same one twice.
+
+## 2. Submit in Partner Center
+
+- [ ] **Packages**: upload `publish\BoothVocalStudio_<version>.0_x64.msix`. Unsigned is right, the Store signs it. Windows 10 and 11
+      desktop only.
+- [ ] **Pricing**: free. **Category**: Music.
+- [ ] **Privacy policy URL**: `https://github.com/umair13adil/booth/blob/main/docs/PRIVACY.md`. Required, because Booth uses the
+      microphone.
+- [ ] **Age ratings**: fill in the questionnaire. Booth has no shared content, chat, ads or purchases. It can show text written by an AI.
+- [ ] **Generative AI**: say **yes**. Ask Booth and *Help me write* make text live. The Store requires that, a line about it in the
+      description (below), and a way to report an answer (**Settings › Report an AI answer**).
+- [ ] **Restricted capability `runFullTrust`**, the reason to paste:
+      > Booth is a desktop app (.NET, Win32). It records and plays audio through the Windows audio APIs, keeps songs in the Music folder, and
+      > can start FL Studio, which the user installs separately.
+- [ ] **Notes for certification**, to paste:
+      > No account is needed. To test without any other software: choose Quick Vocal on the first screen, drop in any MP3, press Record, sing
+      > or speak, stop, and press Save the song. FL Studio, Ardour and AI are optional. Ask Booth needs the user's own API key or a model on
+      > the PC. Only when the user asks for a local model, Booth downloads the model file from Hugging Face and llama.cpp (the open source
+      > program that runs it) from its GitHub releases. No drivers or services are installed.
+
+## 3. The listing
+
+**Pictures**
+
+- [ ] Screenshots: PNG, at least 1366 × 768, 1 required, 4 or more suggested, 10 at most. Drafts are in `store/`, made on a computer
+      without a microphone or FL Studio, and they show it. Take the final ones on your PC: Quick Vocal with a take, the mix check and
+      saving, the first screen, a song in the Studio, and the same song open in FL Studio.
+- [ ] Tile icon 300 × 300: `store/tile-300.png`.
+- [ ] The icons inside the package are in `msix/Assets` (`msix/make-assets.sh` makes them again from `docs/brand`).
+
+**Short description**
+
+> Sing over a beat and save a finished song. Or let Booth build the band around your voice.
+
+**Description**
+
+> The Studio mode needs FL Studio or Ardour, which are separate programs. Quick Vocal needs nothing else.
+>
+> QUICK VOCAL: from a beat to a finished song
+> Drop in a beat, put on headphones and sing. Pick a sound made for pop, trap, R&B, lo-fi, acoustic or a big ballad. Clean up room noise.
+> Hear your mix as it would sound on a phone, in earbuds or in a car. Save a mastered WAV, an MP3 or the separate stems. It works
+> offline: no account, no music program, no AI.
+>
+> STUDIO: a band around your voice
+> Sing an idea, and Booth finds your key and tempo, writes chords, bass, drums and keys around your melody, and gives you a real FL Studio or
+> Ardour project with your voice in it.
+>
+> ASK BOOTH (optional, uses generative AI)
+> Say what you want changed, or get help with words. The answers are written live by an AI: a model on your own PC, or a cloud provider with your
+> own key, which may cost money. Check what it writes.
+>
+> Your recordings stay on your PC. Booth is free and open source.
+
+FL Studio is Image-Line's trademark. Name it only to say what Booth works with, and don't use its logo.
+
+- [ ] Search terms: vocal recorder, sing over beat, vocal effects, mixing, mastering, songwriting, karaoke recorder.
+
+## How the Store version differs
+
+- **Settings and downloaded AI models** are in `%LOCALAPPDATA%\Packages\UmairAdil.BoothVocalStudio_mnx95e59h6788\LocalState\Booth`, not
+  `%APPDATA%\Booth`. Windows gives Store apps a private AppData that other programs may not see, and Booth passes model files to
+  llama.cpp. On its first start it copies the settings of a Booth that was installed another way. See `AppFolder.cs`.
+- **Songs** are in `Music\Booth` in every version. Two versions of Booth on one PC share them; don't open the same song in both at once.
+- **Open in FL Studio** goes through Windows Explorer, so `.flp` files open in the FL Studio that Windows has set for them, not the
+  one picked in Booth's settings. That keeps settings you change in FL Studio out of Booth's private registry. While Booth renders, it
+  starts FL Studio itself; FL settings saved during a render can stay private to Booth.
+- **Updates** come from the Store.

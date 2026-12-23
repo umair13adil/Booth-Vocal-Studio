@@ -4,19 +4,24 @@ The Windows variant of Booth: the same singer-first app, with the same look as t
 Ardour). .NET 8, [Avalonia](https://avaloniaui.net) for the UI, NAudio for the microphone and playback. For what Booth is
 and why, start with the [main README](../README.md).
 
+Booth on Windows works in two ways. **[Quick Vocal](#quick-vocal)** takes you from a beat to a finished song on one screen, offline, with no
+music program. **Studio** is the full Booth below, with FL Studio or Ardour. The first start asks which one you want; switch at the top
+of the start screen or in Settings.
+
 Everything from the Mac app is here: recording to Booth's chords, singing raw, singing over a song, bringing a vocal, song
 sheets and live jamming; the guided flow with Booth's five roles; the Studio with versions, one-tap changes, Ask Booth and
 mastering. These are on Windows only for now:
 
 | | |
 |---|---|
+| **Without a music program** | [Quick Vocal](#quick-vocal) |
 | **Getting going** | [Setup assistant](#first-run) · [mic button](#switching-mics) · [walkthroughs](#walkthroughs) · [What Booth remembers](#what-booth-remembers) |
 | **Before you record** | [Fit to my voice](#fit-to-my-voice) · [Help me write](#help-me-write-words-for-a-hummed-tune) · [Your lyrics](#your-lyrics-a-list-of-their-own) · [Vocal booth sheet](#vocal-booth-sheet-words-that-move-with-the-beat) |
 | **Producing** | [Three ideas for my vocal](#three-ideas-for-my-vocal) · [Tuning and harmonies](#tuning-and-harmonies) · redo any guided step · delete songs |
 | **FL Studio** | [How Booth drives it](#how-booth-drives-fl-studio) · [live playback](#play-live-from-an-open-fl-studio) · [what works and what doesn't](#what-works-with-fl-studio-and-what-doesnt) |
-| **Reference** | [Build](#build) · [Ask Booth providers](#ask-booth-with-any-ai-provider) · [song names](#song-names) · [settings](#settings) · [screens](#screens) |
+| **Reference** | [Build](#build) · [packages](#packages) · [Ask Booth providers](#ask-booth-with-any-ai-provider) · [song names](#song-names) · [settings](#settings) · [screens](#screens) |
 
-The features in the first three rows, and live playback, have automated tests but haven't all been tried yet with a real
+The features in the first four rows, and live playback, have automated tests but haven't all been tried yet with a real
 FL Studio, microphone and singer.
 
 ```
@@ -26,6 +31,8 @@ windows/
   src/Booth.App       the app (Start, Record, Guide, Studio, Jam; sound, vocal and settings sheets)
   scripts/fl-studio   the MIDI script for live playback from FL Studio
   tools/Booth.FlProbe checks Booth's FL engine against the FL Studio on this PC
+  msix, installer     the Microsoft Store package, the installer and the WinGet drafts
+  store/              pictures for the Store listing
   tests/              arranger, .flp writer, FL Studio engine, guided flow, analyzer and audio tests
 ```
 
@@ -38,6 +45,36 @@ cd windows
 ```
 
 `dotnet run --project src/Booth.App` runs it from source. The core and its tests also build and run on macOS and Linux.
+
+## Packages
+
+| | |
+|---|---|
+| `.\build.ps1` | One `Booth.exe`, no install needed |
+| `.\package-msix.ps1` | The Microsoft Store package. `-Install` puts it on this PC to try it (needs Developer Mode). |
+| `.\build-installer.ps1` | The installer for GitHub Releases, and WinGet manifests that match it (needs Inno Setup) |
+
+The version for all of them is `<Version>` in `src/Booth.App/Booth.App.csproj`. [STORE.md](STORE.md) goes through the Store submission and
+says how the Store version differs. [LAUNCH.md](LAUNCH.md) is the checklist for a release. GitHub builds, installs and starts both packages
+on Windows for every pull request that changes them, and never publishes anything.
+
+## Quick Vocal
+
+One screen, top to bottom:
+
+1. **Your beat.** Drop in an MP3, WAV or M4A. Booth hears the tempo, which the echoes follow, and the key when it is clear.
+2. **Sing.** Recording starts with the beat. Every take is kept; **Timing** moves one that sits early or late.
+3. **Your vocal sound.** Six sounds by kind of song, with Clarity, Warmth, Smoothness, Echo and Space. **Clean up room noise** learns the
+   noise from the pauses in your take, so leave a second or two of silence.
+4. **Mix check.** *With sound* and *As sung* compare at the same loudness. *Phone*, *Earbuds* and *Car* are typical curves, not
+   measurements of one model, and only change what you hear, never a file.
+5. **Save your song.** A WAV or MP3 at streaming loudness (about -14 LUFS, peaks at -1 dB), or a ZIP with the beat, your vocal and the
+   untouched take. MP3 uses the encoder in Windows, which "N" editions leave out until you add Microsoft's Media Feature Pack.
+
+**Open in FL Studio** writes a new project with the beat and your vocal, and **Open in Booth's studio** makes a studio song from it.
+The quick song stays as it is. Nothing here uses the internet or an AI.
+
+![Quick Vocal](../docs/screenshots/windows-quick.png)
 
 ## First run
 
@@ -365,7 +402,7 @@ Last checked with FL Studio 2024 (24.1.1.4285): all five genres render, and ever
 
 ## Settings
 
-`%APPDATA%\Booth\settings.json`: engine (`flstudio` or `ardour`), FL64.exe path (found in Program Files when empty),
+`%APPDATA%\Booth\settings.json` ([elsewhere](STORE.md#how-the-store-version-differs) in the Store version): engine (`flstudio` or `ardour`), FL64.exe path (found in Program Files when empty),
 extra template folders, Ardour MCP port, songs folder (`Music\Booth` by default), previews on/off, the Ask Booth
 provider, model and (DPAPI-encrypted) keys.
 

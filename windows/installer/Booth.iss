@@ -30,6 +30,7 @@ MinVersion=10.0.17763
 OutputDir=..\publish
 OutputBaseFilename=BoothVocalStudio-{#AppVersion}-setup
 SetupIconFile=..\src\Booth.App\Assets\booth.ico
+UninstallDisplayName=Booth Vocal Studio
 UninstallDisplayIcon={app}\Booth.exe
 LicenseFile=..\..\LICENSE
 Compression=lzma2/max
