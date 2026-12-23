@@ -291,7 +291,7 @@ self-contained `Booth.exe`. There are scripts for the [Store package and the ins
 
 ## Privacy
 
-Your recordings stay on your computer, and Booth has no account and no analytics. [What Booth uses and what a cloud AI gets](docs/PRIVACY.md).
+Your recordings stay on your computer, and Booth has no account and no analytics. [What Booth uses and what a cloud AI gets](https://www.seednseeds.com/booth/privacy/).
 
 ## License
 

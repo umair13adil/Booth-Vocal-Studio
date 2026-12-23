@@ -340,7 +340,7 @@ public sealed partial class MainViewModel
 {
     /// A way to report what an AI wrote, which the Microsoft Store asks of apps with AI. Booth sends nothing itself.
     [RelayCommand] void ReportAi() => OpenPage("https://github.com/umair13adil/booth/issues/new?title=AI%20answer");
-    [RelayCommand] void OpenPrivacy() => OpenPage("https://github.com/umair13adil/booth/blob/main/docs/PRIVACY.md");
+    [RelayCommand] void OpenPrivacy() => OpenPage("https://www.seednseeds.com/booth/privacy/");
 
     void OpenPage(string link)
     {
