@@ -41,7 +41,7 @@ public sealed class QuickVocalTests : IDisposable
         return Math.Sqrt(part.Average(v => (double)v * v));
     }
 
-    static double Onset(AudioBuffer b, float over = 0.02f) => Array.FindIndex(b.Channels[0], v => Math.Abs(v) > over) / (double)b.SampleRate;
+    internal static double Onset(AudioBuffer b, float over = 0.02f) => Array.FindIndex(b.Channels[0], v => Math.Abs(v) > over) / (double)b.SampleRate;
 
     Song Started(double bpm = 100, double seconds = 12) { var f = Beat(bpm, seconds); return producer.StartQuick(f, f); }
 
@@ -163,7 +163,7 @@ public sealed class QuickVocalTests : IDisposable
         Assert.Equal("Night Drive", s.Title);
         Assert.True(s.IsQuick);
         Assert.StartsWith(s.Folder, s.BackingFile);
-        var bpm = Producer.HearTempo(s);
+        var (bpm, _) = Producer.HearBeat(s);
         Assert.InRange(bpm!.Value, 91, 93);
         producer.SetQuickTempo(s, bpm.Value);
         Assert.InRange(s.Seconds, 30, 33);
@@ -187,7 +187,7 @@ public sealed class QuickVocalTests : IDisposable
     }
 
     [Fact]
-    public async Task TheExportIsTheMixThatWasHeardAndPeaksAtMinusOne()
+    public async Task TheExportIsTheMixThatWasHeardAtStreamingLoudness()
     {
         var s = Started();
         Sung(s);
@@ -195,7 +195,9 @@ public sealed class QuickVocalTests : IDisposable
         var first = await producer.QuickExportAsync(s);
         Assert.Equal("Night Drive.wav", Path.GetFileName(first));
         Assert.Equal(File.ReadAllBytes(heard), File.ReadAllBytes(first));
-        Assert.Equal(-1, 20 * Math.Log10(WavFile.Read(first).Peak()), 2);
+        var song = WavFile.Read(first);
+        Assert.InRange(StreamingMaster.TruePeakDb(song), -30, -0.95);
+        Assert.InRange(Loudness.Integrated(song), -16, -13.5);
         Assert.Equal("Night Drive 2.wav", Path.GetFileName(await producer.QuickExportAsync(s)));
         Assert.Empty(Directory.EnumerateFiles(s.Folder, "*.flp", SearchOption.AllDirectories));
     }
@@ -237,7 +239,7 @@ public sealed class QuickVocalTests : IDisposable
         producer.SetVocal(s, VocalSound.Preset("Radio"));
         var before = WavFile.Read(await making);
         var radio = WavFile.Read(await producer.QuickMixAsync(s));
-        s.Vocal = VocalSound.Preset("Clean");
+        s.Vocal = VocalSound.QuickPresets[0];
         var clean = WavFile.Read(await producer.QuickMixAsync(s));
         Assert.Equal(clean.Channels[0], before.Channels[0]);
         Assert.NotEqual(radio.Channels[0], before.Channels[0]);

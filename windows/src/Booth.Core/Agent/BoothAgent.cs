@@ -87,7 +87,7 @@ public sealed class BoothAgent
             {
                 var v = song.Vocal;
                 producer.SetVocal(song, new VocalSound("Custom", Math.Clamp(Num(input, "tone", v.Tone), 0, 1), Math.Clamp(Num(input, "smooth", v.Smooth), 0, 1),
-                    Math.Clamp(Num(input, "echo", v.Echo), 0, 1), Math.Clamp(Num(input, "space", v.Space), 0, 1)));
+                    Math.Clamp(Num(input, "echo", v.Echo), 0, 1), Math.Clamp(Num(input, "space", v.Space), 0, 1), v.Warmth));
                 return "vocal sound set";
             }, onStep),
         Tool("booth_set_tuning",

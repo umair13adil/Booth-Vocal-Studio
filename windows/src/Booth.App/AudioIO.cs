@@ -50,6 +50,9 @@ public sealed class AudioIO : IDisposable
         reader.CurrentTime = to < TimeSpan.Zero ? TimeSpan.Zero : to > max ? max : to;
     }
 
+    /// What the sound is heard on, for a mix check. Only changes what is played, and can change while it plays.
+    public Speakers Speakers { get; set; }
+
     public TimeSpan Position => reader?.CurrentTime ?? TimeSpan.Zero;
     /// Where the sound that is heard now is in the file, in seconds. Position is where Booth reads, a little ahead of it.
     public double Heard
@@ -119,7 +122,7 @@ public sealed class AudioIO : IDisposable
         reader.Volume = volume;
         var mine = output = new WaveOutEvent { DesiredLatency = 120 };
         heard = new HeardClock(reader.WaveFormat.SampleRate);
-        output.Init(new HeardSource(reader, heard));
+        output.Init(new HeardSource(reader, heard, () => Speakers));
         // Only the end of what's playing now counts: a file stopped to play another one reports late, after the new one started.
         output.PlaybackStopped += (_, _) => { if (ReferenceEquals(output, mine)) Stopped?.Invoke(); };
         output.Play();
@@ -217,6 +220,23 @@ public sealed class AudioIO : IDisposable
         return dst;
     }
 
+    /// Makes an MP3 with the encoder that comes with Windows. `wav` is 16-bit at 44.1 or 48 kHz.
+    public static void ToMp3(string wav, string mp3)
+    {
+        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("MP3s need Windows. Save a WAV instead.");
+        try
+        {
+            NAudio.MediaFoundation.MediaFoundationApi.Startup();
+            using var r = new WaveFileReader(wav);
+            MediaFoundationEncoder.EncodeToMp3(r, mp3, 320_000);
+        }
+        catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException)
+        {
+            // The "N" editions of Windows come without it.
+            throw new InvalidOperationException("This Windows has no MP3 encoder. Save a WAV instead, or add the Media Feature Pack in Windows Settings › Optional features.", e);
+        }
+    }
+
     public void Dispose()
     {
         StopListening();
@@ -225,14 +245,16 @@ public sealed class AudioIO : IDisposable
 }
 
 /// Passes the file's sound on and notes which part of it went out.
-sealed class HeardSource(AudioFileReader file, HeardClock heard) : ISampleProvider
+sealed class HeardSource(AudioFileReader file, HeardClock heard, Func<Speakers> speakers) : ISampleProvider
 {
+    readonly SpeakerCheck check = new();
     public WaveFormat WaveFormat => file.WaveFormat;
     public int Read(float[] buffer, int offset, int count)
     {
         var at = file.CurrentTime.TotalSeconds;
         var n = file.Read(buffer, offset, count);
         if (n > 0) heard.Wrote(at, n / WaveFormat.Channels);
+        check.Process(buffer, offset, n, WaveFormat.Channels, WaveFormat.SampleRate, speakers());
         return n;
     }
 }

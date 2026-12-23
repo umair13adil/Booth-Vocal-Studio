@@ -37,6 +37,17 @@ public sealed class StandaloneEngine : IStudioEngine
     /// Beat and vocal together, from the start of the song to the end of the beat, or of the voice when that rings on longer.
     static AudioBuffer Mixdown(SongMix mix, CancellationToken ct)
     {
+        var (beat, vocal) = Parts(mix, ct);
+        if (beat is null) return vocal!;
+        if (vocal is not null)
+            for (var c = 0; c < 2; c++)
+                for (var i = 0; i < beat.Length; i++) beat.Channels[c][i] += vocal.Channels[c][i];
+        return beat;
+    }
+
+    /// The two parts of the mix, equally long and at the level they have in it: added up, they are the mix.
+    public static (AudioBuffer? Beat, AudioBuffer? Vocal) Parts(SongMix mix, CancellationToken ct = default)
+    {
         var backing = Load(mix.BackingFile, mix.BackingMuted);
         var vocal = Load(mix.VocalFile, mix.VocalMuted);
         if (backing is null && vocal is null) throw new InvalidOperationException("There is nothing to mix: add a beat or record a take.");
@@ -47,19 +58,21 @@ public sealed class StandaloneEngine : IStudioEngine
         if (vocal is not null) vocal = Resampler.To(vocal, rate);
 
         var at = Math.Max(0, (int)Math.Round(mix.VocalOffsetSeconds * rate));
-        var output = AudioBuffer.Silence(rate, 2, at + Math.Max(backing?.Length ?? 0, vocal is null ? 0 : LastSound(vocal)));
-        void Add(AudioBuffer? sound, float gain)
+        var length = at + Math.Max(backing?.Length ?? 0, vocal is null ? 0 : LastSound(vocal));
+        // The vocal's level is already in its file (see Producer.ProcessedVocal).
+        return (Place(backing, rate, at, length, (float)Math.Pow(10, mix.BackingLevelDb / 20)), Place(vocal, rate, at, length, 1));
+    }
+
+    static AudioBuffer? Place(AudioBuffer? sound, int rate, int at, int length, float gain)
+    {
+        if (sound is null) return null;
+        var output = AudioBuffer.Silence(rate, 2, length);
+        for (var c = 0; c < 2; c++)
         {
-            if (sound is null) return;
-            for (var c = 0; c < 2; c++)
-            {
-                var from = sound.Channels[Math.Min(c, sound.Channels.Length - 1)];
-                var to = output.Channels[c];
-                for (var i = 0; i < from.Length && at + i < to.Length; i++) to[at + i] += from[i] * gain;
-            }
+            var from = sound.Channels[Math.Min(c, sound.Channels.Length - 1)];
+            var to = output.Channels[c];
+            for (var i = 0; i < from.Length && at + i < to.Length; i++) to[at + i] = from[i] * gain;
         }
-        Add(backing, (float)Math.Pow(10, mix.BackingLevelDb / 20));
-        Add(vocal, 1);   // its level is already in the file (see Producer.ProcessedVocal)
         return output;
     }
 

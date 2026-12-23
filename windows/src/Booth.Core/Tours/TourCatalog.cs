@@ -22,7 +22,7 @@ public static class TourCatalog
         new("quick", "Quick Vocal",
             new(TourArt.File, "Drop in a beat", "Any MP3, WAV or M4A. Booth finds its tempo, so echoes land in time.", "type beat.mp3", "Tempo found"),
             new(Sing, "Sing on top", "Put headphones on and press Record. Booth lines your take up with the beat.", "Your voice"),
-            new(Sliders, "Pick a sound and save", "Choose a preset, listen to the mix, then save a finished song. No other program needed.", "Tone", "Smoothness", "Echo", "Space"))
+            new(Sliders, "Pick a sound, check it, save", "Nudge the sliders, then hear the mix as on a phone, in earbuds or in a car. Save it when it sounds right.", "Clarity", "Warmth", "Echo", "Space"))
         { Views = ["QuickVocalView"] },
 
         new("raw", "Sing it raw",
