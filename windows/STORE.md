@@ -24,7 +24,7 @@ The version is `<Version>` in `src/Booth.App/Booth.App.csproj`. Raise it for eve
 - [ ] **Packages**: upload `publish\BoothVocalStudio_<version>.0_x64.msix`. Unsigned is right, the Store signs it. Windows 10 and 11
       desktop only.
 - [ ] **Pricing**: free. **Category**: Music.
-- [ ] **Privacy policy URL**: `https://github.com/umair13adil/booth/blob/main/docs/PRIVACY.md`. Required, because Booth uses the
+- [ ] **Privacy policy URL**: `https://www.seednseeds.com/booth/privacy/`. Required, because Booth uses the
       microphone.
 - [ ] **Age ratings**: fill in the questionnaire. Booth has no shared content, chat, ads or purchases. It can show text written by an AI.
 - [ ] **Generative AI**: say **yes**. Ask Booth and *Help me write* make text live. The Store requires that, a line about it in the
