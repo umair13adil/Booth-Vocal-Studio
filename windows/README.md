@@ -4,6 +4,9 @@ The Windows variant of Booth: the same singer-first app, with the same look as t
 Ardour). .NET 8, [Avalonia](https://avaloniaui.net) for the UI, NAudio for the microphone and playback. For what Booth is
 and why, start with the [main README](../README.md).
 
+**To just use Booth, install [Booth Vocal Studio from the Microsoft Store](https://apps.microsoft.com/detail/9NDKR1RHMDLW).** It's free. The rest of this page is about
+how it works and how to build it.
+
 Booth on Windows works in two ways. **[Quick Vocal](#quick-vocal)** takes you from a beat to a finished song on one screen, offline, with no
 music program. **Studio** is the full Booth below, with FL Studio or Ardour. The first start asks which one you want; switch at the top
 of the start screen or in Settings.
