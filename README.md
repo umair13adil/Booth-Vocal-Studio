@@ -11,12 +11,23 @@
 
 <p align="center">
   <b>macOS</b> · <b>Windows</b> · drives <b>Ardour</b> and <b>FL Studio</b> · private AI that can run entirely on your computer<br>
-  <b>New on Windows: Quick Vocal</b>, from a beat to a finished song with nothing else to install.<br>
-  <b>Coming soon to the Microsoft Store and the Mac App Store.</b> An <b>iPhone and iPad app</b> is planned.
+  <b>New on Windows: Quick Vocal</b>, from a beat to a finished song with nothing else to install.
 </p>
 
 <p align="center">
-  <a href="#two-ways-to-work">Quick Vocal or Studio</a> · <a href="#seven-ways-to-start">Ways to start</a> · <a href="#before-you-sing">Before you sing</a> ·
+  <a href="https://apps.microsoft.com/detail/9NDKR1RHMDLW"><picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://get.microsoft.com/images/en-us%20light.svg">
+    <img src="https://get.microsoft.com/images/en-us%20dark.svg" alt="Get Booth Vocal Studio from the Microsoft Store" width="200">
+  </picture></a>
+</p>
+
+<p align="center">
+  <b>Free on the Microsoft Store</b> as <b>Booth Vocal Studio</b>.<br>
+  Coming soon to the <b>Mac App Store</b>. An <b>iPhone and iPad app</b> is planned.
+</p>
+
+<p align="center">
+  <a href="#get-booth">Get Booth</a> · <a href="#two-ways-to-work">Quick Vocal or Studio</a> · <a href="#seven-ways-to-start">Ways to start</a> · <a href="#before-you-sing">Before you sing</a> ·
   <a href="#your-production-team">Production team</a> · <a href="#the-studio">Studio</a> ·
   <a href="#ask-booth-on-your-computer-or-in-the-cloud">Ask Booth</a> · <a href="#where-booth-runs-and-where-its-going">Mac and Windows</a> ·
   <a href="#screens">Screens</a> · <a href="#build-from-source">Build</a>
@@ -54,6 +65,12 @@ way a good session band does: they listen to you first, then play around you.
 | 🕰️ **Fearless experimenting** | Every change is a new version with real audio. Compare v3 with v1, undo anything, and never lose the take you loved. |
 
 🪟 marks what is on Windows only for now. Everything else is on both Mac and Windows.
+
+## Get Booth
+
+* **Windows:** install [Booth Vocal Studio from the Microsoft Store](https://apps.microsoft.com/detail/9NDKR1RHMDLW). It's free, and updates come through the
+  Store. Quick Vocal needs nothing else; the Studio also needs FL Studio or Ardour.
+* **Mac:** [build it from source](#build-from-source) for now. The Mac App Store version is on its way.
 
 ## Two ways to work
 
@@ -184,7 +201,6 @@ budget, and Booth asks before anything expensive.
 
 **Coming up**
 
-* 🪟 **Microsoft Store**: Booth Vocal Studio, for a one-click install and updates on Windows.
 * 🍎 **Mac App Store**: Booth is coming to the Mac App Store soon, for a one-click install.
 * 📱 **iPhone and iPad**: a Booth app for iOS is planned, so you can catch an idea the moment you hear it.
 * 🎚️ **More DAWs**: Reaper first, then Ableton Live and Bitwig. Booth talks to each DAW through one engine

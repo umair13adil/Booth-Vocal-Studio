@@ -1,7 +1,7 @@
 # Putting Booth in the Microsoft Store
 
-The Store name **Booth Vocal Studio** is reserved ([Store link](https://apps.microsoft.com/detail/9NDKR1RHMDLW), works once it's
-published). Store rules below were read on 23 December 2026 (Store Policies 7.20).
+**Booth Vocal Studio** is live in the Store since December 2026 ([Store link](https://apps.microsoft.com/detail/9NDKR1RHMDLW)). Follow these steps again for
+every update. Store rules below were read on 23 December 2026 (Store Policies 7.20).
 
 ## 1. Build and try the package
 
