@@ -213,6 +213,11 @@ public sealed class JamBand
                     y = hp * 0.35 * Math.Exp(-t / 1.1);
                     if (t > 3.5) Done = true;
                     break;
+                case 51: // ride: a short ping over a long wash
+                    phase += 3100 / rate;
+                    y = Math.Sin(2 * Math.PI * phase) * 0.12 * Math.Exp(-t / 0.09) + hp * 0.2 * Math.Exp(-t / 0.35);
+                    if (t > 1.4) Done = true;
+                    break;
                 default: // toms
                 {
                     var f0 = Note switch { 50 => 200.0, 47 => 160.0, 45 => 130.0, _ => 100.0 };

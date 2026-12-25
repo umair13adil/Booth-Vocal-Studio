@@ -150,8 +150,16 @@ mood, type, ambience, style and genre. Anything left on **Let Booth decide** fol
 holds for all three.
 
 The genres are lo-fi, acoustic, R&B, pop ballad, Afrobeats, jazz (swung hats, walking bass), funk (sixteenths, ghost
-notes), rock (driving eighths) and house (four on the floor). Jazz, funk, rock and house are only offered here, not on
-the start screen, the guided steps or the jam. Ardour has no rock or funk kit, so it plays those on the tight kit.
+notes), rock (driving eighths), house (four on the floor), pop (three long pushes a bar), hip-hop (boom bap), trap (hat
+rolls, long 808) and reggaeton (dembow). The start screen, the guided steps and the jam offer the same 13; naming one in
+the vibe box or in a song sheet picks it. Ardour has no rock or funk kit, so it plays those on the tight kit.
+
+A style's tempo, drums, kits and neighbours are one entry in `Music/Styles.cs`. Its notes are in `Arranger`, its chords in
+`Progressions`, and its FL Studio sounds in `FlKit` and `FlSounds.cs`. Lo-fi, acoustic, R&B, pop ballad and Afrobeats share
+one set of chords; every other style has its own. Trap is written at about 140 BPM, and at half that count Booth plays two
+bars of it in one, so 70 BPM sounds the same.
+
+Pop, hip-hop, trap and reggaeton have not been rendered on a real FL Studio yet.
 
 The same 20 or so seconds of each idea are rendered and matched in loudness, and switching between them (or pressing
 1, 2, 3) keeps your place. **Use this one** makes it your song as a new version, rendered in full. Until then nothing in
@@ -174,7 +182,7 @@ dotnet run --project tools\Booth.FlProbe -- ideas C:\temp\booth-ideas "C:\path\t
 `sounds` measures every sound and writes `%APPDATA%\Booth\fl-levels.json`, which Booth uses from then on. `ideas` makes
 three ideas for each vocal you give it (or for a made-up one), says what it heard, and times one launch against three.
 Close FL Studio first; `sounds` takes up to ten minutes, because it measures again until every sound is about as loud as the keys. Sounds that turn out silent are left out of the ideas.
-`-- e2e C:\temp\booth-e2e Jazz Funk Rock House` renders a short song in each new genre and measures every part alone.
+`-- e2e C:\temp\booth-e2e Pop HipHop Trap Reggaeton` renders a short song in each of those genres and measures every part alone.
 First run on a real FL Studio on 2026-12-22: the ideas render, and after the fixes that run
 led to, three take about 30 seconds. Nobody has judged the ideas by ear yet.
 
@@ -401,7 +409,7 @@ dotnet run --project tools\Booth.FlProbe -- e2e C:\temp\booth-e2e Lofi Rnb Balla
 `templates` lists every FL template with its FL version, PPQ, playlist item size and channels.
 `e2e` builds an 8-bar song per genre with a test-tone vocal, renders it with `FL64 /R`, then renders
 each part alone and prints the length and RMS level for each bar, so a silent or missing part shows up.
-Last checked with FL Studio 2024 (24.1.1.4285): all five genres render, and every part plays.
+Last checked with FL Studio 2024 (24.1.1.4285): the first five genres render, and every part plays.
 
 ## Settings
 

@@ -32,6 +32,10 @@ public sealed class FlKit
         [Genre.Funk] = ["Funk", "Chillout", "Basic"],
         [Genre.Rock] = ["Rock", "Chillout", "Basic"],
         [Genre.House] = ["EDM-House", "Chillout", "Basic"],
+        [Genre.Pop] = ["Chillout", "Basic"],
+        [Genre.HipHop] = ["Chillout", "HipHop-Trap", "Basic"],
+        [Genre.Trap] = ["HipHop-Trap", "Trap", "Chillout", "Basic"],
+        [Genre.Reggaeton] = ["HipHop-Trap", "Trap", "Chillout", "Basic"],
     };
 
     public Dictionary<LaneRole, string[]> ChannelNames { get; init; } = new()
@@ -91,6 +95,14 @@ public sealed class FlKit
     {
         [(Genre.House, LaneRole.Bass)] = "EDM-House/Sub 1",
         [(Genre.House, LaneRole.Pad)] = "Chillout/Strings",
+        [(Genre.Pop, LaneRole.Pad)] = "Chillout/Strings",
+        [(Genre.HipHop, LaneRole.Keys)] = "Jazz/Keyboard 1",
+        [(Genre.HipHop, LaneRole.Bass)] = "HipHop-Trap/Sub 1",
+        [(Genre.HipHop, LaneRole.Pad)] = "Chillout/Strings",
+        [(Genre.Trap, LaneRole.Keys)] = "HipHop-Trap/Synth 1",
+        [(Genre.Trap, LaneRole.Pad)] = "Chillout/Strings",
+        [(Genre.Reggaeton, LaneRole.Keys)] = "HipHop-Trap/Synth 1",
+        [(Genre.Reggaeton, LaneRole.Pad)] = "Chillout/Strings",
     };
 
     /// Kits FL ships much hotter than the others, in dB. The Funk kit alone went 2 dB over full scale.

@@ -103,7 +103,7 @@ The rest of this page is about the Studio.
 | **Sing it raw** | No click, no chords. Just sing. Booth's team then finds the tempo and key in your take and builds the song around it, step by step. |
 | **Sing over a song** | Bring a backing track and test your vocals against it. Booth lines everything up and mixes you in. |
 | **Use a vocal I have** | Drop in a vocal you recorded anywhere, even on your phone. Booth cleans it up and produces it. |
-| **Three ideas for my vocal** 🪟 | Bring or sing a vocal, pick a mood, style and genre or let Booth decide, and compare three different productions of it: the closest match, a different feel and a surprise. Adds jazz, funk, rock and house to the five genres below. Keep one and it becomes your song. |
+| **Three ideas for my vocal** 🪟 | Bring or sing a vocal, pick a mood, style and genre or let Booth decide, and compare three different productions of it: the closest match, a different feel and a surprise. Keep one and it becomes your song. |
 | **From a song sheet** | Paste a sheet with key, tempo, groove, sections and one chord per bar. Booth shows what it read, builds a band that follows every cue, runs a sound check and takes you straight into recording, with the lyric to sing now and the next one shown bar by bar. |
 | **Jam live** | Sing freely and Booth's band follows you in real time. Tap **Hold**, **Build** or **Drop** to steer it, then **Keep this jam** to turn your best bars into a song. |
 
@@ -135,9 +135,20 @@ previews render only a few bars, and the whole song is rendered once, when you f
 | Your vocal sound | Mix engineer | Six vocal sounds, or shape it yourself: tone, smoothness, echo and space. |
 | Find the tempo | Music producer | Listens to your phrasing, offers the likely tempos and slides your take onto the beat. Or keep it free-time. |
 | Chords for your melody | Music composer | Detects your key and picks chords bar by bar from the notes you sang: *follows your melody*, *simple and open*, *richer with 7ths*. |
-| Build the band | Music producer | Just keys, a band in one of five genres (lo-fi, acoustic, R&B, pop ballad, Afrobeats), or a full band with strings. |
+| Build the band | Music producer | Just keys, a band in one of 13 styles, or a full band with strings. |
 | Balance the mix | Mix engineer | Vocal up front, balanced, or tucked in. |
 | Master the track | Mastering engineer | Gentle polish, loud and punchy, or soft and warm, then WAV and M4A export. |
+
+### Song styles
+
+| | Styles |
+|---|---|
+| Chill and soul | Lo-fi, R&B, jazz 🪟 |
+| Pop and band | Acoustic, pop ballad, rock 🪟, pop 🪟 |
+| Hip-hop | Hip-hop 🪟, trap 🪟 |
+| Dance and groove | Afrobeats, funk 🪟, house 🪟, reggaeton 🪟 |
+
+🪟 Windows only for now.
 
 ## The Studio
 
@@ -193,7 +204,8 @@ budget, and Booth asks before anything expensive.
 | Quick Vocal: beat to finished song without a music program | not yet | ✅ |
 | Record, sing raw, sing over a song, use a vocal, song sheet, jam live | ✅ | ✅ |
 | Guided steps, Studio, versions, Ask Booth, mastering | ✅ | ✅ |
-| Three ideas, with jazz, funk, rock and house | not yet | ✅ |
+| Three ideas for a vocal | not yet | ✅ |
+| Song styles | 5 | 13 |
 | Fit to my voice, tuning and harmonies | not yet | ✅ |
 | Help me write, your lyrics, vocal booth sheet | not yet | ✅ |
 | Setup assistant, mic button, walkthroughs, Booth remembers | not yet | ✅ |

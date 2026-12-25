@@ -44,7 +44,8 @@ public sealed partial class JamViewModel : ObservableObject
     public JamViewModel(MainViewModel main)
     {
         this.main = main;
-        foreach (var g in GenreInfo.Starters) Genres.Add(new GenreChoice(g, g.Title()) { IsSelected = g == genre });
+        StylePicker = new(g => Genre = g);
+        StylePicker.Show(genre);
         foreach (var p in JamPartInfo.All) Parts.Add(new JamPartRow(this, p));
         audio.Frame += (midi, _) => Pitch.Push(midi);
         audio.Level += (peak, seconds) => Dispatcher.UIThread.Post(() => WatchMic(peak, seconds));
@@ -62,7 +63,7 @@ public sealed partial class JamViewModel : ObservableObject
         else if (silent is not null) { if (Error == silent) Error = null; silent = null; }
     }
 
-    public ObservableCollection<GenreChoice> Genres { get; } = [];
+    public StylePickerViewModel StylePicker { get; }
     public ObservableCollection<JamPartRow> Parts { get; } = [];
     public ObservableCollection<JamBarItem> Strip { get; } = [];      // the last bars, live
     public ObservableCollection<JamBarItem> Timeline { get; } = [];   // the whole jam, after
@@ -125,14 +126,13 @@ public sealed partial class JamViewModel : ObservableObject
     partial void OnGenreChanged(Genre value)
     {
         Bpm = value.DefaultBpm();
-        foreach (var g in Genres) g.IsSelected = g.Value == value;
+        StylePicker.Show(value);
     }
     public void EngineChanged() => Notify(nameof(CanKeep), nameof(KeepNote));
 
     // ---------- setup ----------
 
     public void Prepare(Genre g) { if (!Running && Finished is null) Genre = g; }
-    [RelayCommand] void PickGenre(GenreChoice g) => Genre = g.Value;
     [RelayCommand] void BpmDown() => Bpm = Math.Max(50, Bpm - 1);
     [RelayCommand] void BpmUp() => Bpm = Math.Min(180, Bpm + 1);
     [RelayCommand]

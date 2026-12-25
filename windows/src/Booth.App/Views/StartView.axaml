@@ -200,16 +200,8 @@
 
         <Grid ColumnDefinitions="*,Auto" Margin="0,16,0,0">
           <WrapPanel>
-            <ItemsControl ItemsSource="{Binding GenreChips}">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="app:GenreChoice">
-                  <Button Classes="lg" Classes.on="{Binding IsSelected}" Margin="0,0,10,8" FontSize="15" Content="{Binding Title}"
-                          Command="{Binding $parent[UserControl].((app:MainViewModel)DataContext).PickGenreCommand}" CommandParameter="{Binding}"/>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-            <Button Classes="lg lilacline" Margin="0,0,10,8" FontSize="15" Content="{Binding StringsLabel}" Command="{Binding ToggleStringsCommand}"
+            <v:StylePicker DataContext="{Binding StylePicker}"/>
+            <Button Classes="lg lilacline" VerticalAlignment="Top" Margin="0,0,10,8" FontSize="15" Content="{Binding StringsLabel}" Command="{Binding ToggleStringsCommand}"
                     IsVisible="{Binding BandMode}"/>
           </WrapPanel>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Top" IsVisible="{Binding BandMode}">

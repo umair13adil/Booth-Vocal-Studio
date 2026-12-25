@@ -204,7 +204,8 @@ public static class SongSheet
 
         if (tempos.Count == 0)
         {
-            var genre = GenreFrom(raw.ToLowerInvariant()) ?? Genre.Lofi;
+            // The words of the song are in quotes; "my house" in a lyric is not a style.
+            var genre = Styles.FromWords(Regex.Replace(raw, "[\"“][^\"”\n]*[\"”]", " ")) ?? Genre.Lofi;
             tempos.Add(new TempoOption(genre.DefaultBpm(), $"Booth's pick for {genre.Title()}", genre));
             notes.Add($"The sheet has no tempo, so Booth picked {genre.DefaultBpm()} BPM.");
         }
@@ -404,20 +405,10 @@ public static class SongSheet
             var bpm = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
             if (bpm is < 40 or > 220) continue;
             var label = m.Groups[2].Success ? m.Groups[2].Value : "";
-            var genre = GenreFrom(label.ToLowerInvariant()) ?? GenreFrom(line.ToLowerInvariant()) ?? (bpm < 90 ? Genre.Lofi : Genre.Acoustic);
+            var genre = Styles.FromWords(label) ?? Styles.FromWords(line) ?? (bpm < 90 ? Genre.Lofi : Genre.Acoustic);
             output.Add(new TempoOption(bpm, label, genre));
         }
         return output;
-    }
-
-    public static Genre? GenreFrom(string t)
-    {
-        if (t.Contains("lo-fi") || t.Contains("lofi") || t.Contains("lo fi") || t.Contains("chill")) return Genre.Lofi;
-        if (t.Contains("afro")) return Genre.Afrobeats;
-        if (t.Contains("r&b") || t.Contains("rnb") || t.Contains("soul") || t.Contains("neo")) return Genre.Rnb;
-        if (t.Contains("acoustic") || t.Contains("indie") || t.Contains("folk") || t.Contains("groove")) return Genre.Acoustic;
-        if (t.Contains("ballad") || t.Contains("pop")) return Genre.Ballad;
-        return null;
     }
 
     public static string KeysSoundFrom(string t, Genre genre)

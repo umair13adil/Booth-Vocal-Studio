@@ -63,7 +63,7 @@ public sealed partial class MainViewModel
         {
             var t = Usual;
             var parts = new List<string>();
-            if (t.Genre is { } g && GenreInfo.Starters.Contains(g.Value)) parts.Add(g.Value.Title());
+            if (t.Genre is { } g) parts.Add(g.Value.Title());
             if (t.Bpm(NewGenre) is { } b) parts.Add($"{b.Value} BPM");
             if (t.Key is { } k) parts.Add(k.Value.LongName);
             if (t.Strings(NewGenre) is { Value: true }) parts.Add("strings");
@@ -93,11 +93,12 @@ public sealed partial class MainViewModel
                 if (learnedMode == StartMode) StartMode = "band";
                 learnedMode = null;
             }
-            var genre = t.Genre is { } g && GenreInfo.Starters.Contains(g.Value) ? g.Value : StartFresh ? Genre.Lofi : NewGenre;
+            var genre = t.Genre is { } g ? g.Value : StartFresh ? Genre.Lofi : NewGenre;
             NewGenre = genre;
             NewKey = t.Key?.Value ?? (StartFresh ? new MusicalKey(9, true) : NewKey);
         }
         finally { fillingMemory = false; }
+        StylePicker.Show(NewGenre, t.Genre?.Value);
         FillGenre();
     }
 
