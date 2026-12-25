@@ -109,11 +109,11 @@ public sealed class BoothAgent
                 return song.Tuning.Summary;
             }, onStep),
         Tool("booth_set_drums",
-            "Choose the drum kit and how the drummer plays. kit: dusty, 808, tight, brushed. style: lazy, straight, busy, halftime, afro. swing, feel (robot..human) and fills are 0..1.",
+            "Choose the drum kit and how the drummer plays. swing, feel (robot..human) and fills are 0..1.",
             Schema(new
             {
                 kit = new { type = "string", @enum = new[] { "dusty", "808", "tight", "brushed", "rock", "funk" } },
-                style = new { type = "string", @enum = new[] { "lazy", "straight", "busy", "halftime", "afro", "swing", "funky", "fourfloor" } },
+                style = new { type = "string", @enum = new[] { "lazy", "straight", "busy", "halftime", "afro", "swing", "funky", "fourfloor", "boombap", "trap", "dembow" } },
                 swing = new { type = "number" }, feel = new { type = "number" }, fills = new { type = "number" },
             }, "kit", "style"),
             input =>

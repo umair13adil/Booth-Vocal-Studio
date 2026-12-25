@@ -235,7 +235,7 @@ public sealed class JamBrain
     /// Picks the next chord: what fits the notes just sung, nudged toward the genre's usual next chord.
     public Chord ChooseChord(MusicalKey k, JamBarStats sung)
     {
-        var template = Energy >= 3 ? Progressions.Chorus(k, 0, false) : Progressions.Verse(k, 0);
+        var template = Energy >= 3 ? Progressions.Chorus(k, 0, false, Setup.Genre) : Progressions.Verse(k, 0, Setup.Genre);
         var expected = template[templateStep % template.Length];
         var current = Bars.Count > 0 ? Bars[^1].Chord : null;
         if (Hold && current is not null) return current;
@@ -287,6 +287,7 @@ public sealed class JamBrain
         {
             Sections = [new Section("Jam", 1, 1, kind)],
             CustomChords = [chord],
+            PlayedBars = bar - 1,
             Stripped = energy == 1,
             Fills = bar % 4 == 0 && energy >= 2 ? 0.3 : 0,   // a one-bar section always "ends": fill only every 4th bar
         };

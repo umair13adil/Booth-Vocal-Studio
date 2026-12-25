@@ -305,7 +305,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] string? lastSummary;
 
     public ObservableCollection<SongItem> Songs { get; } = [];
-    public ObservableCollection<GenreChoice> GenreChips { get; } = [];
+    public StylePickerViewModel StylePicker { get; }
     public ObservableCollection<StartModeItem> StartModes { get; } = [];
     public ObservableCollection<LaneRow> Lanes { get; } = [];
     public ObservableCollection<VersionTab> VersionTabs { get; } = [];
@@ -333,7 +333,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public MainViewModel()
     {
-        foreach (var g in GenreInfo.Starters) GenreChips.Add(new GenreChoice(g, g.Title()) { IsSelected = g == NewGenre });
+        StylePicker = new(g => NewGenre = g);
+        StylePicker.Show(NewGenre);
         StartModes.Add(new StartModeItem(new("band", "IconMic", "Record my voice", "Sing to a click and guide chords in the key and tempo above. Booth builds the band around your take.")));
         StartModes.Add(new StartModeItem(new("raw", "IconWaveMic", "Sing it raw", "No click, no chords. Sing your version first; Booth finds the tempo and chords from your voice, step by step.")));
         StartModes.Add(new StartModeItem(new("overSong", "IconMusicList", "Sing over a song", "Drop in a backing track and record on top. Booth takes the tempo from the song.")));
@@ -565,7 +566,7 @@ public sealed partial class MainViewModel : ObservableObject
     }
     partial void OnNewGenreChanged(Genre value)
     {
-        foreach (var c in GenreChips) c.IsSelected = c.Value == value;
+        StylePicker.Show(value, StartFresh ? null : Usual.Genre?.Value);
         FillGenre();
     }
     partial void OnNewBpmChanged(int value) => OnPropertyChanged(nameof(BpmText));
@@ -574,8 +575,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnNewVibeChanged(string value)
     {
         var l = value.ToLowerInvariant();
-        foreach (var g in GenreInfo.Starters)
-            if (l.Contains(g.Title().ToLowerInvariant()) || (g == Genre.Lofi && l.Contains("lofi"))) { NewGenre = g; break; }
+        if (Styles.FromWords(l) is { } g) NewGenre = g;
         if (Regex.Match(l, @"(\d{2,3})\s*bpm") is { Success: true } m && int.TryParse(m.Groups[1].Value, out var n)) NewBpm = Math.Clamp(n, 50, 180);
     }
 
@@ -755,7 +755,6 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ---------- start ----------
 
-    [RelayCommand] void PickGenre(GenreChoice g) => NewGenre = g.Value;
     [RelayCommand] void PickMode(StartModeItem m) => StartMode = m.Mode.Id;
     [RelayCommand] void PickKey(MusicalKey k) => NewKey = k;
     [RelayCommand] void BpmDown() => NewBpm = Math.Max(50, NewBpm - 1);

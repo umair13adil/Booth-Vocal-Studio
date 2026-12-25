@@ -138,10 +138,7 @@ public sealed partial class Producer
             }
             case GuideStep.Sound:
             {
-                var pick = arr.Genre switch
-                {
-                    Genre.Lofi => "Lo-fi intimate", Genre.Ballad => "Big Room", Genre.Rnb or Genre.Afrobeats or Genre.Funk or Genre.Rock or Genre.House => "Pop shine", _ => "Warm",
-                };
+                var pick = arr.Genre.Recipe().Vocal;
                 return VocalSound.Presets.Select(p => new GuideOption(p.Name, p.Name, VocalSoundInfo.Blurb(p.Name), p.Name == pick))
                     .Append(new GuideOption("dry", "No effects", "Your dry voice, nothing added.")).ToList();
             }
@@ -193,9 +190,9 @@ public sealed partial class Producer
             case GuideStep.Band:
             {
                 var o = new List<GuideOption> { new("keys", "Just keys", "Piano chords under your voice. Nothing else.") };
-                // A song made from an idea can be in a genre the guide doesn't offer; keep it on the list.
+                // The song's own style first, then the singer's usual one, then the ones close to it.
                 var usual = TasteFor(song).Genre?.Value ?? arr.Genre;
-                foreach (var g in GenreInfo.Starters.Append(arr.Genre).Append(usual).Distinct())
+                foreach (var g in new[] { arr.Genre, usual }.Concat(arr.Genre.Recipe().Neighbours).Concat(GenreInfo.All).Distinct())
                     o.Add(new($"g:{g}", $"{g.Title()} band",
                         $"{g.KeysSound()}, bass and a {g.DefaultKit().Name().ToLowerInvariant()} ({g.DefaultDrums().Title().ToLowerInvariant()}).", g == arr.Genre));
                 o.Add(new("full", "Full band + strings", "Your genre's band with a string pad on the choruses."));
@@ -329,7 +326,12 @@ public sealed partial class Producer
             {
                 var a = song.Arrangement;
                 if (option.StartsWith("g:") && Enum.TryParse<Genre>(option[2..], out var genre))
-                    a = a with { Genre = genre, DrumStyle = genre.DefaultDrums(), Kit = genre.DefaultKit(), Strings = false };
+                {
+                    var own = Arrangement.For(genre, a.Key, a.Bpm);
+                    // Another style brings its own timing; the same one keeps what the singer set.
+                    if (genre != a.Genre) a = a with { Swing = own.Swing, Feel = own.Feel };
+                    a = a with { Genre = genre, DrumStyle = own.DrumStyle, Kit = own.Kit, Strings = false };
+                }
                 else if (option == "full") a = a with { Strings = true };
                 else if (option == "keys") a = a with { Strings = false };
                 song.Arrangement = a;
@@ -339,7 +341,8 @@ public sealed partial class Producer
                     EnsureLane(song, LaneRole.Bass, "Warm sub", -7);
                     EnsureLane(song, LaneRole.Drums, a.Kit.Name(), -5).Sound = a.Kit.Name();
                 }
-                EnsureLane(song, LaneRole.Keys, a.Genre.KeysSound(), -6);
+                var keys = EnsureLane(song, LaneRole.Keys, a.Genre.KeysSound(), -6);
+                if (keys.PluginId is null) keys.Sound = a.Genre.KeysSound();   // an instrument the singer picked stays
                 if (a.Strings) EnsureLane(song, LaneRole.Pad, "Soft strings", -12);
                 SetMute(song, LaneRole.Bass, !band);
                 SetMute(song, LaneRole.Drums, !band);

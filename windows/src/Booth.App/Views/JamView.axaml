@@ -27,15 +27,7 @@
           <!-- Before you start -->
           <StackPanel IsVisible="{Binding Setup}" Spacing="12" Margin="0,0,0,26">
             <TextBlock Classes="eyebrow" Text="BEFORE YOU START"/>
-            <ItemsControl ItemsSource="{Binding Genres}">
-              <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="app:GenreChoice">
-                  <Button Classes="lg" Classes.on="{Binding IsSelected}" Margin="0,0,10,8" FontSize="15" Content="{Binding Title}"
-                          Command="{Binding $parent[UserControl].((app:JamViewModel)DataContext).PickGenreCommand}" CommandParameter="{Binding}"/>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
+            <v:StylePicker DataContext="{Binding StylePicker}"/>
             <StackPanel Orientation="Horizontal" Spacing="10">
               <ComboBox ItemsSource="{Binding KeyChoices}" SelectedItem="{Binding KeyChoice}" Height="44" MinWidth="190" CornerRadius="999"
                         Foreground="{StaticResource Lilac}" FontFamily="{StaticResource Mono}" FontSize="15">
