@@ -736,9 +736,9 @@ public static class Arranger
                     }
                     break;
                 case DrumStyle.Dembow:
-                    for (var k = 0; k < 4; k++) { Hit(bar, 1 + k, Kick, 106); Hit(bar, 1 + k, ClosedHat, 58); Hit(bar, 1.5 + k, ClosedHat, 66); }
+                    for (var k = 0; k < 4; k++) { Hit(bar, 1 + k, Kick, 98); Hit(bar, 1 + k, ClosedHat, 58); Hit(bar, 1.5 + k, ClosedHat, 66); }
                     // Three, three, two: the snares that make it reggaeton.
-                    foreach (var b in new[] { 1.75, 2.5, 3.75, 4.5 }) Hit(bar, b, Snare, b is 1.75 or 3.75 ? 98 : 104);
+                    foreach (var b in new[] { 1.75, 2.5, 3.75, 4.5 }) Hit(bar, b, Snare, b is 1.75 or 3.75 ? 90 : 96);
                     break;
             }
             // Four on the floor already has an open hat there.

@@ -159,7 +159,8 @@ A style's tempo, drums, kits and neighbours are one entry in `Music/Styles.cs`. 
 one set of chords; every other style has its own. Trap is written at about 140 BPM, and at half that count Booth plays two
 bars of it in one, so 70 BPM sounds the same.
 
-Pop, hip-hop, trap and reggaeton have not been rendered on a real FL Studio yet.
+Pop, hip-hop, trap and reggaeton were rendered on FL Studio 2024 on 2026-12-26: every part plays. Nobody has judged them by
+ear yet.
 
 The same 20 or so seconds of each idea are rendered and matched in loudness, and switching between them (or pressing
 1, 2, 3) keeps your place. **Use this one** makes it your song as a new version, rendered in full. Until then nothing in
